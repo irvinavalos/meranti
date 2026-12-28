@@ -1,8 +1,8 @@
 // What references, citations and \input point to: shown on hover, opened with Ctrl+click or F12.
 import type { Extension } from "@codemirror/state";
-import { EditorView, hoverTooltip, keymap } from "@codemirror/view";
+import { EditorView, hoverTooltip } from "@codemirror/view";
 import { api, type SourceSpot } from "../api";
-import { editorKey } from "../shortcuts";
+import { matches } from "../shortcuts";
 import { docText } from "./setup";
 
 /** Commands that point somewhere, with what they point to up to the closing brace. */
@@ -39,7 +39,7 @@ export function links(path: () => string | null, onGo: (to: SourceSpot | null) =
         return !!at && !!pointerAt(at.line.text, at.column) && go(view, pos!);
       },
     }),
-    keymap.of([{ key: editorKey("definition"), run: (view) => go(view, view.state.selection.main.head) }]),
+    EditorView.domEventHandlers({ keydown: (e, view) => matches(e, "definition") && go(view, view.state.selection.main.head) }),
     hoverTooltip(async (view, pos) => {
       const file = path();
       const { line, column } = placeOf(view, pos);

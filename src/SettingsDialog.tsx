@@ -5,7 +5,7 @@ import { CHOICES, type EditorOptions } from "./editor/options";
 import { Icon } from "./Icon";
 import { FontPicker } from "./FontPicker";
 import { EDITOR_SIZES, isCorners, isLineSpacing, isRowSpacing, isSide, isTheme, type Side } from "./prefs";
-import { SHORTCUTS, tip } from "./shortcuts";
+import { keyOf, tip } from "./shortcuts";
 import { colourOf } from "./themes";
 import type { Appearance } from "./useAppearance";
 import type { Packages } from "./usePackages";
@@ -142,9 +142,9 @@ function EditorSettings({ options, onOption, spell, look, vim, onVim }: Pick<Pro
       {choice("indent", "Indent with")}
       {choice("tabWidth", "Width of a tab")}
       {toggle("brackets", "Close brackets", "Typing { adds the } after it")}
-      {toggle("suggest", "Suggest while typing", "Ctrl+Space suggests either way")}
+      {toggle("suggest", "Suggest while typing", `${keyOf("suggest")} suggests either way`)}
       <h2>Spelling</h2>
-      {toggle("spelling", "Check spelling", `Right-click a marked word to correct it, or press ${SHORTCUTS.spelling.keys[0]}`)}
+      {toggle("spelling", "Check spelling", `Right-click a marked word to correct it, or press ${keyOf("spelling")}`)}
       <Setting label="Language" note={spell.current === spell.language ? "A project can have its own" : `This project has its own: ${languageName(spell.current)}`}>
         <select value={spell.language} onChange={(e) => spell.setLanguage(e.target.value)}>
           <LanguageOptions languages={spell.languages} chosen={spell.language} />

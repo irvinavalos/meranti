@@ -10,7 +10,7 @@ import {
   indentOnInput,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { lintGutter, nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
+import { lintGutter } from "@codemirror/lint";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
@@ -22,8 +22,8 @@ import {
   rectangularSelection,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
-import { editorKey } from "../shortcuts";
 import { completeFrom } from "./complete";
+import { editorKeys, others } from "./keys";
 import { latex, latexTags } from "./latex";
 import { suggests, userOptions } from "./options";
 import { structureOf } from "./structure";
@@ -195,6 +195,7 @@ const isTexFile = (path: string) => /\.(tex|sty|cls|ltx|bib)$/i.test(path);
 /** Looks like the editor, for text that is only read. */
 export function readOnlySetup(path: string): Extension {
   return [
+    editorKeys,
     // Lines end at \n alone, so a \r stays part of its line and offsets match the file.
     EditorState.lineSeparator.of("\n"),
     EditorState.readOnly.of(true),
@@ -203,7 +204,7 @@ export function readOnlySetup(path: string): Extension {
     EditorView.lineWrapping,
     isTexFile(path) ? latex : [],
     syntaxHighlighting(highlight),
-    keymap.of([...defaultKeymap, ...searchKeymap]),
+    keymap.of(others(defaultKeymap, searchKeymap)),
     theme,
   ];
 }
@@ -211,6 +212,7 @@ export function readOnlySetup(path: string): Extension {
 /** For the result of a merge: editable, but not (yet) the file on disk. */
 export function mergeSetup(path: string): Extension {
   return [
+    editorKeys,
     EditorState.lineSeparator.of("\n"),
     lineNumbers(),
     history(),
@@ -221,7 +223,7 @@ export function mergeSetup(path: string): Extension {
     EditorView.lineWrapping,
     isTexFile(path) ? latex : [],
     syntaxHighlighting(highlight),
-    keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, indentWithTab]),
+    keymap.of([...closeBracketsKeymap, ...others(defaultKeymap, searchKeymap, historyKeymap), indentWithTab]),
     theme,
   ];
 }
@@ -233,6 +235,7 @@ export function createEditorState(path: string, text: string, extra: Extension, 
   const config = {
     extensions: [
       vimKeys(),
+      editorKeys,
       EditorState.lineSeparator.of(lineSeparatorOf(text)),
       lintGutter(),
       userOptions(),
@@ -247,13 +250,7 @@ export function createEditorState(path: string, text: string, extra: Extension, 
       isTex ? latex : [],
       syntaxHighlighting(highlight),
       keymap.of([
-        { key: editorKey("nextProblem"), run: nextDiagnostic },
-        { key: editorKey("previousProblem"), run: previousDiagnostic },
-        ...defaultKeymap,
-        ...searchKeymap,
-        ...historyKeymap,
-        ...foldKeymap,
-        ...completionKeymap,
+        ...others(defaultKeymap, searchKeymap, historyKeymap, foldKeymap, completionKeymap),
         indentWithTab,
       ]),
       theme,

@@ -1,5 +1,5 @@
 import { Icon } from "./Icon";
-import { SHORTCUTS, tip } from "./shortcuts";
+import { keyOf, tip } from "./shortcuts";
 
 interface Props {
   /** Null while none is open. */
@@ -33,7 +33,7 @@ export function TopBar(p: Props) {
       <span className="grow" />
       {p.project !== null && (
         <button className="find" title={tip("Go to a file", "goToFile")} onClick={p.onFind}>
-          <Icon name="search" size={14} /> <span className="grow left">Go to a file</span> <kbd>{SHORTCUTS.goToFile.keys[0]}</kbd>
+          <Icon name="search" size={14} /> <span className="grow left">Go to a file</span> <kbd>{keyOf("goToFile")}</kbd>
         </button>
       )}
       <button className="tool" aria-label="Commands" title={tip("Find any command", "commands")} onClick={p.onCommands}>

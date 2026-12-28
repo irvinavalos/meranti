@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Icon } from "./Icon";
 import { forgetProject, recentProjects } from "./session";
-import { SHORTCUTS } from "./shortcuts";
+import { keyOf } from "./shortcuts";
 
 /** Shown while no project is open. */
 export function Welcome({ onPick, onOpen }: { onPick: () => void; onOpen: (root: string) => void }) {
@@ -10,7 +10,7 @@ export function Welcome({ onPick, onOpen }: { onPick: () => void; onOpen: (root:
     <div className="welcome">
       <h1>Underleaf</h1>
       <p>Open a folder containing your LaTeX files.</p>
-      <button className="primary" onClick={onPick}><Icon name="folder" /> Open folder <kbd>{SHORTCUTS.open.keys[0]}</kbd></button>
+      <button className="primary" onClick={onPick}><Icon name="folder" /> Open folder <kbd>{keyOf("open")}</kbd></button>
       {recent.length > 0 && (
         <section aria-label="Recent projects">
           <h2>Recent</h2>

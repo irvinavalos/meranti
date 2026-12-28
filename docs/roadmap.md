@@ -52,7 +52,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 
 ## 6. Polish and packaging
 - [x] Settings (Ctrl+,): theme, editor text size, PDF position, live compile; the project's engine and main file.
-- [x] Shortcuts: one list (F1) that also supplies the tooltips. No rebinding.
+- [x] Shortcuts: one list (F1) that also supplies the tooltips.
 - [x] File actions: create, rename and delete in the file list. Deleting moves to the system's trash.
 - [x] A look closer to modern code editors: icon bar, flat tabs, thin status bar, neutral colours. Then a calmer second version: bundled fonts, rounded panels, fewer lines and controls.
 - [x] Themes: eight built in, and the user's own as CSS files that apply as they are saved. Any installed font for the interface and the editor; line spacing and ligatures.
@@ -86,7 +86,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 ## 9. What other editors have and Underleaf lacks (next)
 Wanted by the user, in this order:
 - [x] Checking spelling: offline, skipping commands, maths and keys; suggestions, a personal and a project word list, choice of language. Off at first.
-- [ ] Changing keyboard shortcuts, with a warning when two clash and a way back to the defaults.
+- [x] Changing keyboard shortcuts, in the list on F1, with a warning when two clash and a way back to the defaults. Vim keeps its keys while writing.
 - [ ] Formatting the LaTeX source, on request and optionally on save. Must not change the PDF.
 - [ ] Saving by itself without compiling: after a pause, or on leaving the file or window.
 - [ ] A minimap, off at first.

@@ -427,6 +427,14 @@ dialog.wide { width: min(760px, calc(100vw - 40px)); }
 .fonts li { content-visibility: auto; contain-intrinsic-height: 28px; }
 .fonts .note { padding: 6px 10px; }
 .shortcut { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.shortcut .key { padding: 0; border: 0; }
+.shortcut .key:hover kbd { color: var(--text); background: var(--hover); }
+.shortcut .add { opacity: 0; }
+.shortcut:hover .add, .shortcut .add:focus-visible { opacity: 1; }
+kbd.waiting { color: var(--accent); border-color: var(--accent); }
+.recording { display: flex; align-items: center; gap: 8px; padding: 0 0 8px; }
+.recording p.note { flex: 1; margin: 0; }
+.shortcut-foot { align-items: center; margin-top: 16px; }
 
 /* Off unless chosen in the settings. */
 :root:not([data-animations="on"]) *, :root:not([data-animations="on"]) *::before { transition: none !important; }

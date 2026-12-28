@@ -3,7 +3,7 @@ import type { Entry } from "./api";
 import { FileIcon, Icon, Twisty } from "./Icon";
 import { MenuList } from "./MenuList";
 import { folderOf, joinPath } from "./paths";
-import { SHORTCUTS, matches } from "./shortcuts";
+import { keyOf, matches } from "./shortcuts";
 
 interface Props {
   entries: Entry[];
@@ -171,8 +171,8 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
             { label: "New folder", run: () => add(folder, "folder") },
             ...(target
               ? [
-                  { label: "Rename", key: SHORTCUTS.rename.keys[0], run: () => rename(target) },
-                  { label: "Move to trash", key: SHORTCUTS.trash.keys[0], run: () => onTrash(target) },
+                  { label: "Rename", key: keyOf("rename"), run: () => rename(target) },
+                  { label: "Move to trash", key: keyOf("trash"), run: () => onTrash(target) },
                 ]
               : []),
           ]}

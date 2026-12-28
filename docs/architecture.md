@@ -21,7 +21,8 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/Palette.tsx`, `src/fuzzy.ts` | The palette; `App.tsx` lists its commands |
 | `src/jumps.ts` | Going back and forward. `openFile` and `jumpTo` remember the place they leave; `loadFile` doesn't |
 | `src/editor/links.ts` | What references, citations and includes point to |
-| `src/shortcuts.ts` | Every shortcut; handlers, tooltips and the F1 list read it |
+| `src/shortcuts.ts` | Every shortcut, with the user's own keys on top; handlers, tooltips and the F1 list read it through `matches` and `keyOf` |
+| `src/editor/keys.ts` | Runs CodeMirror's commands by those keys, in place of its own bindings |
 | `src/session.ts`, `src/Welcome.tsx` | Recent projects and what was open in each, in `localStorage`; the page without a project |
 | `src/prefs.ts` | Layout and appearance choices kept per computer in `localStorage`, not in the project |
 | `src-tauri/src/lib.rs` | Command registration and managed state |

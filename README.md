@@ -43,7 +43,7 @@ settings.
 | F8, Shift+F8 | Next and previous problem |
 | Ctrl+. | Correct a misspelled word, once checking spelling is on in the settings |
 | Ctrl+Space | Suggest commands, citations and labels |
-| F1 | All shortcuts |
+| F1 | All shortcuts, and changing their keys |
 
 Right-click the file list to add, rename or remove files; removed files go to the trash.
 Drag the lines between panes to resize them; double-click one to reset it.
@@ -63,7 +63,7 @@ file itself doesn't change.
 ## Vim mode
 
 Switch it on in the settings. `:w` saves and compiles, `:q` closes the tab (asking first about unsaved changes, also
-for `:q!`), `:wq` does both, and `:e` opens a folder. In the editor, Ctrl+B, Ctrl+O and Ctrl+W then do what they do in Vim;
+for `:q!`), `:wq` does both, and `:e` opens a folder. While writing, Ctrl+B, Ctrl+O, Ctrl+W and others then do what they do in Vim;
 Underleaf's other shortcuts stay. The result pane of a merge keeps the ordinary keys.
 
 ## Git

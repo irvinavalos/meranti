@@ -1,7 +1,4 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { startCompletion } from "@codemirror/autocomplete";
-import { foldAll, unfoldAll } from "@codemirror/language";
-import { openSearchPanel } from "@codemirror/search";
 import type { EditorState, StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -10,6 +7,7 @@ import { api, type CompileResult, type Diagnostic, type Entry, type OutlineItem,
 import { isChanged, makeBuffer, setSaved, type Buffer } from "./buffer";
 import { Crumbs } from "./Crumbs";
 import { Divider } from "./Divider";
+import { EDITOR_COMMANDS } from "./editor/keys";
 import { links } from "./editor/links";
 import { headingsAt, structureOf, type Heading } from "./editor/structure";
 import { changeMarks, compareWith } from "./editor/changes";
@@ -38,7 +36,7 @@ import { SearchPanel, type SearchFor } from "./SearchPanel";
 import { TopBar } from "./TopBar";
 import { CursorButton, VimMode } from "./StatusCursor";
 import { SettingsDialog, type Section } from "./SettingsDialog";
-import { SHORTCUTS, matches, tip, type ShortcutId } from "./shortcuts";
+import { SHORTCUTS, keyOf, matches, readChanges, setShortcuts, tip, type ShortcutId } from "./shortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useAppearance } from "./useAppearance";
 import { usePackages } from "./usePackages";
@@ -58,7 +56,7 @@ const OUTLINE_DELAY = 400;
 /** Files that make sense in the editor or the PDF pane; all others are only in the file list. */
 const OPENABLE = /(\.(tex|ltx|bib|sty|cls|bst|bbx|cbx|def|cfg|clo|tikz|pgf|txt|md|csv|dat|toml|pdf)|(^|\/)[^.]+|(^|\/)\.git(ignore|attributes))$/i;
 
-const EDITOR_COMMANDS = { find: openSearchPanel, foldAll, unfoldAll, suggest: startCompletion };
+
 
 const pathsIn = (entries: Entry[]): Set<string> =>
   new Set(entries.flatMap((e) => (e.children ? [...pathsIn(e.children)] : [e.path])));
@@ -98,6 +96,13 @@ export default function App() {
   optionsRef.current = options;
   const setOption = (change: Partial<EditorOptions>) => storeOptions({ ...options, ...change });
   const [vim, setVimOn] = usePref("editor.vim", false, isBoolean);
+  const [storedKeys, storeKeys] = usePref<Record<string, unknown>>("shortcuts", {}, isRecord);
+  /** Before anything below is drawn with them. */
+  const keys = useMemo(() => {
+    const read = readChanges(storedKeys);
+    setShortcuts(read);
+    return read;
+  }, [storedKeys]);
   /** Shown over the app. */
   const [panel, setPanel] = useState<"settings" | "shortcuts" | null>(null);
   const [section, setSection] = useState<Section>("look");
@@ -858,6 +863,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector("dialog[open]") || vimWants(e)) return;
+      if (matches(e, "commit") && (e.target as Element).closest?.(".commit")) return; // Before compiling, which has the same keys.
       if (matches(e, "commitBox") && projectRef.current) writeCommit();
       else if (matches(e, "search") && projectRef.current) searchFiles();
       else if (matches(e, "goToFile")) setPalette(projectRef.current ? "" : ">");
@@ -868,7 +874,6 @@ export default function App() {
       else if (matches(e, "nextTab")) switchTab(1);
       else if (matches(e, "previousTab")) switchTab(-1);
       else if (matches(e, "toggleSide")) setSideShown(!sideShown);
-      else if (matches(e, "commit") && (e.target as Element).closest?.(".commit")) return; // Same keys as compiling.
       else if (matches(e, "compile")) void saveAllAndCompile();
       else if (matches(e, "spelling") && activeRef.current && !diffRef.current) askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head));
       else if (matches(e, "findCursor")) void showInPdf();
@@ -926,7 +931,7 @@ export default function App() {
   const panes = fitPanes(sizes, room, showPdf, showSide);
 
   const commands = (): Command[] => {
-    const command = (id: ShortcutId, run: () => void, label: string = SHORTCUTS[id].what): Command => ({ label, keys: SHORTCUTS[id].keys[0], run });
+    const command = (id: ShortcutId, run: () => void, label: string = SHORTCUTS[id].what): Command => ({ label, keys: keyOf(id), run });
     const inEditor = (id: "find" | "foldAll" | "unfoldAll" | "suggest") => command(id, () => {
       const v = view.current;
       v?.focus();
@@ -1158,7 +1163,7 @@ export default function App() {
                   {(["goToFile", "commands", "compile", "commitBox", "shortcuts"] as const).map((id) => (
                     <div key={id}>
                       <dt>{SHORTCUTS[id].what}</dt>
-                      <dd><kbd>{SHORTCUTS[id].keys[0]}</kbd></dd>
+                      <dd><kbd>{keyOf(id)}</kbd></dd>
                     </div>
                   ))}
                 </dl>
@@ -1213,7 +1218,7 @@ export default function App() {
         )}
         {conflict ? (
           <button className="grow left error" role="alert" onClick={() => void saveAllAndCompile()}>
-            Live compile is paused: {conflict} also changed outside Underleaf. Click here or press {SHORTCUTS.compile.keys[0]} to choose.
+            Live compile is paused: {conflict} also changed outside Underleaf. Click here or press {keyOf("compile")} to choose.
           </button>
         ) : (
           <span className="grow">
@@ -1288,7 +1293,7 @@ export default function App() {
           ]}
         />
       )}
-      {panel === "shortcuts" && <ShortcutsDialog onClose={() => setPanel(null)} />}
+      {panel === "shortcuts" && <ShortcutsDialog changes={keys} vim={vim} onChange={storeKeys} onClose={() => setPanel(null)} />}
       {panel === "settings" && (
         <SettingsDialog
           section={section}

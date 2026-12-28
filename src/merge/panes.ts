@@ -1,10 +1,10 @@
 import { EditorState, Prec, StateEffect, StateField, Text, type Extension, type Range } from "@codemirror/state";
-import { Decoration, EditorView, WidgetType, highlightSpecialChars, keymap, type DecorationSet } from "@codemirror/view";
+import { Decoration, EditorView, WidgetType, highlightSpecialChars, type DecorationSet } from "@codemirror/view";
 import { mergeSetup, readOnlySetup } from "../editor/setup";
 import { wordDiff } from "../git/words";
 import type { Segment, Versions } from "./chunks";
 import { decide, openConflicts, progress, progressField, type Decision, type Progress } from "./result";
-import { editorKey, tip, type ShortcutId } from "../shortcuts";
+import { matches, tip, type ShortcutId } from "../shortcuts";
 
 /** Height of the choices above a conflict, which take two rows in a narrow pane. The same is in styles.css. */
 const BAR = { wide: 30, narrow: 54 };
@@ -223,7 +223,12 @@ export class MergePanes {
     };
     const extensions: Extension = [
       Prec.high(
-        keymap.of(CHOICES.map(({ decision }, i) => ({ key: editorKey(CHOICE_KEYS[i]), run: () => this.chooseHere(decision) }))),
+        EditorView.domEventHandlers({
+          keydown: (e) => {
+            const at = CHOICE_KEYS.findIndex((id) => matches(e, id));
+            return at >= 0 && this.chooseHere(CHOICES[at].decision);
+          },
+        }),
       ),
       mergeSetup(path),
       highlightSpecialChars(),

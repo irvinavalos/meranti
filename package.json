@@ -30,7 +30,8 @@
     "codemirror": "^6.0.2",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "w3c-keyname": "^2.2.8"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

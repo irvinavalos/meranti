@@ -1,6 +1,7 @@
 import { Compartment, type Extension, type StateEffect } from "@codemirror/state";
 import { ViewPlugin } from "@codemirror/view";
 import { Vim, getCM, vim } from "@replit/codemirror-vim";
+import { VIM_KEYS, comboOf } from "../shortcuts";
 import { vimStatus } from "./place";
 
 const mark = new Compartment();
@@ -49,6 +50,6 @@ export function setVim(next: boolean): StateEffect<unknown> {
   return mark.reconfigure(extension());
 }
 
-/** Keys that Vim needs more than the app does: jumping back, scrolling back, and deleting a word while typing. */
+/** Keys that Vim needs more than the app does, whatever the user has put on them. */
 export const vimWants = (e: KeyboardEvent): boolean =>
-  on && e.ctrlKey && !e.shiftKey && !e.altKey && ["b", "o", "w"].includes(e.key.toLowerCase()) && !!(e.target as Element).closest?.(".editor .cm-editor");
+  on && VIM_KEYS.test(comboOf(e) ?? "") && !!(e.target as Element).closest?.(".editor .cm-editor");
