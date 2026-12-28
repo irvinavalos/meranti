@@ -293,18 +293,68 @@ pub fn write_text(
     save(&state.root()?, &path, &content, expected.as_deref())
 }
 
-#[tauri::command(async)]
-pub fn create_file(state: State<'_, ProjectState>, path: String) -> Result<(), String> {
-    let full = resolve(&state.root()?, &path)?;
-    if let Some(parent) = full.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("{path}: {e}"))?;
+/// Like `resolve`, for making, moving or deleting the thing itself: a symlink
+/// means the link, not what it points to. Names the tree hides are refused.
+fn resolve_entry(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let path = Path::new(rel);
+    if let Some(name) = rel.split('/').find(|n| HIDDEN.contains(n)) {
+        return Err(format!("The name {name} is reserved"));
     }
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&full)
-        .map_err(|e| format!("{path}: {e}"))?;
-    Ok(())
+    match (path.parent().and_then(Path::to_str), path.components().next_back()) {
+        (Some(parent), Some(Component::Normal(name))) if !parent.is_empty() => Ok(resolve(root, parent)?.join(name)),
+        (Some(_), Some(Component::Normal(name))) => Ok(root.join(name)),
+        _ => Err(format!("Invalid path: {rel}")),
+    }
+}
+
+/// A free place for something new, in a folder that exists.
+fn vacant(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let full = resolve_entry(root, rel)?;
+    if full.symlink_metadata().is_ok() {
+        return Err(format!("{rel} already exists"));
+    }
+    if let Some(parent) = full.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("{rel}: {e}"))?;
+    }
+    Ok(full)
+}
+
+fn create(root: &Path, path: &str, folder: bool) -> Result<(), String> {
+    let full = vacant(root, path)?;
+    let made = if folder {
+        fs::create_dir(&full)
+    } else {
+        fs::OpenOptions::new().write(true).create_new(true).open(&full).map(|_| ())
+    };
+    made.map_err(|e| format!("{path}: {e}"))
+}
+
+fn rename(root: &Path, from: &str, to: &str) -> Result<(), String> {
+    let source = resolve_entry(root, from)?;
+    source.symlink_metadata().map_err(|e| format!("{from}: {e}"))?;
+    if Path::new(to).starts_with(from) {
+        return Err(format!("{to} is inside {from}, or the same"));
+    }
+    fs::rename(&source, vacant(root, to)?).map_err(|e| format!("{from}: {e}"))
+}
+
+/// Make an empty file or a folder, with any folders in between.
+#[tauri::command(async)]
+pub fn create_entry(state: State<'_, ProjectState>, path: String, folder: bool) -> Result<(), String> {
+    create(&state.root()?, &path, folder)
+}
+
+/// Rename or move a file or folder. Never replaces another one.
+#[tauri::command(async)]
+pub fn rename_entry(state: State<'_, ProjectState>, from: String, to: String) -> Result<(), String> {
+    rename(&state.root()?, &from, &to)
+}
+
+/// Move a file or folder to the system's trash. If that isn't possible, it stays.
+#[tauri::command(async)]
+pub fn trash_entry(state: State<'_, ProjectState>, path: String) -> Result<(), String> {
+    let full = resolve_entry(&state.root()?, &path)?;
+    trash::delete(full).map_err(|e| format!("Couldn't move {path} to the trash, so it wasn't deleted. {e}"))
 }
 
 #[cfg(test)]
@@ -358,6 +408,41 @@ mod tests {
         assert_eq!(fs::read_to_string(root.join("real.tex")).unwrap(), "y");
         let mode = fs::metadata(root.join("real.tex")).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o640);
+    }
+
+    #[test]
+    fn creates_and_renames_without_replacing() {
+        let (_d, root) = project();
+        create(&root, "parts/one.tex", false).unwrap();
+        create(&root, "figures", true).unwrap();
+        assert!(create(&root, "parts/one.tex", false).unwrap_err().contains("already exists"));
+        fs::write(root.join("parts/one.tex"), "text").unwrap();
+        fs::write(root.join("two.tex"), "other").unwrap();
+        assert!(rename(&root, "parts/one.tex", "two.tex").is_err());
+        assert_eq!(fs::read_to_string(root.join("two.tex")).unwrap(), "other");
+        rename(&root, "parts/one.tex", "new/deep/one.tex").unwrap();
+        assert_eq!(fs::read_to_string(root.join("new/deep/one.tex")).unwrap(), "text");
+        rename(&root, "new", "chapters").unwrap();
+        assert!(root.join("chapters/deep/one.tex").exists());
+        assert!(rename(&root, "chapters", "chapters/inner").is_err());
+        for bad in ["../x", "/x", "", ".", "..", "a/../../x", ".git/hooks/post-commit", ".underleaf"] {
+            assert!(create(&root, bad, false).is_err(), "{bad} should be rejected");
+            assert!(rename(&root, "two.tex", bad).is_err(), "{bad} should be rejected");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn renames_a_link_but_never_reaches_through_it() {
+        let (_d, root) = project();
+        let (_o, outside) = project();
+        fs::write(outside.join("theirs.tex"), "x").unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("link")).unwrap();
+        assert!(rename(&root, "link/theirs.tex", "mine.tex").is_err());
+        assert!(create(&root, "link/new.tex", false).is_err());
+        rename(&root, "link", "renamed").unwrap();
+        assert!(root.join("renamed").symlink_metadata().unwrap().is_symlink());
+        assert!(outside.join("theirs.tex").exists());
     }
 
     #[test]

@@ -14,6 +14,10 @@ export const SHORTCUTS = {
   settings: { keys: ["Ctrl+,"], what: "Settings", group: "Project" },
   shortcuts: { keys: ["F1"], what: "Keyboard shortcuts", group: "Project" },
 
+  rename: { keys: ["F2"], what: "Rename the selected file or folder", group: "File list" },
+  trash: { keys: ["Delete"], what: "Move it to the trash", group: "File list" },
+  fileMenu: { keys: ["Shift+F10", "ContextMenu"], what: "More actions", group: "File list" },
+
   findCursor: { keys: ["Ctrl+J"], what: "Show the cursor's line in the PDF", group: "Editor" },
   nextProblem: { keys: ["F8"], what: "Next problem", group: "Editor" },
   previousProblem: { keys: ["Shift+F8"], what: "Previous problem", group: "Editor" },

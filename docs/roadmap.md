@@ -10,7 +10,7 @@
 - [ ] **6. Polish and packaging (next)**
 
 Not yet checked by hand in the real app: git over real SSH and HTTPS logins, commit signing.
-Not built: starting a rebase or a stash in the UI (their conflicts can be resolved, once started elsewhere); finishing `git am`; discarding changes and amending a commit in the Git tab; creating/renaming/deleting files in the UI (`create_file` exists in Rust only), viewing images.
+Not built: starting a rebase or a stash in the UI (their conflicts can be resolved, once started elsewhere); finishing `git am`; discarding changes and amending a commit in the Git tab; correcting `\input` and the like when a file is renamed; viewing images.
 
 ## 2.5 Preview layout and live compile
 - [x] PDF position: left, right or hidden; remembered between sessions.
@@ -53,7 +53,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 ## 6. Polish and packaging
 - [x] Settings (Ctrl+,): theme, editor text size, PDF position, live compile; the project's engine and main file.
 - [x] Shortcuts: one list (F1) that also supplies the tooltips. No rebinding.
-- [ ] File actions: create, rename and delete in the file list. Deleting moves to the system's trash.
+- [x] File actions: create, rename and delete in the file list. Deleting moves to the system's trash.
 - [ ] Offline packages: a button that downloads common Tectonic packages, with progress and cancel. Also offered when a compile fails for lack of a connection.
 
 Later, not started; ask before beginning:

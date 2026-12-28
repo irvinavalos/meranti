@@ -10,9 +10,11 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/editor/complete.ts` | When to suggest, ranking, inserting; texlab does the matching |
 | `src/editor/problems.ts` | Compile problems as marks on editor lines |
 | `src/pdf/PdfPane.tsx` | PDF.js viewer: lazy pages, fit width, zoom |
-| `src/ProblemsPanel.tsx`, `src/FileTree.tsx`, `src/Outline.tsx` | Presentational |
+| `src/ProblemsPanel.tsx`, `src/Outline.tsx` | Presentational |
+| `src/FileTree.tsx` | The file list, its menu and typing names; `App.tsx` does the work |
 | `src/layout.ts`, `src/Divider.tsx` | Pane sizes that fit the window; the draggable line between panes |
 | `src/Dialog.tsx`, `src/SettingsDialog.tsx`, `src/ShortcutsDialog.tsx` | Panels over the app; app shortcuts are off while one is open |
+| `src/paths.ts` | Following paths through renames |
 | `src/shortcuts.ts` | Every shortcut; handlers, tooltips and the F1 list read it |
 | `src/prefs.ts` | Layout and appearance choices kept per computer in `localStorage`, not in the project |
 | `src-tauri/src/lib.rs` | Command registration and managed state |
@@ -37,6 +39,8 @@ New command: write it in Rust, register it in `lib.rs`, wrap it in `api.ts`.
 
 ## Saving
 `write_text(path, content, expected)` returns `false` and writes nothing if the disk no longer matches `expected`; the UI then asks. Outside edits reload clean buffers only. Saves, reloads and project switches go through `queued`, one at a time, so none acts on a stale read.
+
+Renaming and deleting save the files first, then run in `queued`, so no save can bring back the old name. A renamed file keeps its undo steps. Deleting means the system's trash; if that fails, the file stays.
 
 ## Git
 - All calls go through `Repo::read` (anything automatic: no hooks, no locks, no network) or `Repo::write` (the user asked). Both run in the repository's top folder, which may be above the project; paths sent to the UI are relative to the project.

@@ -226,7 +226,12 @@ export const api = {
   /** Resolves to false, writing nothing, if the file no longer matches `expected`. */
   writeText: (path: string, content: string, expected: string | null) =>
     invoke<boolean>("write_text", { path, content, expected }),
-  createFile: (path: string) => invoke<void>("create_file", { path }),
+  /** Also makes the folders in between. Fails if it exists. */
+  createEntry: (path: string, folder: boolean) => invoke<void>("create_entry", { path, folder }),
+  /** Fails if there is something at `to`. */
+  renameEntry: (from: string, to: string) => invoke<void>("rename_entry", { from, to }),
+  /** Move a file or folder to the system's trash. */
+  trashEntry: (path: string) => invoke<void>("trash_entry", { path }),
   /** Null if the project isn't in a git repository. */
   gitStatus: () => invoke<GitStatus | null>("git_status"),
   gitAllowPrograms: (allow: boolean) => invoke<void>("git_allow_programs", { allow }),

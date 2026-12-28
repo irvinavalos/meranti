@@ -194,7 +194,16 @@ fn store_settings(root: &Path, settings: &Settings) -> Result<(), String> {
     match &settings.main {
         Some(main) => doc["main"] = toml_edit::value(main),
         None => {
+            // Comments above a line belong to it, so hand them to the other one.
+            let above = |doc: &toml_edit::DocumentMut, key: &str| {
+                let prefix = doc.key(key).and_then(|k| k.leaf_decor().prefix()).and_then(|p| p.as_str());
+                prefix.unwrap_or_default().to_string()
+            };
+            let comments = above(&doc, "main") + &above(&doc, "engine");
             doc.remove("main");
+            if let Some(mut key) = doc.key_mut("engine") {
+                key.leaf_decor_mut().set_prefix(comments);
+            }
         }
     }
     project::atomic_write(&path, doc.to_string().as_bytes()).map_err(|e| format!("{CONFIG_FILE}: {e}"))
@@ -521,6 +530,9 @@ mod tests {
         store_settings(dir.path(), &s).unwrap();
         assert_eq!(load_settings(dir.path()).unwrap(), s);
         assert!(fs::read_to_string(dir.path().join(CONFIG_FILE)).unwrap().contains("# mine"));
+        fs::write(dir.path().join(CONFIG_FILE), "# one\nmain = \"a.tex\"\n# two\nengine = \"tectonic\"\n").unwrap();
+        store_settings(dir.path(), &Settings::default()).unwrap();
+        assert_eq!(fs::read_to_string(dir.path().join(CONFIG_FILE)).unwrap(), "# one\n# two\nengine = \"tectonic\"\n");
     }
 
     #[test]

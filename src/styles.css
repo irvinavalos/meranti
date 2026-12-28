@@ -76,6 +76,13 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tree { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; }
+.tree-bar { height: 34px; background: none; color: var(--faint); }
+.naming { padding: 2px 10px 2px 0; }
+.naming input { width: calc(100% - 14px); min-width: 0; margin-left: 14px; padding: 2px 6px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--accent); border-radius: 5px; outline: none; }
+.naming p { margin: 2px 0 4px 14px; color: var(--error); overflow-wrap: anywhere; }
+.menu { position: fixed; z-index: 20; min-width: 180px; padding: 4px; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; box-shadow: 0 4px 16px #0004; }
+.menu button { display: flex; gap: 16px; text-align: left; }
+.menu button:focus { background: var(--selection); outline: none; }
 .outline { flex: none; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--border); }
 .outline.open { flex: 1; }
 .outline > .row { flex: none; height: 32px; padding: 0 10px; }

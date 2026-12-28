@@ -22,7 +22,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
               <li key={s.what} className="shortcut">
                 <span className="grow">{s.what}</span>
                 {s.keys.map((k) => (
-                  <kbd key={k}>{k}</kbd>
+                  <kbd key={k}>{k === "ContextMenu" ? "Menu key" : k}</kbd>
                 ))}
               </li>
             ))}

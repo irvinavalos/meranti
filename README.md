@@ -14,6 +14,7 @@ Ctrl+S saves and compiles, Ctrl+O opens a folder, Ctrl+W closes a tab.
 F1 lists all shortcuts. Ctrl+, opens the settings: theme, text size, engine and main file.
 Ctrl+J shows the cursor's line in the PDF; double-click (or Ctrl+click) the PDF to go to its source.
 Commands, citations and labels are suggested as you type: Enter accepts, Ctrl+Space asks.
+Right-click the file list, or press F2 or Delete there, to add, rename or remove files; removed files go to the trash.
 The outline under the file list jumps to headings, figures and labelled equations.
 F8 and Shift+F8 step through compile problems in the open file.
 

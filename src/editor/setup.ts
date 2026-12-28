@@ -1,5 +1,5 @@
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { defaultKeymap, history, historyField, historyKeymap, indentWithTab } from "@codemirror/commands";
 import {
   HighlightStyle,
   StreamLanguage,
@@ -136,10 +136,10 @@ export function mergeSetup(path: string): Extension {
   ];
 }
 
-export function createEditorState(path: string, text: string, extra: Extension): EditorState {
+/** `from` is the state of the same text under an earlier name, to keep its cursor and undo steps. */
+export function createEditorState(path: string, text: string, extra: Extension, from?: EditorState): EditorState {
   const isTex = isTexFile(path);
-  return EditorState.create({
-    doc: text,
+  const config = {
     extensions: [
       EditorState.lineSeparator.of(lineSeparatorOf(text)),
       lintGutter(),
@@ -169,5 +169,9 @@ export function createEditorState(path: string, text: string, extra: Extension):
       theme,
       extra,
     ],
-  });
+  };
+  const kept = { history: historyField };
+  return from
+    ? EditorState.fromJSON(from.toJSON(kept), config, kept)
+    : EditorState.create({ doc: text, ...config });
 }

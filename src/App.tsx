@@ -13,6 +13,7 @@ import { GitPanel } from "./git/GitPanel";
 import { useGit } from "./git/useGit";
 import { DEFAULT_SIZES, MIN_SIDE, fitPanes, isSizes } from "./layout";
 import { Outline } from "./Outline";
+import { isWithin, movedPath } from "./paths";
 import { PdfPane } from "./pdf/PdfPane";
 import { isBoolean, isEditorSize, isSide, isSideTab, isTheme, usePref, type Side, type SideTab, type Theme } from "./prefs";
 import { MergeView } from "./merge/MergeView";
@@ -139,11 +140,12 @@ export default function App() {
   }, [refreshDirty, refreshOutline]);
 
   const makeState = useCallback(
-    (path: string, text: string) => {
+    (path: string, text: string, from?: EditorState) => {
       const state = createEditorState(
         path,
         text,
         EditorView.updateListener.of((u) => u.docChanged && onEdit()),
+        from,
       );
       return state.update(markProblems(state, path, problems.current)).state;
     },
@@ -380,6 +382,96 @@ export default function App() {
     [compile, isDirty, refreshDirty, saveAll, show],
   );
 
+  const createEntry = useCallback(
+    async (path: string, folder: boolean) => {
+      await api.createEntry(path, folder);
+      setTree(await api.listFiles());
+      if (!folder) await openFile(path);
+    },
+    [openFile],
+  );
+
+  /** After files moved: the settings may name one of them. `to` is null if they are gone. */
+  const followMain = useCallback(async (from: string, to: string | null) => {
+    try {
+      const now = await api.getSettings();
+      if (now.main && isWithin(now.main, from)) {
+        now.main = to && movedPath(now.main, from, to);
+        await api.setSettings(now);
+      }
+      setSettings(now);
+    } catch (e) {
+      fail(e);
+    }
+    setTree(await api.listFiles());
+  }, [fail]);
+
+  const renameEntry = useCallback(
+    async (from: string, to: string) => {
+      const inside = () => [...buffers.current.keys()].filter((p) => isWithin(p, from));
+      for (const path of inside()) if (!(await save(path))) throw `${path} wasn't saved, so nothing was renamed.`;
+      if (diffRef.current && isWithin(diffRef.current.path, from)) setDiff(null);
+      // Queued, so no save can bring back a file under its old name.
+      await queued(async () => {
+        await api.renameEntry(from, to);
+        const moved = (path: string) => movedPath(path, from, to) ?? path;
+        const v = view.current;
+        for (const path of inside()) void api.releaseText(path).catch(console.error);
+        const follow = (d: Diagnostic) => (d.file ? { ...d, file: moved(d.file) } : d);
+        problems.current = problems.current.map(follow);
+        setResult((r) => r && { ...r, diagnostics: r.diagnostics.map(follow) });
+        buffers.current = new Map(
+          [...buffers.current].map(([path, buf]) => {
+            const state = stateOf(path) ?? buf.state;
+            const next = moved(path);
+            return [next, next === path ? buf : { saved: buf.saved, state: makeState(next, docText(state), state) }];
+          }),
+        );
+        const shown = activeRef.current;
+        if (v && shown && moved(shown) !== shown) {
+          const scroll = v.scrollSnapshot();
+          activeRef.current = moved(shown);
+          v.setState(buffers.current.get(activeRef.current)!.state);
+          v.dispatch({ effects: scroll });
+          setActive(activeRef.current);
+        }
+        setTabs((t) => t.map(moved));
+        setConflict((c) => c && moved(c));
+        setPdf((p) => p && { ...p, path: moved(p.path) });
+      });
+      await followMain(from, to);
+      refreshDirty();
+      refreshOutline();
+    },
+    [followMain, makeState, queued, refreshDirty, refreshOutline, save, stateOf],
+  );
+
+  const trashEntry = useCallback(
+    async (entry: Entry) => {
+      const { path } = entry;
+      const yes = await ask(`Move ${path}${entry.children ? " and everything in it" : ""} to the trash?`, {
+        title: "Move to trash",
+        kind: "warning",
+        okLabel: "Move to trash",
+        cancelLabel: "Cancel",
+      });
+      if (!yes) return;
+      const inside = () => [...buffers.current.keys()].filter((p) => isWithin(p, path));
+      // So that the trash has the latest text.
+      for (const p of inside()) if (!(await save(p))) return;
+      try {
+        await queued(() => api.trashEntry(path));
+      } catch (e) {
+        return fail(e);
+      }
+      if (diffRef.current && isWithin(diffRef.current.path, path)) setDiff(null);
+      for (const p of inside()) await closeTab(p);
+      setPdf((p) => (p && isWithin(p.path, path) ? null : p));
+      await followMain(path, null);
+    },
+    [closeTab, fail, followMain, queued, save],
+  );
+
   /** Set by the merge view: keeps what is half resolved, also when the app closes. */
   const keepMerge = useRef<() => Promise<void>>(async () => {});
   const confirmDiscardAll = useCallback(async () => {
@@ -609,7 +701,18 @@ export default function App() {
           <GitPanel git={git} shown={diff} onShow={(c) => void openDiff(c)} onCompile={() => void saveAllAndCompile()} />
         ) : (
           <>
-            <FileTree entries={tree} active={active} dirty={dirty} onOpen={openFile} />
+            {project && (
+              <FileTree
+                key={project.root}
+                entries={tree}
+                active={active}
+                dirty={dirty}
+                onOpen={openFile}
+                onCreate={createEntry}
+                onRename={renameEntry}
+                onTrash={(e) => void trashEntry(e)}
+              />
+            )}
             {active && (
               <Outline
                 items={outline}
