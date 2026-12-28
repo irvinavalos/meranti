@@ -26,6 +26,7 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
 
   /** Good news worth a word, like "Up to date". */
   const [note, setNote] = useState<string | null>(null);
+  const [view, setView] = useState<"changes" | "history" | "branches">("changes");
   /** Kept here so that it survives closing the Git tab. */
   const [draft, setDraft] = useState("");
 
@@ -47,6 +48,7 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
     setError(null);
     setNote(null);
     setDraft("");
+    setView("changes");
     void refresh();
     // Commits made in a terminal don't touch the project's files.
     const onFocus = () => void refresh();
@@ -112,7 +114,7 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
     [run],
   );
 
-  return { status, error, setError, note, busy, pull, push, draft, setDraft, refresh, run };
+  return { view, setView, status, error, setError, note, busy, pull, push, draft, setDraft, refresh, run };
 }
 
 export type Git = ReturnType<typeof useGit>;

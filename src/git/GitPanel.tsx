@@ -3,12 +3,15 @@ import { EditRemote, RemoteButtons } from "./Remote";
 import { Branches } from "./Branches";
 import { CommitBox } from "./CommitBox";
 import { api, type FileStatus, type GitError } from "../api";
+import type { Shown } from "./DiffView";
+import { FileName, Letter } from "./FileName";
+import { History } from "./History";
 import type { Git } from "./useGit";
 
 interface Props {
   git: Git;
-  active: string | null;
-  onOpen: (path: string) => void;
+  shown: Shown | null;
+  onShow: (change: Shown) => void;
 }
 
 export function ErrorNote({ error, onClose }: { error: GitError; onClose: () => void }) {
@@ -46,8 +49,6 @@ function Programs({ git }: { git: Git }) {
 
 const STOPPABLE = ["Committing", "Fetching", "Pulling", "Pushing"];
 
-const LETTERS = { added: "A", modified: "M", deleted: "D", renamed: "R" } as const;
-
 const pathsOf = (f: FileStatus) => (f.from ? [f.path, f.from] : [f.path]);
 
 /** Ticked files go into the next commit; half-ticked ones with only part of their changes. */
@@ -82,7 +83,6 @@ interface FileProps {
 
 function ChangedFile({ file, git, active, onOpen }: FileProps) {
   const kind = file.conflict ? "conflict" : (file.staged ?? file.unstaged ?? "modified");
-  const slash = file.path.lastIndexOf("/") + 1;
   return (
     <li className="row-line">
       {file.conflict ? <span className="no-tick" /> : <Tick files={[file]} label={`Include ${file.path} in the commit`} git={git} />}
@@ -91,20 +91,17 @@ function ChangedFile({ file, git, active, onOpen }: FileProps) {
         title={file.from ? `${file.from} → ${file.path}` : file.path}
         onClick={onOpen}
       >
-        <span className="grow">
-          {file.path.slice(slash)} <span className="where">{file.path.slice(0, slash)}</span>
-        </span>
-        <span className={"letter " + kind} title={kind} aria-label={kind}>
-          {kind === "conflict" ? "!" : LETTERS[kind]}
-        </span>
+        <FileName path={file.path} />
+        <Letter kind={kind} />
       </button>
     </li>
   );
 }
 
-export function GitPanel({ git, active, onOpen }: Props) {
-  const { status, error } = git;
-  const [showBranches, setShowBranches] = useState(false);
+export function GitPanel({ git, shown, onShow }: Props) {
+  const { status, error, view, setView } = git;
+  const showBranches = view === "branches";
+  const showHistory = view === "history";
   const [editRemote, setEditRemote] = useState(false);
   const init = (e: FormEvent) => {
     e.preventDefault();
@@ -134,7 +131,7 @@ export function GitPanel({ git, active, onOpen }: Props) {
           className="grow left"
           title="Current branch. Click to switch or start another."
           aria-expanded={showBranches}
-          onClick={() => setShowBranches(!showBranches)}
+          onClick={() => setView(showBranches ? "changes" : "branches")}
         >
           <span className="twisty">{showBranches ? "▾" : "▸"}</span> {status.branch ?? `No branch (at ${status.head})`}
         </button>
@@ -159,7 +156,7 @@ export function GitPanel({ git, active, onOpen }: Props) {
       )}
       {showBranches ? (
         <>
-          <Branches git={git} onDone={() => setShowBranches(false)} />
+          <Branches git={git} onDone={() => setView("changes")} />
           {status.remote && (
             <button className="row panel-foot" onClick={() => setEditRemote(true)}>
               Change the online address…
@@ -169,16 +166,25 @@ export function GitPanel({ git, active, onOpen }: Props) {
       ) : (
         <>
           <div className="row-line all">
-            <Tick files={tickable} label="Include all changes in the commit" git={git} />
-            <span className="grow">Changes</span>
+            {!showHistory && <Tick files={tickable} label="Include all changes in the commit" git={git} />}
+            <span className="grow views">
+              <button aria-pressed={!showHistory} onClick={() => setView("changes")}>Changes</button>
+              <button aria-pressed={showHistory} onClick={() => setView("history")}>History</button>
+            </span>
           </div>
-          <ul className="changes" aria-label="Changed files">
-            {status.files.map((f) => (
-              <ChangedFile key={f.path} file={f} git={git} active={f.path === active} onOpen={() => onOpen(f.path)} />
-            ))}
-            {status.files.length === 0 && <li className="hint where">No changes since the last commit.</li>}
-          </ul>
-          <CommitBox git={git} status={status} />
+          {showHistory ? (
+            <History git={git} shown={shown} onShow={onShow} />
+          ) : (
+            <>
+              <ul className="changes" aria-label="Changed files">
+                {status.files.map((f) => (
+                  <ChangedFile key={f.path} file={f} git={git} active={!shown?.commit && f.path === shown?.path} onOpen={() => onShow({ path: f.path })} />
+                ))}
+                {status.files.length === 0 && <li className="hint where">No changes since the last commit.</li>}
+              </ul>
+              <CommitBox git={git} status={status} />
+            </>
+          )}
         </>
       )}
     </div>

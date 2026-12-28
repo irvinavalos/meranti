@@ -125,6 +125,17 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .row-line.all { flex: none; height: 32px; gap: 8px; padding-right: 10px; border-bottom: 1px solid var(--border); }
 .row-line input, .no-tick { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
 .changes .row { gap: 6px; min-width: 0; padding: 3px 10px 3px 8px; }
+.views { gap: 0; }
+.views button[aria-pressed="false"] { color: var(--faint); }
+.history { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; }
+.history .commit-row { display: block; padding: 5px 10px; white-space: normal; }
+.history .commit-row .grow { display: block; }
+.history .commit-row[aria-expanded="true"] .grow { white-space: normal; }
+.history .where { font-size: 12px; }
+.history .ref { margin-right: 4px; padding: 0 5px; border-radius: 4px; background: var(--border); color: var(--text); }
+.history .details { padding: 2px 0 8px; border-bottom: 1px solid var(--border); background: var(--bg); }
+.history .details p { margin: 0; padding: 4px 10px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.history .details .row { gap: 6px; padding: 3px 10px 3px 18px; }
 .branches { flex: 1; min-height: 0; overflow: auto; }
 .branches form { display: flex; gap: 6px; padding: 8px 10px; }
 .branches h3 { margin: 8px 10px 2px; font: inherit; color: var(--faint); }

@@ -41,6 +41,8 @@ pub fn run() {
             git::git_push,
             git::git_set_remote,
             git::git_stop,
+            git::git_log,
+            git::git_commit_files,
             git::git_set_identity,
             lsp::complete,
             lsp::outline,

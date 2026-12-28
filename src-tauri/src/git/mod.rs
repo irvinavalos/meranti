@@ -3,6 +3,7 @@
 mod branch;
 mod commit;
 mod diff;
+mod history;
 mod remote;
 mod run;
 mod status;
@@ -16,6 +17,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::project::{self, ProjectState};
 use branch::Branch;
 use diff::{FileDiff, Source};
+use history::{Commit, CommitFile};
 use remote::Pulled;
 use run::{Repo, Result};
 use status::GitStatus;
@@ -184,6 +186,17 @@ pub fn git_set_remote(app: AppHandle, project: State<'_, ProjectState>, state: S
 pub fn git_stop(state: State<'_, GitState>) -> Result<()> {
     state.cancel.lock().map_err(|e| e.to_string())?.store(true, Ordering::SeqCst);
     Ok(())
+}
+
+/// One page of commits, after skipping `skip`.
+#[tauri::command(async)]
+pub fn git_log(app: AppHandle, project: State<'_, ProjectState>, skip: usize) -> Result<Vec<Commit>> {
+    history::log(&repo(&app, &project)?, skip)
+}
+
+#[tauri::command(async)]
+pub fn git_commit_files(app: AppHandle, project: State<'_, ProjectState>, id: String) -> Result<Vec<CommitFile>> {
+    history::files(&repo(&app, &project)?, &id)
 }
 
 #[cfg(test)]

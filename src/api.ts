@@ -116,7 +116,9 @@ export type DiffSource =
   /** From what is staged to the file on disk. */
   | { kind: "unstaged" }
   /** From the last commit to what is staged. */
-  | { kind: "staged" };
+  | { kind: "staged" }
+  /** From the commit before to this one. */
+  | { kind: "commit"; id: string };
 
 export interface FileDiff {
   /** Null if the file is new. */
@@ -132,6 +134,23 @@ export interface Branch {
   /** The remote it is on, if there is no branch of this name here yet. */
   remote: string | null;
   current: boolean;
+}
+
+export interface Commit {
+  id: string;
+  author: string;
+  /** Seconds since 1970. */
+  time: number;
+  /** Branches and tags at this commit. */
+  refs: string[];
+  subject: string;
+  body: string;
+}
+
+export interface CommitFile {
+  path: string;
+  from: string | null;
+  change: Change;
 }
 
 export const api = {
@@ -190,5 +209,8 @@ export const api = {
   gitSetRemote: (url: string) => invoke<void>("git_set_remote", { url }),
   /** Stop a running commit, fetch or push. */
   gitStop: () => invoke<void>("git_stop"),
+  /** The next 100 commits, newest first; fewer mean there are no more. */
+  gitLog: (skip: number) => invoke<Commit[]>("git_log", { skip }),
+  gitCommitFiles: (id: string) => invoke<CommitFile[]>("git_commit_files", { id }),
   onFilesChanged: (cb: () => void) => listen("files-changed", cb),
 };

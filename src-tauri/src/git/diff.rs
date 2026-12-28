@@ -18,6 +18,8 @@ pub enum Source {
     Unstaged,
     /// From the last commit to what is staged.
     Staged,
+    /// From the commit before to this one.
+    Commit { id: String },
 }
 
 #[derive(Serialize, Debug, Default, PartialEq)]
@@ -100,10 +102,17 @@ fn base(repo: &Repo) -> Result<String> {
 /// `path` and `from` (a renamed file's earlier path) are relative to the
 /// repository's top folder; `file` is `path` on disk.
 pub fn diff(repo: &Repo, source: &Source, path: &str, from: Option<&str>, file: &Path) -> Result<Option<FileDiff>> {
-    let base = base(repo)?;
+    let (base, range);
     let mut args = match source {
         Source::Unstaged => vec!["diff-files"],
-        Source::Staged => vec!["diff-index", "--cached", &base],
+        Source::Staged => {
+            base = self::base(repo)?;
+            vec!["diff-index", "--cached", &base]
+        }
+        Source::Commit { id } => {
+            range = super::history::range(repo, id)?;
+            [&["diff-tree", "--no-commit-id"][..], &range.iter().map(String::as_str).collect::<Vec<_>>()].concat()
+        }
     };
     args.extend(["-p", "-M", "-U100000000", "--no-color", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty", "--", path]);
     args.extend(from);

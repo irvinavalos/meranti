@@ -14,7 +14,7 @@ pub enum Change {
 }
 
 impl Change {
-    fn from(letter: char) -> Option<Change> {
+    pub fn from(letter: char) -> Option<Change> {
         Some(match letter {
             '.' => return None,
             'A' | 'C' => Change::Added,

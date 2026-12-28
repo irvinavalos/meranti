@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { goToNextChunk, goToPreviousChunk, type Chunk } from "@codemirror/merge";
 import { EditorView } from "@codemirror/view";
-import { api, type FileDiff } from "../api";
+import { api, type DiffSource, type FileDiff } from "../api";
 import { diffState, plainState } from "./diffState";
 import { withChange, withoutChange } from "./hunks";
 import type { Git } from "./useGit";
 
-interface Props {
+/** A file with changes: those since the last commit, or those a commit made. */
+export interface Shown {
   path: string;
+  commit?: { id: string; subject: string; from: string | null };
+}
+
+type Side = "unstaged" | "staged" | "commit";
+
+interface Props {
+  shown: Shown;
   git: Git;
   onEdit: () => void;
 }
@@ -15,14 +23,16 @@ interface Props {
 const same = (a: FileDiff | null, b: FileDiff | null) =>
   a === b || (!!a && !!b && a.old === b.old && a.new === b.new && a.binary === b.binary);
 
-/** What changed in one file since the last commit. */
-export function DiffView({ path, git, onEdit }: Props) {
+export function DiffView({ shown: { path, commit }, git, onEdit }: Props) {
   const file = git.status?.files.find((f) => f.path === path);
   const [wanted, setWanted] = useState<"unstaged" | "staged">("unstaged");
-  const side = file?.staged && file.unstaged ? wanted : file?.staged ? "staged" : "unstaged";
-  const from = (side === "staged" && file?.from) || null;
+  const side: Side = commit ? "commit" : file?.staged && file.unstaged ? wanted : file?.staged ? "staged" : "unstaged";
+  const from = commit ? commit.from : (side === "staged" && file?.from) || null;
+  // A commit never changes; the working files do, and `file` is a new object after every status read.
+  const reread = commit ? null : file;
+  const id = commit?.id;
   /** Null while loading. Keeps its side, which may differ from `side` until the other one is read. */
-  const [loaded, setLoaded] = useState<{ diff: FileDiff | null; side: "unstaged" | "staged" } | null>(null);
+  const [loaded, setLoaded] = useState<{ diff: FileDiff | null; side: Side } | null>(null);
   const diff = loaded?.diff;
   const [error, setError] = useState<string | null>(null);
 
@@ -31,8 +41,9 @@ export function DiffView({ path, git, onEdit }: Props) {
 
   useEffect(() => {
     let current = true;
-    if (!file) return setLoaded({ diff: null, side });
-    api.gitDiff({ kind: side }, path, from).then(
+    if (!id && !reread) return setLoaded({ diff: null, side });
+    const source: DiffSource = id ? { kind: "commit", id } : { kind: side === "staged" ? "staged" : "unstaged" };
+    api.gitDiff(source, path, from).then(
       (next) => {
         if (!current) return;
         setError(null);
@@ -44,8 +55,7 @@ export function DiffView({ path, git, onEdit }: Props) {
     return () => {
       current = false;
     };
-    // `file` is a new object after every status read, when the text may have changed too.
-  }, [file, from, path, side]);
+  }, [from, id, path, reread, side]);
 
   useEffect(() => {
     const v = new EditorView({ parent: host.current! });
@@ -77,7 +87,7 @@ export function DiffView({ path, git, onEdit }: Props) {
     const top = v.scrollDOM.scrollTop;
     v.setState(
       diff.old !== null && diff.new !== null
-        ? diffState(path, diff.old, diff.new, {
+        ? diffState(path, diff.old, diff.new, side === "commit" ? null : {
             checked: side === "staged",
             label: side === "staged" ? "Leave this change out of the commit" : "Include this change in the commit",
             onTick: (chunk) => tick.current(chunk),
@@ -102,8 +112,10 @@ export function DiffView({ path, git, onEdit }: Props) {
   const comparable = hasText && diff.old !== null && diff.new !== null;
   const note =
     error ??
-    (!file || diff === null
-      ? "No changes in the text."
+    ((!commit && !file) || diff === null
+      ? from
+        ? `Renamed from ${from}. The text is the same.`
+        : "No changes in the text."
       : diff?.binary
         ? "This isn't a text file, so its changes can't be shown."
         : hasText && diff.old === null
@@ -115,7 +127,9 @@ export function DiffView({ path, git, onEdit }: Props) {
   return (
     <section className="diff" aria-label={`Changes in ${path}`} onKeyDown={onKey}>
       <div className="bar">
-        {file?.staged && file.unstaged ? (
+        {commit ? (
+          <span className="where grow" title={commit.subject}>In {commit.id.slice(0, 7)}: {commit.subject}</span>
+        ) : file?.staged && file.unstaged ? (
           <>
             <button aria-pressed={side === "unstaged"} onClick={() => setWanted("unstaged")}>Not in next commit</button>
             <button aria-pressed={side === "staged"} onClick={() => setWanted("staged")}>In next commit</button>
@@ -123,14 +137,14 @@ export function DiffView({ path, git, onEdit }: Props) {
         ) : (
           <span className="where">{side === "staged" ? "In next commit" : "Not in next commit"}</span>
         )}
-        <span className="grow" />
+        {!commit && <span className="grow" />}
         {comparable && (
           <>
             <button aria-label="Previous change" title="Previous change (Shift+F7)" onClick={() => jump(goToPreviousChunk)}>↑</button>
             <button aria-label="Next change" title="Next change (F7)" onClick={() => jump(goToNextChunk)}>↓</button>
           </>
         )}
-        {diff?.new != null && <button onClick={onEdit}>Edit file</button>}
+        {!commit && diff?.new != null && <button onClick={onEdit}>Edit file</button>}
       </div>
       {note && <p className="hint">{note}</p>}
       <div className="diff-text" ref={host} hidden={!hasText} />

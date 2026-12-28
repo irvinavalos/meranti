@@ -8,7 +8,7 @@ import { Divider } from "./Divider";
 import { showProblems as markProblems } from "./editor/problems";
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
-import { DiffView } from "./git/DiffView";
+import { DiffView, type Shown } from "./git/DiffView";
 import { GitPanel } from "./git/GitPanel";
 import { useGit } from "./git/useGit";
 import { DEFAULT_SIZES, MIN_SIDE, fitPanes, isSizes } from "./layout";
@@ -47,8 +47,8 @@ export default function App() {
   const [outline, setOutline] = useState<OutlineItem[] | null>(null);
   const [showOutline, setShowOutline] = usePref("outline", true, isBoolean);
   const [sideTab, setSideTab] = usePref<SideTab>("side.tab", "files", isSideTab);
-  /** Changed file whose changes are shown in place of the editor. */
-  const [diff, setDiff] = useState<string | null>(null);
+  /** Changes shown in place of the editor. */
+  const [diff, setDiff] = useState<Shown | null>(null);
   const [showProblems, setShowProblems] = useState(false);
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
@@ -298,8 +298,8 @@ export default function App() {
 
   /** Git compares files on disk, so unsaved edits go there first. */
   const openDiff = useCallback(
-    async (path: string) => {
-      if (await saveAll()) setDiff(path);
+    async (change: Shown) => {
+      if (await saveAll()) setDiff(change);
     },
     [saveAll],
   );
@@ -522,6 +522,7 @@ export default function App() {
       if (key === "enter" && (e.target as Element).closest?.(".commit")) return;
       if (key === "k" && !e.shiftKey && projectRef.current) {
         setSideTab("git");
+        git.setView("changes");
         setTimeout(() => document.querySelector<HTMLElement>(".commit textarea")?.focus());
       } else if (key === "s" || key === "enter") void saveAllAndCompile();
       else if (key === "j") void showInPdf();
@@ -535,7 +536,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, pickProject, saveAllAndCompile, setSideTab, show, showInPdf]);
+  }, [closeTab, git.setView, pickProject, saveAllAndCompile, setSideTab, show, showInPdf]);
 
   const errors = result?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
   const warnings = result?.diagnostics.filter((d) => d.severity === "warning").length ?? 0;
@@ -567,7 +568,7 @@ export default function App() {
           </div>
         )}
         {project && sideTab === "git" ? (
-          <GitPanel git={git} active={diff} onOpen={(p) => void openDiff(p)} />
+          <GitPanel git={git} shown={diff} onShow={(c) => void openDiff(c)} />
         ) : (
           <>
             <FileTree entries={tree} active={active} dirty={dirty} onOpen={openFile} />
@@ -595,7 +596,7 @@ export default function App() {
           ))}
           {diff && (
             <span className="tab active">
-              <button title={diff}>Changes in {diff.split("/").pop()}</button>
+              <button title={diff.path}>Changes in {diff.path.split("/").pop()}</button>
               <button aria-label="Close changes" onClick={() => show(activeRef.current)}>×</button>
             </span>
           )}
@@ -607,7 +608,7 @@ export default function App() {
           </p>
         )}
         <div className="editor" ref={host} hidden={!active || diff !== null} />
-        {diff && <DiffView key={diff} path={diff} git={git} onEdit={() => void openFile(diff)} />}
+        {diff && <DiffView key={`${diff.commit?.id} ${diff.path}`} shown={diff} git={git} onEdit={() => void openFile(diff.path)} />}
         {showProblems && result && (
           <ProblemsPanel result={result} onJump={(d) => void jumpTo(d)} onClose={() => setShowProblems(false)} />
         )}
