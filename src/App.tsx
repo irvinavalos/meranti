@@ -318,6 +318,7 @@ export default function App() {
       const at = order.indexOf(path);
       if (activeRef.current === path) show(order[at + 1] ?? order[at - 1] ?? null);
       buffers.current.delete(path);
+      void api.releaseText(path).catch(console.error);
       setConflict((c) => (c === path ? null : c));
       setTabs((t) => t.filter((p) => p !== path));
       refreshDirty();
@@ -397,6 +398,7 @@ export default function App() {
           const anchor = Math.min(state.selection.main.head, next.doc.length);
           buf.state = next.update({ selection: { anchor } }).state;
           buf.saved = disk;
+          void api.releaseText(path).catch(console.error);
           if (path === activeRef.current) view.current?.setState(buf.state);
         });
       }

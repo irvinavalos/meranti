@@ -4,6 +4,7 @@
 #   tectonic-biber  bibliography tool for biblatex. Must stay at the version
 #                   matching the biblatex in Tectonic's package bundle
 #                   (biblatex 3.17 needs biber 2.17).
+#   texlab          completion and outlines (static build)
 # biber needs libcrypt.so.1, which many distributions no longer install, so
 # that library is shipped next to it.
 set -euo pipefail
@@ -31,11 +32,16 @@ fetch "https://sourceforge.net/projects/biblatex-biber/files/biblatex-biber/2.17
 fetch "https://archive.archlinux.org/packages/l/libxcrypt-compat/libxcrypt-compat-4.5.2-1-x86_64.pkg.tar.zst" \
   89476037bf6a96561b86b8b61a2b1d5c34ea2d07036bc9427abdf799d57e934c libcrypt.tar.zst
 
+fetch "https://github.com/latex-lsp/texlab/releases/download/v5.26.0/texlab-x86_64-alpine.tar.gz" \
+  66ed15ef745076a2d50594a13badbb9e8d54dd4eda2e2bbcf2bf9f8d97d27896 texlab.tar.gz
+
+tar -xzf "$tmp/texlab.tar.gz" -C "$tmp" texlab
 tar -xzf "$tmp/tectonic.tar.gz" -C "$tmp" tectonic
 tar -xzf "$tmp/biber.tar.gz" -C "$tmp" biber
 tar --zstd -xf "$tmp/libcrypt.tar.zst" -C "$tmp" usr/lib
 
 install -m 755 "$tmp/tectonic" "$dest/tectonic"
+install -m 755 "$tmp/texlab" "$dest/texlab"
 install -m 755 "$tmp/biber" "$dest/biber-bin"
 install -m 755 "$tmp/usr/lib/libcrypt.so.1" "$dest/lib/libcrypt.so.1"
 cat > "$dest/tectonic-biber" <<'EOF'

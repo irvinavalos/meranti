@@ -18,7 +18,8 @@ Not built: creating/renaming/deleting files in the UI (`create_file` exists in R
 - [x] Live compile switch: recompile shortly after typing stops. It must autosave, since engines read from disk. If a file changed on disk, pause instead of prompting mid-typing. A newer build already cancels the older one.
 
 ## 3. LaTeX smarts
-- [ ] texlab over LSP, relayed by Rust (`src-tauri/src/lsp.rs`): completion for commands, citations, labels; outline. Bundle texlab in `scripts/fetch-tools.sh`.
+- [x] texlab, bundled and relayed by Rust (`src-tauri/src/lsp.rs`): completion for commands, citations, labels.
+- [ ] Outline of the open file, from texlab.
 - [x] Show compile diagnostics inline in the editor.
 - [x] Source/PDF jumping both ways. Parse `.synctex.gz` in Rust (`src-tauri/src/synctex.rs`), no `synctex` command. Both engines already write it.
 

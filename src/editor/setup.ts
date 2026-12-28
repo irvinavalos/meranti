@@ -20,6 +20,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
+import { completeFrom } from "./complete";
 
 const theme = EditorView.theme({
   "&.cm-focused": { outline: "none" },
@@ -48,6 +49,21 @@ const theme = EditorView.theme({
   ".cm-diagnostic-error": { borderLeftColor: "var(--error)" },
   ".cm-diagnostic-warning": { borderLeftColor: "var(--syn-math)" },
   ".cm-panels": { backgroundColor: "var(--panel)", color: "var(--text)" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--mono)", fontSize: "13px" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { display: "flex", padding: "2px 8px" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": {
+    backgroundColor: "var(--selection)",
+    color: "var(--text)",
+  },
+  ".cm-completionDetail": {
+    marginLeft: "auto",
+    paddingLeft: "2em",
+    maxWidth: "36ch",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    fontStyle: "normal",
+    color: "var(--faint)",
+  },
   ".cm-tooltip": {
     backgroundColor: "var(--panel)",
     color: "var(--text)",
@@ -88,7 +104,7 @@ export function createEditorState(path: string, text: string, extra: Extension):
       indentOnInput(),
       bracketMatching(),
       closeBrackets(),
-      autocompletion(),
+      autocompletion({ override: isTex ? [completeFrom(path)] : [], icons: false }),
       highlightSelectionMatches(),
       EditorView.lineWrapping,
       isTex ? StreamLanguage.define(stex) : [],

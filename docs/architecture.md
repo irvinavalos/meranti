@@ -7,6 +7,7 @@ Rust owns files, processes and (later) git. The UI holds editor state and calls 
 | `src/api.ts` | Every command, its types, and the `files-changed` event |
 | `src/App.tsx` | Tabs, buffers, saving, compiling, shortcuts, layout |
 | `src/editor/setup.ts` | CodeMirror extensions, theme, line endings |
+| `src/editor/complete.ts` | When to suggest, ranking, inserting; texlab does the matching |
 | `src/editor/problems.ts` | Compile problems as marks on editor lines |
 | `src/pdf/PdfPane.tsx` | PDF.js viewer: lazy pages, fit width, zoom |
 | `src/ProblemsPanel.tsx`, `src/FileTree.tsx` | Presentational |
@@ -16,6 +17,7 @@ Rust owns files, processes and (later) git. The UI holds editor state and calls 
 | `src-tauri/src/project.rs` | `resolve`, listing, `atomic_write`, main-file detection, watcher |
 | `src-tauri/src/compile/mod.rs` | `Engine` trait, `Tectonic`, `TexLive`, `build`, cancelling, settings |
 | `src-tauri/src/compile/log.rs` | Engine output to `Diagnostic`s; samples in `testdata/` |
+| `src-tauri/src/lsp.rs` | Runs texlab; typed questions that carry the file's current text |
 | `src-tauri/src/synctex.rs` | Source line to PDF place and back, from the `.synctex.gz` next to the PDF |
 | `src-tauri/binaries/` | Bundled tools; git-ignored, from `scripts/fetch-tools.sh` |
 | `samples/` | Projects used by the ignored Rust tests; `errors/` is broken on purpose |

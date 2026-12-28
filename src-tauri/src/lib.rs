@@ -1,4 +1,5 @@
 mod compile;
+mod lsp;
 mod project;
 mod synctex;
 
@@ -8,6 +9,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(project::ProjectState::default())
         .manage(compile::CompileState::default())
+        .manage(lsp::LspState::default())
         .invoke_handler(tauri::generate_handler![
             project::startup_project,
             project::open_project,
@@ -20,6 +22,8 @@ pub fn run() {
             compile::cancel_compile,
             compile::get_settings,
             compile::set_settings,
+            lsp::complete,
+            lsp::release_text,
             synctex::source_to_pdf,
             synctex::pdf_to_source,
         ])

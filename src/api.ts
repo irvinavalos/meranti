@@ -52,6 +52,14 @@ export interface SourceSpot {
   line: number;
 }
 
+export interface Completion {
+  label: string;
+  detail: string | null;
+  insert: string;
+  /** Column on the cursor's line where the inserted text starts. */
+  from: number;
+}
+
 export const api = {
   compile: () => invoke<CompileResult>("compile"),
   cancelCompile: () => invoke<void>("cancel_compile"),
@@ -62,6 +70,11 @@ export const api = {
     invoke<PdfSpot | null>("source_to_pdf", { pdf, file, line }),
   pdfToSource: (pdf: string, page: number, x: number, y: number) =>
     invoke<SourceSpot | null>("pdf_to_source", { pdf, page, x, y }),
+  /** `line` and `column` count from 0. `text` is the file as edited, saved or not. */
+  complete: (path: string, text: string, line: number, column: number) =>
+    invoke<Completion[]>("complete", { path, text, line, column }),
+  /** Forget edited text passed to `complete`; the file on disk counts again. */
+  releaseText: (path: string) => invoke<void>("release_text", { path }),
   startupProject: () => invoke<string | null>("startup_project"),
   openProject: (path: string) => invoke<ProjectInfo>("open_project", { path }),
   listFiles: () => invoke<Entry[]>("list_files"),
