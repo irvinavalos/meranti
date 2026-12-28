@@ -23,7 +23,7 @@ The folder is optional. For work on Underleaf itself, `pnpm tauri dev` reloads a
 
 ## Using it
 
-The icons at the left edge switch between **Files** and **Git**; shortcuts (F1) and settings (Ctrl+,) are below them.
+The icons at the left edge switch between **Files**, **Search** and **Git**, and hide the panel; shortcuts (F1) and settings (Ctrl+,) are below them.
 **Compile** is at the top right of the editor, beside the button that shows or hides the PDF. The bar along the
 bottom shows the branch, the number of problems (click for the list) and the compile time, and has the switch for
 live compile. The engine and the PDF's side are in the settings.
@@ -31,6 +31,10 @@ live compile. The engine and the PDF's side are in the settings.
 | | |
 |---|---|
 | Ctrl+S | Save and compile |
+| Ctrl+P | Go to a file; then `>` for commands, `@` for headings, `:` for a line |
+| Ctrl+Shift+P | Find any command |
+| Ctrl+Shift+F | Search in all files |
+| F12 or Ctrl+click | Go to a label, reference or included file; Alt+Left goes back |
 | Ctrl+J | Show the cursor's line in the PDF |
 | Double-click or Ctrl+click the PDF | Go to its source |
 | F8, Shift+F8 | Next and previous problem |
@@ -55,7 +59,7 @@ file itself doesn't change.
 ## Vim mode
 
 Switch it on in the settings. `:w` saves and compiles, `:q` closes the tab (asking first about unsaved changes, also
-for `:q!`), `:wq` does both, and `:e` opens a folder. In the editor, Ctrl+O and Ctrl+W then do what they do in Vim;
+for `:q!`), `:wq` does both, and `:e` opens a folder. In the editor, Ctrl+B, Ctrl+O and Ctrl+W then do what they do in Vim;
 Underleaf's other shortcuts stay. The result pane of a merge keeps the ordinary keys.
 
 ## Git
