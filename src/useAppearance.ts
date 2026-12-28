@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, type Font } from "./api";
 import { remeasureEditors } from "./editor/setup";
 import {
-  CORNERS, LINE_SPACINGS, ROW_SPACINGS, isBoolean, isCorners, isEditorSize, isLineSpacing, isRowSpacing, isString, isTheme, usePref,
+  CORNERS, DEFAULT_EDITOR_SIZE, LINE_SPACINGS, ROW_SPACINGS, isBoolean, isCorners, isEditorSize, isLineSpacing, isRowSpacing, isString, isTheme, usePref,
   type Corners, type LineSpacing, type RowSpacing, type Theme as Mode,
 } from "./prefs";
 import { BUILT_IN, ownTheme, starterCss, type Theme } from "./themes";
@@ -21,7 +21,7 @@ export function useAppearance() {
   /** Empty for the theme's own fonts. */
   const [uiFont, setUiFont] = usePref("font.ui", "", isString);
   const [editorFont, setEditorFont] = usePref("font.editor", "", isString);
-  const [editorSize, setEditorSize] = usePref("editor.size", 14, isEditorSize);
+  const [editorSize, setEditorSize] = usePref("editor.size", DEFAULT_EDITOR_SIZE, isEditorSize);
   const [spacing, setSpacing] = usePref<LineSpacing>("editor.spacing", "normal", isLineSpacing);
   const [ligatures, setLigatures] = usePref("editor.ligatures", false, isBoolean);
 

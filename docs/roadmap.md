@@ -80,9 +80,11 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] Palette, menus, dialogs and welcome page in the same style; a preview beside the files in the palette.
 - [x] Git, diff and merge views to match.
 - [x] Settings for row spacing, corners, animations (off at first) and outlined status bar buttons (on).
+- [x] The editor options usual elsewhere: relative line numbers, wrapping, ruler, guides, visible spaces, cursor shape, indentation, tidying on save, text size from the keyboard. Settings in sections.
 - [x] A top bar like that of Terax, for the panel switches, the project, finding files, shortcuts and settings.
 
 Later, not started; ask before beginning:
+- Other options that editors have: checking spelling, changing shortcuts, formatting the source, a minimap, saving by itself without compiling.
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1. Check what is packed inside the binaries before any public release.
 - Arch package and AppImage. Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.
 - Faster still: every pass rewrites the whole PDF, which takes most of the time when figures are large (46 of 51 s in one thesis).

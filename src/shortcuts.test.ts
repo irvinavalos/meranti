@@ -16,6 +16,12 @@ test("matches a combination exactly", () => {
   expect(matches(press("F7", { shiftKey: true }), "previousChange")).toBe(true);
 });
 
+test("takes plus and equals for the same key", () => {
+  expect(matches(press("=", { ctrlKey: true }), "biggerText")).toBe(true);
+  expect(matches(press("+", { ctrlKey: true, shiftKey: true }), "biggerText")).toBe(true);
+  expect(matches(press("+", { ctrlKey: true }), "biggerText")).toBe(true); // On the number pad.
+});
+
 test("writes keys for tooltips and for CodeMirror", () => {
   expect(tip("Next change", "nextChange")).toBe("Next change (F7)");
   expect(editorKey("choice1")).toBe("Alt-1");

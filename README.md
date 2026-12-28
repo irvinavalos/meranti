@@ -35,6 +35,7 @@ settings.
 | Ctrl+S | Save and compile |
 | Ctrl+P | Go to a file, with a preview; then `>` for commands, `@` for headings, `:` for a line |
 | Ctrl+Shift+P | Find any command |
+| Ctrl+= / Ctrl+- / Ctrl+0 | Bigger, smaller or usual text |
 | Ctrl+Shift+F | Search in all files |
 | F12 or Ctrl+click | Go to a label, reference or included file; Alt+Left goes back |
 | Ctrl+J | Show the cursor's line in the PDF |

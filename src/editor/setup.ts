@@ -16,7 +16,6 @@ import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
   EditorView,
   drawSelection,
-  highlightActiveLine,
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
@@ -26,6 +25,7 @@ import { tags as t } from "@lezer/highlight";
 import { editorKey } from "../shortcuts";
 import { completeFrom } from "./complete";
 import { latex, latexTags } from "./latex";
+import { suggests, userOptions } from "./options";
 import { structureOf } from "./structure";
 import { vimKeys } from "./vim";
 
@@ -70,6 +70,9 @@ const colours = EditorView.theme({
   ".cm-lintRange-active": { backgroundColor: "var(--selection)" },
   ".cm-lintPoint:after": { borderBottomColor: "var(--error)" },
   ".cm-lintPoint-warning:after": { borderBottomColor: "var(--syn-math)" },
+  ".cm-highlightSpace": { backgroundImage: "radial-gradient(circle at 50% 55%, var(--faint) 10%, transparent 14%)" },
+  ".cm-highlightTab": { backgroundImage: "linear-gradient(var(--faint), var(--faint))", backgroundSize: "calc(100% - 6px) 1px", backgroundPosition: "3px 55%", backgroundRepeat: "no-repeat" },
+  ".cm-trailingSpace": { backgroundColor: "color-mix(in srgb, var(--error) 28%, transparent)", borderRadius: "2px" },
   ".cm-gutter-lint": { width: "12px" },
   ".cm-gutter-lint .cm-gutterElement": { display: "flex", alignItems: "center", padding: "0 0 0 4px" },
   ".cm-lint-marker": { width: "8px", height: "8px", borderRadius: "50%", content: "none" },
@@ -225,30 +228,26 @@ export function mergeSetup(path: string): Extension {
 /** `from` is the state of the same text under an earlier name, to keep its cursor and undo steps. */
 export function createEditorState(path: string, text: string, extra: Extension, from?: EditorState): EditorState {
   const isTex = isTexFile(path);
+  const complete = completeFrom(path);
   const config = {
     extensions: [
       vimKeys(),
       EditorState.lineSeparator.of(lineSeparatorOf(text)),
       lintGutter(),
-      lineNumbers(),
+      userOptions(),
       isTex ? folding : [],
       manyCursors,
       highlightActiveLineGutter(),
-      highlightActiveLine(),
       history(),
-      drawSelection(),
       indentOnInput(),
       bracketMatching(),
-      closeBrackets(),
-      autocompletion({ override: isTex ? [completeFrom(path)] : [], icons: false }),
+      autocompletion({ override: isTex ? [(context) => (context.explicit || suggests() ? complete(context) : null)] : [], icons: false }),
       highlightSelectionMatches(),
-      EditorView.lineWrapping,
       isTex ? latex : [],
       syntaxHighlighting(highlight),
       keymap.of([
         { key: editorKey("nextProblem"), run: nextDiagnostic },
         { key: editorKey("previousProblem"), run: previousDiagnostic },
-        ...closeBracketsKeymap,
         ...defaultKeymap,
         ...searchKeymap,
         ...historyKeymap,

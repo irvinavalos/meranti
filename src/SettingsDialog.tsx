@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import type { Engine, Settings } from "./api";
 import { Dialog } from "./Dialog";
+import { CHOICES, type EditorOptions } from "./editor/options";
 import { FontPicker } from "./FontPicker";
 import { EDITOR_SIZES, isCorners, isLineSpacing, isRowSpacing, isSide, isTheme, type Side } from "./prefs";
 import { tip } from "./shortcuts";
@@ -9,6 +10,10 @@ import type { Appearance } from "./useAppearance";
 import type { Packages } from "./usePackages";
 
 interface Props {
+  section: Section;
+  onSection: (section: Section) => void;
+  options: EditorOptions;
+  onOption: (change: Partial<EditorOptions>) => void;
   appearance: Appearance;
   vim: boolean;
   onVim: (on: boolean) => void;
@@ -36,6 +41,86 @@ function Setting({ label, note, children }: { label: string; note?: string; chil
       </span>
       {children}
     </label>
+  );
+}
+
+function Toggle({ label, note, on, onClick }: { label: string; note?: string; on: boolean; onClick: () => void }) {
+  return (
+    <Setting label={label} note={note}>
+      <button role="switch" aria-checked={on} aria-label={label} className="switch" onClick={onClick} />
+    </Setting>
+  );
+}
+
+/** What the options of `editor/options.ts` are called here. */
+const NAMES = {
+  numbers: { on: "On", relative: "Relative", off: "Off" },
+  ruler: { 0: "None", 72: "Column 72", 80: "Column 80", 100: "Column 100", 120: "Column 120" },
+  spaces: { none: "Hidden", trailing: "At the ends of lines", all: "Everywhere" },
+  cursor: { line: "Line", block: "Block", underline: "Underline" },
+  indent: { "2": "2 spaces", "4": "4 spaces", "8": "8 spaces", tab: "Tab" },
+  tabWidth: { 2: "2 columns", 4: "4 columns", 8: "8 columns" },
+} satisfies { [K in keyof EditorOptions]?: Record<EditorOptions[K] & (string | number), string> };
+
+export type Section = "look" | "editor" | "pdf" | "project";
+
+function EditorSettings({ options, onOption, look, vim, onVim }: Pick<Props, "options" | "onOption" | "vim" | "onVim"> & { look: Appearance }) {
+  const choice = (key: keyof typeof NAMES, label: string, note?: string) => (
+    <Setting label={label} note={note}>
+      <select
+        value={options[key]}
+        onChange={(e) => onOption({ [key]: CHOICES[key].find((c) => String(c) === e.target.value) })}
+      >
+        {[...CHOICES[key]].sort((a, b) => Object.keys(NAMES[key]).indexOf(String(a)) - Object.keys(NAMES[key]).indexOf(String(b))).map((c) => (
+          <option key={c} value={c}>{(NAMES[key] as Record<string, string>)[c]}</option>
+        ))}
+      </select>
+    </Setting>
+  );
+  type Switch = { [K in keyof EditorOptions]: EditorOptions[K] extends boolean ? K : never }[keyof EditorOptions];
+  const toggle = (key: Switch, label: string, note?: string) => (
+    <Toggle label={label} note={note} on={options[key]} onClick={() => onOption({ [key]: !options[key] })} />
+  );
+  return (
+    <>
+      <h2>Text</h2>
+      <FontPicker label="Font" value={look.editorFont} fonts={look.fonts} mono onChange={look.setEditorFont} />
+      <Setting label="Text size">
+        <select value={look.editorSize} onChange={(e) => look.setEditorSize(Number(e.target.value))}>
+          {EDITOR_SIZES.map((s) => (
+            <option key={s} value={s}>{s} px</option>
+          ))}
+        </select>
+      </Setting>
+      <Setting label="Line spacing">
+        <select value={look.spacing} onChange={(e) => isLineSpacing(e.target.value) && look.setSpacing(e.target.value)}>
+          <option value="compact">Compact</option>
+          <option value="normal">Normal</option>
+          <option value="relaxed">Relaxed</option>
+        </select>
+      </Setting>
+      <Toggle label="Ligatures" note="Joined letters, if the font has them, such as one long dash for ---" on={look.ligatures} onClick={() => look.setLigatures(!look.ligatures)} />
+      {toggle("wrap", "Wrap long lines")}
+      <h2>Lines and marks</h2>
+      {choice("numbers", "Line numbers", "Relative ones count from the cursor's line")}
+      {toggle("activeLine", "Highlight the current line")}
+      {choice("ruler", "Ruler", "A vertical line at a column")}
+      {toggle("guides", "Indentation guides")}
+      {choice("spaces", "Show spaces and tabs")}
+      {toggle("pastEnd", "Scroll past the end", "So that the last line can be at the top")}
+      <h2>Cursor and keys</h2>
+      {choice("cursor", "Cursor", vim ? "While typing; in Vim's other modes it is a block" : undefined)}
+      {toggle("blink", "Blinking cursor")}
+      <Toggle label="Vim mode" note="Vim's keys in the editor. :w saves and compiles, :q closes the tab." on={vim} onClick={() => onVim(!vim)} />
+      <h2>Typing</h2>
+      {choice("indent", "Indent with")}
+      {choice("tabWidth", "Width of a tab")}
+      {toggle("brackets", "Close brackets", "Typing { adds the } after it")}
+      {toggle("suggest", "Suggest while typing", "Ctrl+Space suggests either way")}
+      <h2>When you save</h2>
+      {toggle("trim", "Remove spaces at the ends of lines", "Not when live compile saves for you")}
+      {toggle("finalNewline", "End the file with a line break", "Not when live compile saves for you")}
+    </>
   );
 }
 
@@ -86,10 +171,24 @@ export function SettingsDialog(p: Props) {
   const { settings, packages, appearance: look } = p;
   useEffect(look.loadFonts, [look.loadFonts]);
   const { progress } = packages;
+  const sections: [Section, string][] = [["look", "Appearance"], ["editor", "Editor"], ["pdf", "PDF and compiling"]];
+  if (p.projectName !== null) sections.push(["project", p.projectName]);
+  const section = sections.some(([id]) => id === p.section) ? p.section : "look";
   const missing = settings?.main && !p.texFiles.includes(settings.main) ? settings.main : null;
   return (
-    <Dialog title="Settings" onClose={p.onClose}>
-      <h2>Theme</h2>
+    <Dialog
+      title="Settings"
+      onClose={p.onClose}
+      aside={
+        <div className="section-tabs" role="tablist" aria-label="Sections" aria-orientation="vertical">
+          {sections.map(([id, name]) => (
+            <button key={id} role="tab" aria-selected={id === section} onClick={() => p.onSection(id)}>{name}</button>
+          ))}
+          <button className="shortcuts-link" title={tip("Keyboard shortcuts", "shortcuts")} onClick={p.onShortcuts}>Keyboard shortcuts</button>
+        </div>
+      }
+    >
+      {section === "look" && <>
       <ThemeChoice look={look} />
       {look.missing && <p className="note">The theme “{look.missing}” is no longer in the themes folder.</p>}
       <div className="actions">
@@ -119,41 +218,15 @@ export function SettingsDialog(p: Props) {
           <option value="square">Square</option>
         </select>
       </Setting>
-      <Setting label="Animations" note="Buttons fade when the pointer is over them, and arrows turn">
-        <button role="switch" aria-checked={look.animations} aria-label="Animations" className="switch" onClick={() => look.setAnimations(!look.animations)} />
-      </Setting>
-      <Setting label="Outlined status bar" note="A line around each button along the bottom">
-        <button role="switch" aria-checked={look.pills} aria-label="Outlined status bar" className="switch" onClick={() => look.setPills(!look.pills)} />
-      </Setting>
-      <h2>Editor</h2>
-      <FontPicker label="Font" value={look.editorFont} fonts={look.fonts} mono onChange={look.setEditorFont} />
-      <Setting label="Text size">
-        <select value={look.editorSize} onChange={(e) => look.setEditorSize(Number(e.target.value))}>
-          {EDITOR_SIZES.map((s) => (
-            <option key={s} value={s}>{s} px</option>
-          ))}
-        </select>
-      </Setting>
-      <Setting label="Line spacing">
-        <select value={look.spacing} onChange={(e) => isLineSpacing(e.target.value) && look.setSpacing(e.target.value)}>
-          <option value="compact">Compact</option>
-          <option value="normal">Normal</option>
-          <option value="relaxed">Relaxed</option>
-        </select>
-      </Setting>
-      <Setting label="Ligatures" note="Joined letters, if the font has them, such as one long dash for ---">
-        <button role="switch" aria-checked={look.ligatures} aria-label="Ligatures" className="switch" onClick={() => look.setLigatures(!look.ligatures)} />
-      </Setting>
-      <Setting label="Vim mode" note="Vim's keys in the editor. :w saves and compiles, :q closes the tab.">
-        <button role="switch" aria-checked={p.vim} aria-label="Vim mode" className="switch" onClick={() => p.onVim(!p.vim)} />
-      </Setting>
-      <h2>PDF and compiling</h2>
+      <Toggle label="Animations" note="Buttons fade when the pointer is over them, and arrows turn" on={look.animations} onClick={() => look.setAnimations(!look.animations)} />
+      <Toggle label="Outlined status bar" note="A line around each button along the bottom" on={look.pills} onClick={() => look.setPills(!look.pills)} />
+      </>}
+      {section === "editor" && <EditorSettings options={p.options} onOption={p.onOption} look={look} vim={p.vim} onVim={p.onVim} />}
+      {section === "pdf" && <>
       <Setting label="PDF position">
         <PdfPlace value={p.pdf} onChange={p.onPdf} />
       </Setting>
-      <Setting label="Live compile" note="Save and compile shortly after you stop typing">
-        <button role="switch" aria-checked={p.live} aria-label="Live compile" className="switch" onClick={p.onLive} />
-      </Setting>
+      <Toggle label="Live compile" note="Save and compile shortly after you stop typing" on={p.live} onClick={p.onLive} />
       <div className="setting">
         <span className="grow">
           Packages for working offline
@@ -171,10 +244,9 @@ export function SettingsDialog(p: Props) {
           {progress ? "Stop" : packages.ready ? "Check again" : "Download"}
         </button>
       </div>
-      <button className="link" onClick={p.onShortcuts}>{tip("Keyboard shortcuts", "shortcuts")}</button>
-      {p.projectName !== null && (
+      </>}
+      {section === "project" && (
         <>
-          <h2>{p.projectName}</h2>
           {settings ? (
             <>
               <Setting label="LaTeX engine" note="The built-in engine needs no setup. TeX Live has to be installed.">

@@ -43,6 +43,9 @@ export const SHORTCUTS = {
   unfold: { keys: ["Ctrl+Shift+]"], what: "Unfold it", group: "Editor" },
   foldAll: { keys: ["Ctrl+Alt+["], what: "Fold everything", group: "Editor" },
   unfoldAll: { keys: ["Ctrl+Alt+]"], what: "Unfold everything", group: "Editor" },
+  biggerText: { keys: ["Ctrl+=", "Ctrl+Shift+="], what: "Bigger text", group: "Editor" },
+  smallerText: { keys: ["Ctrl+-"], what: "Smaller text", group: "Editor" },
+  usualText: { keys: ["Ctrl+0"], what: "Text of the usual size", group: "Editor" },
   moveUp: { keys: ["Alt+Up"], what: "Move the line up", group: "Editor" },
   moveDown: { keys: ["Alt+Down"], what: "Move the line down", group: "Editor" },
   undo: { keys: ["Ctrl+Z"], what: "Undo", group: "Editor" },
@@ -63,7 +66,7 @@ export type ShortcutId = keyof typeof SHORTCUTS;
 type Pressed = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">;
 
 /** What the browser calls them. Some systems call Shift+Tab by its own name. */
-const KEY_NAMES: Record<string, string> = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Up", ArrowDown: "Down", ISO_Left_Tab: "Tab" };
+const KEY_NAMES: Record<string, string> = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Up", ArrowDown: "Down", ISO_Left_Tab: "Tab", "+": "=" };
 
 export function matches(e: Pressed, id: ShortcutId): boolean {
   const pressed = (KEY_NAMES[e.key] ?? e.key).toLowerCase();

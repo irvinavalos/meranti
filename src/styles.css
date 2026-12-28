@@ -12,6 +12,7 @@
   --diff-old: color-mix(in srgb, var(--error) 34%, var(--bg));
   --diff-old-line: color-mix(in srgb, var(--error) 11%, var(--bg));
   --syn-env: color-mix(in oklab, var(--syn-command) 50%, var(--syn-arg));
+  --guide-line: color-mix(in srgb, var(--strong) 13%, transparent);
   --shadow: 0 12px 32px light-dark(#00000024, #00000080), 0 2px 6px light-dark(#0000000f, #00000040);
   --pdf-mark: #1f7a5c44;
   --sans: "Inter Variable", system-ui, sans-serif;
@@ -381,6 +382,17 @@ dialog { width: min(560px, calc(100vw - 40px)); max-height: calc(100vh - 60px); 
 dialog::backdrop { background: light-dark(#18181b40, #00000080); }
 .dialog { display: flex; flex-direction: column; max-height: calc(100vh - 62px); }
 .dialog > .bar { height: 42px; padding: 0 8px 0 20px; }
+/* As tall whichever section shows. */
+.dialog:has(> .sections) { height: min(680px, calc(100vh - 62px)); }
+dialog.wide { width: min(760px, calc(100vw - 40px)); }
+.sections { flex: 1; min-height: 0; display: flex; }
+.section-tabs { flex: none; display: flex; flex-direction: column; gap: 2px; width: 168px; padding: 10px 8px; border-right: 1px solid var(--border); }
+.section-tabs button { min-height: 28px; padding: 3px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: var(--faint); }
+.section-tabs button:hover { color: var(--text); }
+.section-tabs button[aria-selected="true"] { background: var(--active); color: var(--strong); }
+.section-tabs .shortcuts-link { margin-top: auto; }
+.sections .dialog-body { scrollbar-gutter: stable; }
+@media (max-width: 600px) { .section-tabs { width: 120px; } }
 .dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 20px; }
 .dialog h2 { margin: 24px 0 4px; font: inherit; font-size: 12px; font-weight: 550; color: var(--faint); }
 .dialog-body > h2:first-child { margin-top: 0; }

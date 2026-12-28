@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { startCompletion } from "@codemirror/autocomplete";
 import { foldAll, unfoldAll } from "@codemirror/language";
 import { openSearchPanel } from "@codemirror/search";
-import type { EditorState } from "@codemirror/state";
+import type { EditorState, StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
@@ -14,6 +14,7 @@ import { links } from "./editor/links";
 import { headingsAt, structureOf, type Heading } from "./editor/structure";
 import { changeMarks, compareWith } from "./editor/changes";
 import { showProblems as markProblems } from "./editor/problems";
+import { readOptions, setOptions, tidy, type EditorOptions } from "./editor/options";
 import { cursorPlace, placeOf } from "./editor/place";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
@@ -27,14 +28,14 @@ import { Jumps, type Place } from "./jumps";
 import { Outline } from "./Outline";
 import { Palette, type Command } from "./Palette";
 import { isWithin, movedPath } from "./paths";
-import { isBoolean, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
+import { DEFAULT_EDITOR_SIZE, EDITOR_SIZES, isBoolean, isRecord, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
 import { ProblemsPanel } from "./ProblemsPanel";
 import { keepSession, openedProject, recentProjects } from "./session";
 import { Welcome } from "./Welcome";
 import { SearchPanel, type SearchFor } from "./SearchPanel";
 import { TopBar } from "./TopBar";
 import { CursorButton, VimMode } from "./StatusCursor";
-import { SettingsDialog } from "./SettingsDialog";
+import { SettingsDialog, type Section } from "./SettingsDialog";
 import { SHORTCUTS, matches, tip, type ShortcutId } from "./shortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useAppearance } from "./useAppearance";
@@ -88,9 +89,16 @@ export default function App() {
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
   const appearance = useAppearance();
+  const [storedOptions, storeOptions] = usePref<Record<string, unknown>>("editor.options", {}, isRecord);
+  const options = useMemo(() => readOptions(storedOptions), [storedOptions]);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const setOption = (change: Partial<EditorOptions>) => storeOptions({ ...options, ...change });
   const [vim, setVimOn] = usePref("editor.vim", false, isBoolean);
   /** Shown over the app. */
   const [panel, setPanel] = useState<"settings" | "shortcuts" | null>(null);
+  const [section, setSection] = useState<Section>("look");
+  const openSettings = (at: Section) => (setSection(at), setPanel("settings"));
   const packages = usePackages();
   const [live, setLive] = usePref("live", false, isBoolean);
   /** File that stopped live compile because it also changed on disk. */
@@ -227,13 +235,14 @@ export default function App() {
     }
   }, []);
 
-  useLayoutEffect(() => {
-    const effects = setVim(vim);
+  const inAllEditors = useCallback((effects: StateEffect<unknown>) => {
     for (const [path, buf] of buffers.current) {
       if (path === activeRef.current && view.current) view.current.dispatch({ effects });
       else buf.state = buf.state.update({ effects }).state;
     }
-  }, [vim]);
+  }, []);
+  useLayoutEffect(() => inAllEditors(setVim(vim)), [inAllEditors, vim]);
+  useLayoutEffect(() => inAllEditors(setOptions(options)), [inAllEditors, options]);
 
   const show = useCallback((path: string | null) => {
     const v = view.current;
@@ -305,8 +314,17 @@ export default function App() {
     (path: string, quiet = false): Promise<boolean> =>
       queued(async () => {
         const buf = buffers.current.get(path);
-        const state = stateOf(path);
+        let state = stateOf(path);
         if (!buf || !state) return true;
+        // Not while the user may be in the middle of a line.
+        if (!quiet && isChanged(state, buf)) {
+          const changes = tidy(state.doc, optionsRef.current);
+          if (changes.length > 0) {
+            if (path === activeRef.current && view.current) view.current.dispatch({ changes });
+            else buf.state = state.update({ changes }).state;
+            state = stateOf(path)!;
+          }
+        }
         const text = docText(state);
         const resolved = () => setConflict((c) => (c === path ? null : c));
         if (text === buf.saved) {
@@ -808,6 +826,7 @@ export default function App() {
   const editedTexts = () =>
     Object.fromEntries([...buffers.current.keys()].filter(isDirty).map((path) => [path, docText(stateOf(path)!)]));
 
+  const resizeText = useRef<(step: 1 | -1 | 0) => void>(() => {});
   const switchTab = useCallback(
     (step: 1 | -1) => {
       const at = activeRef.current ? tabs.indexOf(activeRef.current) : -1;
@@ -835,6 +854,9 @@ export default function App() {
       else if (matches(e, "open")) void pickProject();
       else if (matches(e, "settings")) setPanel("settings");
       else if (matches(e, "shortcuts")) setPanel("shortcuts");
+      else if (matches(e, "biggerText")) resizeText.current(1);
+      else if (matches(e, "smallerText")) resizeText.current(-1);
+      else if (matches(e, "usualText")) resizeText.current(0);
       else if (matches(e, "closeTab") && diffRef.current) show(activeRef.current);
       else if (matches(e, "closeTab") && activeRef.current) void closeTab(activeRef.current);
       else return;
@@ -846,6 +868,12 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [closeTab, pickProject, saveAllAndCompile, searchFiles, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
 
+  /** One size up or down, or 0 for the usual size. */
+  resizeText.current = (step) => {
+    const at = EDITOR_SIZES.indexOf(appearance.editorSize) + step;
+    if (step === 0) appearance.setEditorSize(DEFAULT_EDITOR_SIZE);
+    else if (EDITOR_SIZES[at]) appearance.setEditorSize(EDITOR_SIZES[at]);
+  };
   vimActions.save = async () => {
     const saved = await saveAll();
     if (saved) void compile();
@@ -922,6 +950,14 @@ export default function App() {
           ]
         : []),
       { label: "Vim mode", on: vim, run: () => setVimOn(!vim) },
+      { label: "Editor: Relative line numbers", on: options.numbers === "relative", run: () => setOption({ numbers: options.numbers === "relative" ? "on" : "relative" }) },
+      { label: "Editor: Line numbers", on: options.numbers !== "off", run: () => setOption({ numbers: options.numbers === "off" ? "on" : "off" }) },
+      { label: "Editor: Wrap long lines", on: options.wrap, run: () => setOption({ wrap: !options.wrap }) },
+      { label: "Editor: Show spaces and tabs", on: options.spaces === "all", run: () => setOption({ spaces: options.spaces === "all" ? "none" : "all" }) },
+      { label: "Editor: Indentation guides", on: options.guides, run: () => setOption({ guides: !options.guides }) },
+      command("biggerText", () => resizeText.current(1)),
+      command("smallerText", () => resizeText.current(-1)),
+      command("usualText", () => resizeText.current(0)),
       ...(["system", "light", "dark"] as const).map((mode) => ({
         label: `Appearance: ${{ system: "Like the system", light: "Light", dark: "Dark" }[mode]}`,
         on: appearance.mode === mode,
@@ -1086,8 +1122,8 @@ export default function App() {
             result={result}
             onJump={(d) => void jumpTo(d)}
             onClose={() => setShowProblems(false)}
-            onSettings={() => setPanel("settings")}
-            onDownloadPackages={packages.progress ? null : () => (packages.download(), setPanel("settings"))}
+            onSettings={() => openSettings("project")}
+            onDownloadPackages={packages.progress ? null : () => (packages.download(), openSettings("pdf"))}
           />
         )}
         {!active && !diff && (
@@ -1182,7 +1218,7 @@ export default function App() {
           </span>
         )}
         {packages.progress && (
-          <button onClick={() => setPanel("settings")}>
+          <button onClick={() => openSettings("pdf")}>
             Packages: {packages.progress.done} of {packages.progress.total}
           </button>
         )}
@@ -1220,6 +1256,10 @@ export default function App() {
       {panel === "shortcuts" && <ShortcutsDialog onClose={() => setPanel(null)} />}
       {panel === "settings" && (
         <SettingsDialog
+          section={section}
+          onSection={setSection}
+          options={options}
+          onOption={setOption}
           appearance={appearance}
           vim={vim}
           onVim={setVimOn}
