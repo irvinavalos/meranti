@@ -40,7 +40,7 @@ Not built: discarding changes and amending a commit in the Git tab; creating/ren
 
 ## 5. 3-way merge view (`src/merge/`) — the headline feature
 - [x] Compare both sides with their base (`src/merge/chunks.ts`): pure and tested.
-- [ ] Notice an unfinished merge, rebase or stash pop; finish or abort it from the Git tab.
+- [x] Notice an unfinished merge, rebase or stash pop; finish or abort it from the Git tab (`merge.rs`).
 - [ ] The merge view: yours (read-only) | result (editable) | theirs (read-only), scrolling together.
 - [ ] Whole-file choice for binary files and missing stages.
 - [ ] Pull starts a conflicting merge; merge a branch from the branch list.

@@ -11,6 +11,7 @@ interface ButtonProps {
 /** Fetch, pull and push, with the number of commits waiting each way. */
 export function RemoteButtons({ git, status, onEditRemote }: ButtonProps) {
   const busy = git.busy !== null;
+  const merging = status.merge !== null;
   const plural = (n: number) => `${n} commit${n === 1 ? "" : "s"}`;
   if (!status.remote) {
     return (
@@ -32,7 +33,7 @@ export function RemoteButtons({ git, status, onEditRemote }: ButtonProps) {
       <button
         aria-label="Pull"
         title={status.behind ? `Pull ${plural(status.behind)} from ${status.upstream}` : "Pull: get new commits from the remote"}
-        disabled={busy || status.ahead === null}
+        disabled={busy || merging || status.ahead === null}
         onClick={() => void git.pull()}
       >
         ↓{status.behind || ""}
@@ -40,7 +41,7 @@ export function RemoteButtons({ git, status, onEditRemote }: ButtonProps) {
       <button
         aria-label="Push"
         title={status.ahead ? `Push ${plural(status.ahead)} to ${status.upstream}` : "Push: send your commits to the remote"}
-        disabled={busy || !status.branch || !status.head}
+        disabled={busy || merging || !status.branch || !status.head}
         onClick={() => void git.push()}
       >
         ↑{status.ahead || ""}

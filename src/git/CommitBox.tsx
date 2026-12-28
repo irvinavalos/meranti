@@ -1,16 +1,33 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api, type GitStatus } from "../api";
 import type { Git } from "./useGit";
 
-export function CommitBox({ git, status }: { git: Git; status: GitStatus }) {
+/** Asks who the user is, if git doesn't know. Call `save` before committing. */
+export function useIdentity(status: GitStatus): { fields: ReactNode; ready: boolean; save: () => Promise<void> } {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  if (status.identity) return { fields: null, ready: true, save: async () => {} };
+  return {
+    ready: name.trim() !== "" && email.trim() !== "",
+    save: () => api.gitSetIdentity(name, email),
+    fields: (
+      <>
+        <p className="where">Git records who made each commit:</p>
+        <input aria-label="Your name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input aria-label="Your email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </>
+    ),
+  };
+}
+
+export function CommitBox({ git, status }: { git: Git; status: GitStatus }) {
+  const identity = useIdentity(status);
   const staged = status.files.filter((f) => f.staged).length + status.stagedOutside;
   const ready =
     git.busy === null &&
-    (staged > 0 || status.unfinished === "merge") &&
+    staged > 0 &&
     git.draft.trim() !== "" &&
-    (status.identity || (name.trim() !== "" && email.trim() !== ""));
+    identity.ready;
 
   const commit = async () => {
     if (!ready) return;
@@ -18,7 +35,7 @@ export function CommitBox({ git, status }: { git: Git; status: GitStatus }) {
     const done = await git.run(
       "Committing",
       async () => {
-        if (!status.identity) await api.gitSetIdentity(name, email);
+        await identity.save();
         await api.gitCommit(git.draft);
       },
       true,
@@ -34,18 +51,7 @@ export function CommitBox({ git, status }: { git: Git; status: GitStatus }) {
         void commit();
       }}
     >
-      {!status.identity && (
-        <>
-          <p className="where">Git records who made each commit:</p>
-          <input aria-label="Your name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
-          <input
-            aria-label="Your email"
-            placeholder="Your email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </>
-      )}
+      {identity.fields}
       <textarea
         aria-label="Commit message"
         placeholder="What did you change?"

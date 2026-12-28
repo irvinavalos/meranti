@@ -4,6 +4,7 @@ mod branch;
 mod commit;
 mod diff;
 mod history;
+mod merge;
 mod remote;
 mod run;
 mod status;
@@ -18,6 +19,7 @@ use crate::project::{self, ProjectState};
 use branch::Branch;
 use diff::{FileDiff, Source};
 use history::{Commit, CommitFile};
+use merge::{Drafts, MergeFile, Outcome, Resolution};
 use remote::Pulled;
 use run::{Repo, Result};
 use status::GitStatus;
@@ -154,6 +156,63 @@ pub fn git_create_branch(app: AppHandle, project: State<'_, ProjectState>, state
 pub fn git_delete_branch(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, name: String) -> Result<()> {
     let _writing = state.writing.lock().map_err(|e| e.to_string())?;
     branch::delete(&repo(&app, &project)?, &name)
+}
+
+fn drafts(app: &AppHandle) -> Result<Drafts> {
+    Ok(Drafts(app.path().app_data_dir().map_err(|e| e.to_string())?.join("merges")))
+}
+
+/// The versions of a file in conflict.
+#[tauri::command(async)]
+pub fn git_merge_open(app: AppHandle, project: State<'_, ProjectState>, path: String) -> Result<MergeFile> {
+    let repo = repo(&app, &project)?;
+    let file = project::resolve(&project.root()?, &path)?;
+    merge::open(&repo, &drafts(&app)?, &format!("{}{path}", repo.prefix), &file)
+}
+
+/// Keep a half-resolved file. `key` and `disk` are from `git_merge_open`.
+#[tauri::command(async)]
+pub fn git_merge_draft(app: AppHandle, key: String, disk: String, draft: String) -> Result<()> {
+    drafts(&app)?.save(&key, &disk, &draft)
+}
+
+/// False, changing nothing, if the conflict or the file changed since `git_merge_open`.
+#[tauri::command(async)]
+pub fn git_merge_resolve(
+    app: AppHandle,
+    project: State<'_, ProjectState>,
+    state: State<'_, GitState>,
+    path: String,
+    key: String,
+    disk: String,
+    how: Resolution,
+) -> Result<bool> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    let repo = repo(&app, &project)?;
+    let file = project::resolve(&project.root()?, &path)?;
+    merge::resolve(&repo, &drafts(&app)?, &format!("{}{path}", repo.prefix), &file, (&key, &disk), &how)
+}
+
+/// Bring back the conflict of a file that was resolved.
+#[tauri::command(async)]
+pub fn git_merge_reopen(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, path: String) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    let repo = repo(&app, &project)?;
+    merge::reopen(&repo, &in_repo(&repo, &project, &[path])?[0])
+}
+
+/// Commit the merge, or go on with the rebase. `message` is for a merge only.
+#[tauri::command(async)]
+pub fn git_merge_finish(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, message: String) -> Result<Outcome> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    merge::finish(&repo(&app, &project)?, &drafts(&app)?, &message, &*state.stoppable()?)
+}
+
+/// Go back to before the merge, rebase or stash pop.
+#[tauri::command(async)]
+pub fn git_merge_abort(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    merge::abort(&repo(&app, &project)?, &drafts(&app)?)
 }
 
 /// Get new commits from the remote, without changing any file.

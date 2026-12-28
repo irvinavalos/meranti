@@ -10,6 +10,8 @@ interface Editor {
   queued: <T>(job: () => Promise<T>) => Promise<T>;
   /** Bring the editor in line with files that git may have changed. */
   reload: () => Promise<void>;
+  /** Show a file in conflict, after an action that led to it. */
+  showConflict: (path: string) => void;
 }
 
 export const asError = (e: unknown): GitError =>
@@ -17,7 +19,7 @@ export const asError = (e: unknown): GitError =>
     ? { detail: null, ...(e as { message: string }) }
     : { message: String(e), detail: null };
 
-export function useGit({ project, saveAll, queued, reload }: Editor) {
+export function useGit({ project, saveAll, queued, reload, showConflict }: Editor) {
   /** Undefined until first read; null if the project isn't in a repository. */
   const [status, setStatus] = useState<GitStatus | null | undefined>(undefined);
   const [error, setError] = useState<GitError | null>(null);
@@ -29,6 +31,8 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
   const [view, setView] = useState<"changes" | "history" | "branches">("changes");
   /** Kept here so that it survives closing the Git tab. */
   const [draft, setDraft] = useState("");
+  /** Message for the merge commit; null until edited. */
+  const [mergeDraft, setMergeDraft] = useState<string | null>(null);
 
   const asked = useRef(0);
   const refresh = useCallback(async () => {
@@ -37,6 +41,7 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
     try {
       const next = await api.gitStatus();
       if (id === asked.current) setStatus(next);
+      return next;
     } catch (e) {
       if (id === asked.current) setError(asError(e));
     }
@@ -48,6 +53,7 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
     setError(null);
     setNote(null);
     setDraft("");
+    setMergeDraft(null);
     setView("changes");
     void refresh();
     // Commits made in a terminal don't touch the project's files.
@@ -61,6 +67,7 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
    * Save open files, then do something the user asked for. With `files`, the
    * job may change the project's files: saves wait for it, unless it uses
    * `queued` itself. Resolves to whether it worked; errors end up in `error`.
+   * A job that results in "conflicts" has the first of them shown.
    */
   const run = useCallback(
     async (label: string, job: () => Promise<unknown>, files = false, queue = files): Promise<boolean> => {
@@ -69,9 +76,10 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
       setBusy(label);
       setError(null);
       setNote(null);
+      let result: unknown;
       try {
         if (!(await saveAll())) return false;
-        await (queue ? queued(job) : job());
+        result = await (queue ? queued(job) : job());
         return true;
       } catch (e) {
         const error = asError(e);
@@ -80,12 +88,16 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
         return false;
       } finally {
         if (files) await reload();
-        await refresh();
+        const first = (await refresh())?.files.find((f) => f.conflict);
+        if (result === "conflicts" && first) {
+          setView("changes");
+          showConflict(first.path);
+        }
         running.current = false;
         setBusy(null);
       }
     },
-    [queued, refresh, saveAll, reload],
+    [queued, refresh, saveAll, reload, showConflict],
   );
 
   /** The network part doesn't hold up saving; edits made meanwhile are saved before merging. */
@@ -114,7 +126,7 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
     [run],
   );
 
-  return { view, setView, status, error, setError, note, busy, pull, push, draft, setDraft, refresh, run };
+  return { view, setView, status, error, setError, note, busy, pull, push, draft, setDraft, mergeDraft, setMergeDraft, refresh, run };
 }
 
 export type Git = ReturnType<typeof useGit>;

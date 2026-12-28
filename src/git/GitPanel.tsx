@@ -6,12 +6,15 @@ import { api, type FileStatus, type GitError } from "../api";
 import type { Shown } from "./DiffView";
 import { FileName, Letter } from "./FileName";
 import { History } from "./History";
+import { MergeBox, MergeFiles } from "./MergeBox";
 import type { Git } from "./useGit";
 
 interface Props {
   git: Git;
   shown: Shown | null;
   onShow: (change: Shown) => void;
+  /** Save and compile, to check a merge. */
+  onCompile: () => void;
 }
 
 export function ErrorNote({ error, onClose }: { error: GitError; onClose: () => void }) {
@@ -50,7 +53,7 @@ function Programs({ git }: { git: Git }) {
   );
 }
 
-const STOPPABLE = ["Committing", "Fetching", "Pulling", "Pushing"];
+const STOPPABLE = ["Committing", "Fetching", "Pulling", "Pushing", "Finishing"];
 
 const pathsOf = (f: FileStatus) => (f.from ? [f.path, f.from] : [f.path]);
 
@@ -81,14 +84,16 @@ interface FileProps {
   file: FileStatus;
   git: Git;
   active: boolean;
+  /** Finishing the merge commits this file, so there is nothing to choose. */
+  merged: boolean;
   onOpen: () => void;
 }
 
-function ChangedFile({ file, git, active, onOpen }: FileProps) {
+function ChangedFile({ file, git, active, merged, onOpen }: FileProps) {
   const kind = file.conflict ? "conflict" : (file.staged ?? file.unstaged ?? "modified");
   return (
     <li className="row-line">
-      {file.conflict ? <span className="no-tick" /> : <Tick files={[file]} label={`Include ${file.path} in the commit`} git={git} />}
+      {file.conflict || merged ? <span className="no-tick" title="Part of the merge" /> : <Tick files={[file]} label={`Include ${file.path} in the commit`} git={git} />}
       <button
         className={"row" + (active ? " active" : "")}
         title={file.from ? `${file.from} → ${file.path}` : file.path}
@@ -101,7 +106,7 @@ function ChangedFile({ file, git, active, onOpen }: FileProps) {
   );
 }
 
-export function GitPanel({ git, shown, onShow }: Props) {
+export function GitPanel({ git, shown, onShow, onCompile }: Props) {
   const { status, error, view, setView } = git;
   const showBranches = view === "branches";
   const showHistory = view === "history";
@@ -126,7 +131,10 @@ export function GitPanel({ git, shown, onShow }: Props) {
       </div>
     );
   }
-  const tickable = status.files.filter((f) => !f.conflict);
+  const { merge } = status;
+  const listed = status.files.filter((f) => !f.conflict && !merge?.resolved.includes(f.path));
+  const tickable = listed.filter((f) => !merge?.touched.includes(f.path));
+  const isShown = (path: string) => !shown?.commit && path === shown?.path;
   return (
     <div className="git">
       <div className="bar">
@@ -151,12 +159,6 @@ export function GitPanel({ git, shown, onShow }: Props) {
       {errorNote}
       {editRemote && <EditRemote git={git} onDone={() => setEditRemote(false)} />}
       {status.programs.length > 0 && <Programs git={git} />}
-      {status.unfinished && (
-        <p className="git-note">
-          A {status.unfinished} was started outside Underleaf. Finish or abort it with git in a terminal; Underleaf can't
-          resolve conflicts yet.
-        </p>
-      )}
       {showBranches ? (
         <>
           <Branches git={git} onDone={() => setView("changes")} />
@@ -179,13 +181,23 @@ export function GitPanel({ git, shown, onShow }: Props) {
             <History git={git} shown={shown} onShow={onShow} />
           ) : (
             <>
-              <ul className="changes" aria-label="Changed files">
-                {status.files.map((f) => (
-                  <ChangedFile key={f.path} file={f} git={git} active={!shown?.commit && f.path === shown?.path} onOpen={() => onShow({ path: f.path })} />
-                ))}
-                {status.files.length === 0 && <li className="hint where">No changes since the last commit.</li>}
-              </ul>
-              <CommitBox git={git} status={status} />
+              <div className="changes">
+                {merge && <MergeFiles git={git} status={status} merge={merge} isShown={isShown} onShow={onShow} />}
+                <ul aria-label="Changed files">
+                  {listed.map((f) => (
+                    <ChangedFile
+                      key={f.path}
+                      file={f}
+                      git={git}
+                      active={isShown(f.path)}
+                      merged={!!merge?.touched.includes(f.path)}
+                      onOpen={() => onShow({ path: f.path })}
+                    />
+                  ))}
+                  {status.files.length === 0 && !merge && <li className="hint where">No changes since the last commit.</li>}
+                </ul>
+              </div>
+              {merge ? <MergeBox git={git} status={status} merge={merge} onCompile={onCompile} /> : <CommitBox git={git} status={status} />}
             </>
           )}
         </>

@@ -475,7 +475,12 @@ export default function App() {
     }
   }, [closeTab, fail, isDirty, syncFromDisk]);
 
-  const git = useGit({ project: project?.root ?? null, saveAll, queued, reload });
+  const showConflict = useCallback((path: string) => {
+    setSideTab("git");
+    setDiff({ path });
+  }, [setSideTab]);
+
+  const git = useGit({ project: project?.root ?? null, saveAll, queued, reload, showConflict });
 
   useEffect(() => {
     const v = new EditorView({ parent: host.current! });
@@ -568,7 +573,7 @@ export default function App() {
           </div>
         )}
         {project && sideTab === "git" ? (
-          <GitPanel git={git} shown={diff} onShow={(c) => void openDiff(c)} />
+          <GitPanel git={git} shown={diff} onShow={(c) => void openDiff(c)} onCompile={() => void saveAllAndCompile()} />
         ) : (
           <>
             <FileTree entries={tree} active={active} dirty={dirty} onOpen={openFile} />

@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use super::merge::{self, Merge};
 use super::run::{Repo, Result};
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq)]
@@ -52,8 +53,8 @@ pub struct GitStatus {
     pub behind: Option<u32>,
     /// Whether there is any remote to share with.
     pub remote: bool,
-    /// "merge", "rebase"…: started elsewhere and not finished.
-    pub unfinished: Option<&'static str>,
+    /// A merge, rebase or the like that isn't finished.
+    pub merge: Option<Merge>,
     pub files: Vec<FileStatus>,
     /// Staged files elsewhere in the repository, outside the open project.
     pub staged_outside: usize,
@@ -125,16 +126,7 @@ pub fn status(repo: &Repo) -> Result<GitStatus> {
         let staged = staged.check()?.text();
         status.staged_outside = staged.split_terminator('\0').filter(|p| !p.starts_with(&repo.prefix)).count();
     }
-    status.unfinished = [
-        ("MERGE_HEAD", "merge"),
-        ("rebase-merge", "rebase"),
-        ("rebase-apply", "rebase"),
-        ("CHERRY_PICK_HEAD", "cherry-pick"),
-        ("REVERT_HEAD", "revert"),
-    ]
-    .iter()
-    .find(|(file, _)| repo.git_dir.join(file).exists())
-    .map(|(_, name)| *name);
+    status.merge = merge::state(repo, status.branch.as_deref())?;
     let known = |key: &str, var: &str| repo.setting(key).is_some_and(|v| !v.is_empty()) || std::env::var_os(var).is_some();
     status.identity = known("user.name", "GIT_AUTHOR_NAME") && known("user.email", "GIT_AUTHOR_EMAIL");
     status.remote = !repo.remotes().is_empty();
@@ -201,7 +193,7 @@ mod tests {
         t.commit("a.tex", "ours\n");
         t.try_git(&["merge", "other"]);
         let s = status(&t.repo()).unwrap();
-        assert_eq!(s.unfinished, Some("merge"));
+        assert_eq!(s.merge.as_ref().unwrap().title, "Merging other into main");
         assert!(s.files[0].conflict);
     }
 }

@@ -1,6 +1,6 @@
 import type { Change } from "../api";
 
-const LETTERS = { added: "A", modified: "M", deleted: "D", renamed: "R", conflict: "!" } as const;
+const LETTERS = { added: "A", modified: "M", deleted: "D", renamed: "R", conflict: "!", resolved: "✓" } as const;
 
 export function FileName({ path }: { path: string }) {
   const slash = path.lastIndexOf("/") + 1;
@@ -11,7 +11,7 @@ export function FileName({ path }: { path: string }) {
   );
 }
 
-export function Letter({ kind }: { kind: Change | "conflict" }) {
+export function Letter({ kind }: { kind: Change | "conflict" | "resolved" }) {
   return (
     <span className={"letter " + kind} title={kind} aria-label={kind}>
       {LETTERS[kind]}

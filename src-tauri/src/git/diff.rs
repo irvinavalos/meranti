@@ -34,7 +34,7 @@ pub struct FileDiff {
 
 const MAX: usize = 5_000_000;
 
-fn text(bytes: Vec<u8>) -> Option<String> {
+pub fn text(bytes: Vec<u8>) -> Option<String> {
     (bytes.len() <= MAX && !bytes.contains(&0)).then(|| String::from_utf8(bytes).ok()).flatten()
 }
 

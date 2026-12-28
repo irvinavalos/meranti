@@ -88,6 +88,25 @@ export interface FileStatus {
   conflict: boolean;
 }
 
+/** A merge, rebase or the like that isn't finished. */
+export interface Merge {
+  /** "files" are conflicts without anything to finish, as after a stash pop. "am" can't be finished here. */
+  kind: "merge" | "rebase" | "cherry-pick" | "revert" | "am" | "files";
+  /** Like "Merging draft into main". */
+  title: string;
+  /** Names of the two sides. */
+  yours: string;
+  theirs: string;
+  /** Suggested message of the merge commit. */
+  message: string;
+  /** Files that are part of it. Finishing commits them, aborting restores them. */
+  touched: string[];
+  /** Files whose conflicts have been resolved, and can be opened again. */
+  resolved: string[];
+  /** Conflicts in files outside the open project. */
+  outside: number;
+}
+
 export interface GitStatus {
   /** Null when no branch is checked out. */
   branch: string | null;
@@ -99,8 +118,7 @@ export interface GitStatus {
   behind: number | null;
   /** Whether there is any remote to share with. */
   remote: boolean;
-  /** A merge, rebase… that was started elsewhere and not finished. */
-  unfinished: string | null;
+  merge: Merge | null;
   files: FileStatus[];
   /** Staged files elsewhere in the repository, outside the open project. */
   stagedOutside: number;
@@ -152,6 +170,34 @@ export interface CommitFile {
   from: string | null;
   change: Change;
 }
+
+/** Its text is null if it isn't text or is too large to show. */
+export interface Version {
+  text: string | null;
+}
+
+export interface MergeFile {
+  /** Names this conflict when saving a draft or resolving. */
+  key: string;
+  /** Names the file on disk, likewise. */
+  disk: string;
+  /** Whether the file on disk was changed by something else, such as an editor. */
+  edited: boolean;
+  draft: string | null;
+  /** The versions can't be combined; one has to be chosen. */
+  whole: boolean;
+  /** Null where the file doesn't exist. */
+  base: Version | null;
+  yours: Version | null;
+  theirs: Version | null;
+}
+
+export type Resolution =
+  | { kind: "text"; text: string }
+  | { kind: "yours" }
+  | { kind: "theirs" }
+  /** The file as it is on disk. */
+  | { kind: "disk" };
 
 export const api = {
   compile: () => invoke<CompileResult>("compile"),
@@ -207,6 +253,18 @@ export const api = {
   gitPush: () => invoke<void>("git_push"),
   /** Connect to an online repository, or correct its address. */
   gitSetRemote: (url: string) => invoke<void>("git_set_remote", { url }),
+  gitMergeOpen: (path: string) => invoke<MergeFile>("git_merge_open", { path }),
+  /** Keep a half-resolved file, also after closing the app. */
+  gitMergeDraft: (key: string, disk: string, draft: string) =>
+    invoke<void>("git_merge_draft", { key, disk, draft }),
+  /** False, changing nothing, if the conflict or the file on disk changed since `gitMergeOpen`. */
+  gitMergeResolve: (path: string, { key, disk }: MergeFile, how: Resolution) =>
+    invoke<boolean>("git_merge_resolve", { path, key, disk, how }),
+  /** Bring back the conflict of a resolved file. */
+  gitMergeReopen: (path: string) => invoke<void>("git_merge_reopen", { path }),
+  /** Commit the merge, or go on with the rebase, which may bring new conflicts. */
+  gitMergeFinish: (message: string) => invoke<"done" | "conflicts">("git_merge_finish", { message }),
+  gitMergeAbort: () => invoke<void>("git_merge_abort"),
   /** Stop a running commit, fetch or push. */
   gitStop: () => invoke<void>("git_stop"),
   /** The next 100 commits, newest first; fewer mean there are no more. */
