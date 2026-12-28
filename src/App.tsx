@@ -6,8 +6,10 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, type CompileResult, type Diagnostic, type Entry, type FileChange, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { isChanged, makeBuffer, setSaved, type Buffer } from "./buffer";
+import { CountDialog } from "./CountDialog";
 import { Crumbs } from "./Crumbs";
 import { Divider } from "./Divider";
+import { countDocument, countWords } from "./editor/count";
 import { EDITOR_COMMANDS } from "./editor/keys";
 import { keyAt, type Key } from "./editor/keyAt";
 import { insertFigure, takesPictures, typeOf, usable } from "./editor/figure";
@@ -123,7 +125,7 @@ export default function App() {
     return read;
   }, [storedKeys]);
   /** Shown over the app. */
-  const [panel, setPanel] = useState<"settings" | "shortcuts" | null>(null);
+  const [panel, setPanel] = useState<"settings" | "shortcuts" | "count" | null>(null);
   const [section, setSection] = useState<Section>("look");
   const openSettings = (at: Section) => (setSection(at), setPanel("settings"));
   const packages = usePackages();
@@ -1045,6 +1047,22 @@ export default function App() {
   const editedTexts = () =>
     Object.fromEntries([...buffers.current.keys()].filter(isDirty).map((path) => [path, docText(stateOf(path)!)]));
 
+  /** Of the document, as it is in the editor. */
+  const countAll = async () => {
+    const main = settings?.main ?? project?.mainFile;
+    if (!main) throw new Error("There is no main file yet. Choose it in Settings, under Project.");
+    return countDocument(main, pathsIn(tree), async (path) => {
+      const state = stateOf(path);
+      return state ? docText(state) : api.readText(path);
+    });
+  };
+  const counted = () => {
+    const state = view.current?.state;
+    if (!active || !IS_LATEX.test(active) || !state || covered.current) return null;
+    const { empty, from, to } = state.selection.main;
+    return { path: active, words: countWords(docText(state)), selected: empty ? null : countWords(state.sliceDoc(from, to)) };
+  };
+
   const replaceFiles = useCallback(() => {
     openSide("search");
     setSearchFor({ text: "", replace: true });
@@ -1195,6 +1213,7 @@ export default function App() {
                     : []),
                 ]
               : []),
+            { label: "Count words", run: () => setPanel("count") },
             ...(pdf ? [command("findInPdf", searchPdf)] : []),
             command("toggleSide", () => setSideShown(!sideShown), "View: Side panel"),
             { label: "View: PDF", on: pdfShown, run: () => setPdfShown(!pdfShown) },
@@ -1546,6 +1565,7 @@ export default function App() {
           onClose={() => (setRenaming(null), view.current?.focus())}
         />
       )}
+      {panel === "count" && <CountDialog file={counted()} count={countAll} onClose={() => (setPanel(null), view.current?.focus())} />}
       {panel === "shortcuts" && <ShortcutsDialog changes={keys} vim={vim} onChange={storeKeys} onClose={() => setPanel(null)} />}
       {panel === "settings" && (
         <SettingsDialog

@@ -354,6 +354,13 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 .palette.wide .palette-body { height: min(400px, 52vh); }
 .palette-body { display: flex; }
 .palette-body > .note { flex: 1; }
+.counts { width: 100%; border-collapse: collapse; }
+.counts th { padding: 5px 0; font-weight: 400; text-align: left; overflow-wrap: anywhere; }
+.counts td { padding: 5px 0 5px 16px; text-align: right; font-variant-numeric: tabular-nums; }
+.counts .where { margin-left: 6px; }
+.counts .sum > * { border-top: 1px solid var(--border); font-weight: 600; color: var(--strong); }
+.counts .part > * { padding-top: 2px; padding-bottom: 2px; color: var(--faint); }
+.counts .part th { padding-left: 12px; }
 .picture { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .picture-area { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; }
 .picture-area:focus-visible { outline: none; }

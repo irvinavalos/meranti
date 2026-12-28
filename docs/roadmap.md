@@ -96,7 +96,7 @@ Agreed on (Dec 2026), after those:
 - [x] Renaming a label or citation key everywhere it is used (F2).
 - [x] Replacing in all files, with a preview; both can be undone together, also in files that aren't open.
 - [x] Viewing images; pasting or dropping one in as a figure.
-- [ ] Word count, of the file and the document.
+- [x] Word count, of the selection, the file and the document (in the palette).
 - [ ] Reopening closed tabs.
 - [ ] Snippets of the user's own; wrapping the selection in a command or environment.
 - [ ] Getting back unsaved text after a crash.
