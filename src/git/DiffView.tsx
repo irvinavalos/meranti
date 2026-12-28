@@ -6,6 +6,7 @@ import { diffState, plainState } from "./diffState";
 import { withChange, withoutChange } from "./hunks";
 import type { Git } from "./useGit";
 import { matches, tip } from "../shortcuts";
+import { Icon } from "../Icon";
 
 /** A file with changes: those since the last commit, or those a commit made. */
 export interface Shown {
@@ -144,8 +145,8 @@ export function DiffView({ shown: { path, commit }, git, onEdit }: Props) {
         {!commit && <span className="grow" />}
         {comparable && (
           <>
-            <button aria-label="Previous change" title={tip("Previous change", "previousChange")} onClick={() => jump(goToPreviousChunk)}>↑</button>
-            <button aria-label="Next change" title={tip("Next change", "nextChange")} onClick={() => jump(goToNextChunk)}>↓</button>
+            <button className="tool" aria-label="Previous change" title={tip("Previous change", "previousChange")} onClick={() => jump(goToPreviousChunk)}><Icon name="up" size={14} /></button>
+            <button className="tool" aria-label="Next change" title={tip("Next change", "nextChange")} onClick={() => jump(goToNextChunk)}><Icon name="down" size={14} /></button>
           </>
         )}
         {!commit && diff?.new != null && <button onClick={onEdit}>Edit file</button>}

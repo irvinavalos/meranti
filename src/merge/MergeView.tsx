@@ -7,6 +7,7 @@ import { segments, versions, type Versions } from "./chunks";
 import { MergePanes } from "./panes";
 import { begin, fromDraft, openConflicts, resultText, toDraft } from "./result";
 import { matches, tip } from "../shortcuts";
+import { Icon } from "../Icon";
 
 const DRAFT_DELAY = 300;
 
@@ -142,8 +143,8 @@ function Text({ path, file, merge, busy, keep, onUse, onError }: TextProps) {
               ? "No conflicts left in this file"
               : "All changes could be combined"}
         </span>
-        <button aria-label="Previous conflict" title={tip("Previous conflict", "previousChange")} disabled={open === 0} onClick={() => panes.current?.jump(-1)}>↑</button>
-        <button aria-label="Next conflict" title={tip("Next conflict", "nextChange")} disabled={open === 0} onClick={() => panes.current?.jump(1)}>↓</button>
+        <button className="tool" aria-label="Previous conflict" title={tip("Previous conflict", "previousChange")} disabled={open === 0} onClick={() => panes.current?.jump(-1)}><Icon name="up" size={14} /></button>
+        <button className="tool" aria-label="Next conflict" title={tip("Next conflict", "nextChange")} disabled={open === 0} onClick={() => panes.current?.jump(1)}><Icon name="down" size={14} /></button>
         <button
           className="primary"
           disabled={open > 0 || busy}

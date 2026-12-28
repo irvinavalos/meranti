@@ -191,12 +191,14 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, onFindCursor,
       <div className="bar">
         <span className="grow">{doc ? `${doc.numPages} page${doc.numPages === 1 ? "" : "s"}` : "PDF"}</span>
         {doc && onFindCursor && (
-          <button title={tip("Show the cursor's line in the PDF", "findCursor")} onClick={onFindCursor}>Find cursor</button>
+          <button className="tool" aria-label="Show the cursor's line in the PDF" title={tip("Show the cursor's line in the PDF", "findCursor")} onClick={onFindCursor}>
+            <Icon name="locate" />
+          </button>
         )}
         <button aria-pressed={fixed === null} onClick={() => setFixed(null)}>Fit</button>
-        <button onClick={() => step(-1)} aria-label="Zoom out"><Icon name="minus" size={14} /></button>
+        <button className="tool" onClick={() => step(-1)} aria-label="Zoom out"><Icon name="minus" size={14} /></button>
         <span className="zoom">{Math.round(zoom * 100)}%</span>
-        <button onClick={() => step(1)} aria-label="Zoom in"><Icon name="plus" size={14} /></button>
+        <button className="tool" onClick={() => step(1)} aria-label="Zoom in"><Icon name="plus" size={14} /></button>
       </div>
       {error && <p className="notice error">Can't show this PDF: {error}</p>}
       <div className="pdf-scroll" ref={scroller}>

@@ -11,7 +11,7 @@ export interface Sizes {
 export const DEFAULT_SIZES: Sizes = { side: 240, pdf: 0.5 };
 export const MIN_SIDE = 160;
 /** Width of the icon bar at the left edge, which `fitPanes` doesn't count. */
-export const RAIL = 44;
+export const RAIL = 52;
 /** Smallest width of the editor and of the PDF. */
 export const MIN_PANE = 240;
 

@@ -24,8 +24,9 @@ The folder is optional. For work on Underleaf itself, `pnpm tauri dev` reloads a
 ## Using it
 
 The icons at the left edge switch between **Files** and **Git**; shortcuts (F1) and settings (Ctrl+,) are below them.
-**Compile** is at the top right of the editor. The bar along the bottom shows the branch, the number of problems
-(click for the list) and the compile time, and sets live compile, the PDF's place and the engine.
+**Compile** is at the top right of the editor, beside the button that shows or hides the PDF. The bar along the
+bottom shows the branch, the number of problems (click for the list) and the compile time, and has the switch for
+live compile. The engine and the PDF's side are in the settings.
 
 | | |
 |---|---|

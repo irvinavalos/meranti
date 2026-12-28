@@ -54,13 +54,13 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] Settings (Ctrl+,): theme, editor text size, PDF position, live compile; the project's engine and main file.
 - [x] Shortcuts: one list (F1) that also supplies the tooltips. No rebinding.
 - [x] File actions: create, rename and delete in the file list. Deleting moves to the system's trash.
-- [x] A look closer to modern code editors: icon bar, flat tabs, thin status bar, neutral colours.
+- [x] A look closer to modern code editors: icon bar, flat tabs, thin status bar, neutral colours. Then a calmer second version: bundled fonts, rounded panels, fewer lines and controls.
 - [x] Offline packages: a button that downloads common Tectonic packages, with progress and cancel. Also offered when a compile fails for lack of a connection.
 - [x] README, and the packaged app tried on published theses (up to 322 pages): clearer reasons when the engine gives up, no font chatter among the warnings, no macros in the outline.
 - [x] Faster live compile of long documents: one pass that continues from the last build (322 pages: about 20 s instead of 55 to 70). Compile still builds from nothing.
 
 Later, not started; ask before beginning:
-- Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+. Check what is packed inside the binaries before any public release.
+- Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1. Check what is packed inside the binaries before any public release.
 - Arch package and AppImage. Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.
 - Faster still: every pass rewrites the whole PDF, which takes most of the time when figures are large (46 of 51 s in one thesis).
 

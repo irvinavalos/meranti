@@ -9,7 +9,9 @@
 
 ## Interface
 - The document is the focus: quiet chrome, neutral greys, one accent colour (green), no decoration.
-- Looks like a modern code editor (VS Code, Zed, Cursor): an icon bar at the left edge switches the side panel; flat tabs with Compile at their right end; a thin status bar with the branch, problems and quick choices.
+- Modern and minimal: the editor and PDF are rounded panels on a quiet background. Separate things with space first, a line only where text would run together.
+- An icon bar at the left edge switches the side panel; Compile is at the right end of the tabs; the status bar has only the branch, problems and live compile. Choices made once belong in the settings.
+- Fonts are bundled, so it looks the same everywhere: Inter for the interface, JetBrains Mono for text, without joined letters. The few sizes, corners and spaces are listed at the top of `src/styles.css`; use those.
 - Files on the left, editor and PDF sharing the rest.
 - Icons are drawn in `src/Icon.tsx`, never text symbols. Hover and selection in lists are grey; green marks what is current or the main action.
 - Keep the last good result visible (PDF, scroll position, zoom); never flash or blank on rebuild.

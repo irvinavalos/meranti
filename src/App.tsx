@@ -19,7 +19,7 @@ import { PdfPane } from "./pdf/PdfPane";
 import { isBoolean, isEditorSize, isSide, isSideTab, isTheme, usePref, type Side, type SideTab, type Theme } from "./prefs";
 import { MergeView } from "./merge/MergeView";
 import { ProblemsPanel } from "./ProblemsPanel";
-import { EngineChoice, PdfPlace, SettingsDialog } from "./SettingsDialog";
+import { SettingsDialog } from "./SettingsDialog";
 import { SHORTCUTS, matches, tip } from "./shortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { usePackages } from "./usePackages";
@@ -776,6 +776,17 @@ export default function App() {
               </span>
             )}
           </div>
+          {project && !merging && (
+            <button
+              className="tool"
+              aria-label="PDF"
+              aria-pressed={pdfShown}
+              title={pdfShown ? "Hide the PDF" : "Show the PDF"}
+              onClick={() => setPdfShown(!pdfShown)}
+            >
+              <Icon name="preview" />
+            </button>
+          )}
           {project &&
             (compiling ? (
               <button className="compile outlined" onClick={() => void api.cancelCompile()}>
@@ -803,6 +814,7 @@ export default function App() {
             result={result}
             onJump={(d) => void jumpTo(d)}
             onClose={() => setShowProblems(false)}
+            onSettings={() => setPanel("settings")}
             onDownloadPackages={packages.progress ? null : () => (packages.download(), setPanel("settings"))}
           />
         )}
@@ -911,10 +923,6 @@ export default function App() {
           >
             Live
           </button>
-          <PdfPlace value={pdfPlace} onChange={placePdf} />
-          {settings && (
-            <EngineChoice value={settings.engine} onChange={(engine) => void changeSettings({ ...settings, engine })} />
-          )}
         </footer>
       )}
       {panel === "shortcuts" && <ShortcutsDialog onClose={() => setPanel(null)} />}

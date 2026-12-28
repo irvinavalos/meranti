@@ -6,11 +6,12 @@ interface Props {
   result: CompileResult;
   onJump: (d: Diagnostic) => void;
   onClose: () => void;
+  onSettings: () => void;
   /** Null while that is running. */
   onDownloadPackages: (() => void) | null;
 }
 
-export function ProblemsPanel({ result, onJump, onClose, onDownloadPackages }: Props) {
+export function ProblemsPanel({ result, onJump, onClose, onSettings, onDownloadPackages }: Props) {
   const [showLog, setShowLog] = useState(false);
   return (
     <section className="problems" aria-label="Problems">
@@ -27,6 +28,9 @@ export function ProblemsPanel({ result, onJump, onClose, onDownloadPackages }: P
           {result.hint && (
             <li className="hint">
               {result.hint}
+              {/switch this project/i.test(result.hint) && (
+                <button className="link" onClick={onSettings}>Change the engine in the settings</button>
+              )}
               {result.offerPackages && (
                 <button className="link" disabled={!onDownloadPackages} onClick={() => onDownloadPackages?.()}>
                   Download common packages, to be ready for working offline
