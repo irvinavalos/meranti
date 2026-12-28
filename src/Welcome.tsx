@@ -18,6 +18,7 @@ export function Welcome({ onPick, onOpen }: { onPick: () => void; onOpen: (root:
             {recent.map(({ root, name }) => (
               <li key={root}>
                 <button className="row" title={root} onClick={() => onOpen(root)}>
+                  <Icon name="folder" size={14} />
                   <strong>{name}</strong>
                   {/* Cut at the start, as the end tells projects apart. */}
                   <span className="where grow"><bdi>{root.slice(0, root.lastIndexOf("/")) || "/"}</bdi></span>

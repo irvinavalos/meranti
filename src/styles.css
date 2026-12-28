@@ -135,7 +135,7 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .naming input:not([type="checkbox"]) { width: calc(100% - 14px); margin-left: 14px; padding: 3px 8px; }
 .naming p { margin: 4px 0 4px 14px; color: var(--error); overflow-wrap: anywhere; }
 .menu { position: fixed; z-index: 20; min-width: 200px; padding: 5px; display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); }
-.menu button { display: flex; gap: 16px; padding: 5px 10px; text-align: left; }
+.menu button { display: flex; gap: 16px; padding: 3px 10px; text-align: left; }
 .menu button:focus { background: var(--active); outline: none; }
 .outline { flex: none; display: flex; flex-direction: column; min-height: 0; padding: 4px 6px; border-top: 1px solid var(--border); }
 .outline.open { flex: 1; }
@@ -249,7 +249,8 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .welcome h2 { margin: 36px 0 6px; font: inherit; font-size: 12px; font-weight: 550; }
 .welcome li { display: flex; align-items: center; margin: 0 -10px; border-radius: var(--r-s); }
 .welcome li:hover { background: var(--hover); }
-.welcome .row { gap: 12px; min-height: 34px; }
+.welcome .row { gap: 10px; min-height: 30px; }
+.welcome .row > .icon { color: var(--faint); }
 .welcome .row:hover { background: none; }
 .welcome .row strong { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .welcome .row .where { direction: rtl; text-align: left; font-size: 12px; }
@@ -306,17 +307,26 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .crumbs button:last-child { color: var(--text); }
 
 /* The palette opens near the top, so that its field stays put while the list below it changes. */
+dialog.palette.wide { width: min(940px, calc(100vw - 40px)); }
 dialog.palette { width: min(620px, calc(100vw - 40px)); max-height: none; margin-top: 12vh; background: var(--raised); }
 dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
-.palette > input:not([type="checkbox"]) { width: 100%; padding: 15px 20px; font-size: 15px; background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+.palette > input:not([type="checkbox"]) { width: 100%; padding: 13px 16px; font-size: 15px; background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
 .palette > input:not([type="checkbox"]):focus-visible { outline: none; }
-.palette ul { max-height: min(400px, 52vh); padding: 6px; overflow: auto; }
-.palette .row { gap: 8px; min-height: 32px; padding: 0 12px; cursor: pointer; }
+.palette ul { flex: 1 1 0; min-width: 0; max-height: min(400px, 52vh); padding: 6px; overflow: auto; }
+/* Keeps its height, so that the preview doesn't jump while the list below the field changes. */
+.palette.wide .palette-body { height: min(400px, 52vh); }
+.palette-body { display: flex; }
+.palette-body > .note { flex: 1; }
+.preview { flex: 1.2 1 0; min-width: 0; display: flex; background: var(--bg); border-left: 1px solid var(--border); }
+.preview > div { flex: 1; min-width: 0; --editor-size: 12px; --editor-leading: 1.6; }
+@media (max-width: 760px) { .preview { display: none; } }
+.palette .row { gap: 6px; min-height: 28px; padding: 0 10px; cursor: pointer; }
+.palette .file-icon { margin: 0; }
 .palette .row[aria-selected="true"] { background: var(--active); color: var(--strong); }
 .palette .row > .icon { color: var(--faint); }
 .palette mark { background: none; color: var(--accent); font-weight: 600; }
 .palette .where { font-size: 12px; }
-.palette .note { margin: 0; padding: 10px 20px 14px; }
+.palette .note { margin: 0; padding: 12px 16px; }
 .palette .tips { display: flex; gap: 2px; margin: 0; padding: 6px 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--faint); }
 .palette .tips button { padding: 2px 8px; }
 
@@ -350,14 +360,14 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 .status .warning { color: var(--syn-math); }
 
 /* Dialogs */
-dialog { width: min(560px, calc(100vw - 40px)); max-height: calc(100vh - 60px); padding: 0; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+dialog { width: min(560px, calc(100vw - 40px)); max-height: calc(100vh - 60px); padding: 0; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-l); box-shadow: var(--shadow); overflow: hidden; }
 dialog::backdrop { background: light-dark(#18181b40, #00000080); }
 .dialog { display: flex; flex-direction: column; max-height: calc(100vh - 62px); }
-.dialog > .bar { height: 52px; padding: 0 12px 0 24px; border: 0; font-size: 15px; letter-spacing: -0.012em; }
-.dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 0 24px 24px; }
+.dialog > .bar { height: 42px; padding: 0 8px 0 20px; }
+.dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 20px; }
 .dialog h2 { margin: 24px 0 4px; font: inherit; font-size: 12px; font-weight: 550; color: var(--faint); }
 .dialog-body > h2:first-child { margin-top: 0; }
-.setting { display: flex; align-items: center; gap: 24px; min-height: 48px; padding: 8px 0; }
+.setting { display: flex; align-items: center; gap: 24px; min-height: 42px; padding: 6px 0; }
 .setting + .setting { border-top: 1px solid var(--border); }
 .setting .grow { white-space: normal; }
 .setting select { max-width: 240px; }
@@ -370,8 +380,9 @@ dialog::backdrop { background: light-dark(#18181b40, #00000080); }
 .themes button { padding: 5px 5px 4px; border-color: var(--border); border-radius: 10px; text-align: left; font-size: 12px; }
 .themes button[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .themes .name { display: block; padding: 4px 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* A small picture of the app: lines of text beside a button. */
-.swatch { display: grid; align-content: center; gap: 5px; height: 52px; padding: 0 10px; border-radius: 6px; border: 1px solid; }
+/* A small picture of the app: the frame, and a panel with text. */
+.swatch { display: block; height: 58px; padding: 6px 0 0 6px; border-radius: 6px; border: 1px solid; overflow: hidden; }
+.swatch > span { display: grid; align-content: center; gap: 4px; height: 100%; padding: 0 8px; border: 1px solid; border-width: 1px 0 0 1px; border-top-left-radius: 6px; }
 .swatch i { height: 4px; border-radius: 2px; }
 .dialog .actions { display: flex; gap: 8px; padding: 4px 0 8px; }
 .font-setting { flex-wrap: wrap; }

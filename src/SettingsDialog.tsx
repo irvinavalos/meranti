@@ -67,10 +67,13 @@ function ThemeChoice({ look }: { look: Appearance }) {
     <div className="themes" role="radiogroup" aria-label="Theme">
       {look.themes.map((t) => (
         <button key={t.id} role="radio" aria-checked={t === look.theme} title={t.name} onClick={() => look.setThemeId(t.id)}>
-          <span className="swatch" style={{ background: colourOf(t, "bg"), borderColor: colourOf(t, "border") }}>
-            <i style={{ width: "45%", background: colourOf(t, "syn-command") }} />
-            <i style={{ width: "80%", background: colourOf(t, "text") }} />
-            <i style={{ width: "30%", background: colourOf(t, "accent") }} />
+          <span className="swatch" style={{ background: colourOf(t, "shell"), borderColor: colourOf(t, "border") }}>
+            <span style={{ background: colourOf(t, "bg"), borderColor: colourOf(t, "border") }}>
+              <i style={{ width: "45%", background: colourOf(t, "syn-style") }} />
+              <i style={{ width: "80%", background: colourOf(t, "text") }} />
+              <i style={{ width: "55%", background: colourOf(t, "syn-command") }} />
+              <i style={{ width: "30%", background: colourOf(t, "accent") }} />
+            </span>
           </span>
           <span className="name">{t.name}</span>
         </button>

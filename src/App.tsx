@@ -1210,6 +1210,11 @@ export default function App() {
           files={filesToOpen()}
           commands={commands()}
           headings={active && view.current ? structureOf(view.current.state.doc).headings : []}
+          file={active}
+          read={async (path) => {
+            const open = stateOf(path);
+            return open ? docText(open) : api.readText(path);
+          }}
           lines={active && view.current ? view.current.state.doc.lines : 0}
           onFile={(path) => void openFile(path)}
           onLine={(line) => void jumpTo({ file: active, line })}
