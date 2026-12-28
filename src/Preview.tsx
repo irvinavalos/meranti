@@ -2,6 +2,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, highlightActiveLine } from "@codemirror/view";
 import { useEffect, useRef, useState } from "react";
 import { readOnlySetup } from "./editor/setup";
+import { IS_PICTURE, Picture } from "./Picture";
 
 /** So that holding an arrow key doesn't read every file it passes. */
 const DELAY = 60;
@@ -19,11 +20,13 @@ interface Props {
 export function Preview({ path, line, read }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
+  const isPicture = IS_PICTURE.test(path);
   const view = useRef<EditorView | null>(null);
   const latest = useRef(read);
   latest.current = read;
 
   useEffect(() => {
+    if (isPicture) return;
     let gone = false;
     const timer = setTimeout(async () => {
       let text: string | null = null;
@@ -56,8 +59,9 @@ export function Preview({ path, line, read }: Props) {
 
   return (
     <div className="preview" aria-hidden="true">
-      {failed && <p className="empty">No preview of this file.</p>}
-      <div ref={host} hidden={failed} />
+      {isPicture && <Picture path={path} small />}
+      {failed && !isPicture && <p className="empty">No preview of this file.</p>}
+      <div ref={host} hidden={failed || isPicture} />
     </div>
   );
 }

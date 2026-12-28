@@ -327,6 +327,13 @@ export const api = {
   openProject: (path: string) => invoke<ProjectInfo>("open_project", { path }),
   listFiles: () => invoke<Entry[]>("list_files"),
   readText: (path: string) => invoke<string>("read_text", { path }),
+  /** Saves a picture in the project, without replacing any, and gives its path. `beside` is the folder of the main file. */
+  addImage: (beside: string, name: string, data: ArrayBuffer) =>
+    invoke<string>("add_image", data, { headers: { beside: encodeURIComponent(beside), name: encodeURIComponent(name) } }),
+  /** Files dropped on the window from elsewhere: where, and their names. `readDropped` reads them by their number. */
+  onDropped: (run: (at: { x: number; y: number }, names: string[]) => void) =>
+    listen<{ x: number; y: number; names: string[] }>("dropped", ({ payload: { x, y, names } }) => run({ x, y }, names)),
+  readDropped: (number: number) => invoke<ArrayBuffer>("read_dropped", { number }),
   readBinary: (path: string) => invoke<ArrayBuffer>("read_binary", { path }),
   /** Resolves to false, writing nothing, if the file no longer matches `expected`. */
   writeText: (path: string, content: string, expected: string | null) =>

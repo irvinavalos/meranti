@@ -10,6 +10,7 @@ import { Crumbs } from "./Crumbs";
 import { Divider } from "./Divider";
 import { EDITOR_COMMANDS } from "./editor/keys";
 import { keyAt, type Key } from "./editor/keyAt";
+import { insertFigure, takesPictures, typeOf, usable } from "./editor/figure";
 import { links } from "./editor/links";
 import { headingsAt, structureOf, type Heading } from "./editor/structure";
 import { changeMarks, compareWith } from "./editor/changes";
@@ -31,6 +32,7 @@ import { Outline } from "./Outline";
 import { Palette, type Command } from "./Palette";
 import { isWithin, movedPath } from "./paths";
 import { DEFAULT_EDITOR_SIZE, EDITOR_SIZES, isBoolean, isRecord, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
+import { IS_PICTURE, Picture } from "./Picture";
 import { ProblemsPanel } from "./ProblemsPanel";
 import { keepSession, openedProject, recentProjects } from "./session";
 import { Welcome } from "./Welcome";
@@ -61,7 +63,7 @@ const SAVE_DELAY = 1000;
 const OUTLINE_DELAY = 400;
 
 /** Files that make sense in the editor or the PDF pane; all others are only in the file list. */
-const OPENABLE = /(\.(tex|ltx|bib|sty|cls|bst|bbx|cbx|def|cfg|clo|tikz|pgf|txt|md|csv|dat|toml|pdf)|(^|\/)[^.]+|(^|\/)\.git(ignore|attributes))$/i;
+const OPENABLE = /(\.(tex|ltx|bib|sty|cls|bst|bbx|cbx|def|cfg|clo|tikz|pgf|txt|md|csv|dat|toml|pdf|png|jpe?g|gif|webp|bmp|svg)|(^|\/)[^.]+|(^|\/)\.git(ignore|attributes))$/i;
 
 
 
@@ -81,7 +83,7 @@ export default function App() {
   const [findInPdf, setFindInPdf] = useState<object | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   /** Something that worked, in a few words, and how to take it back. */
-  const [done, setDone] = useState<{ text: string; undo: () => Promise<void> } | null>(null);
+  const [done, setDone] = useState<{ text: string; undo?: () => Promise<void> } | null>(null);
   /** Being renamed. */
   const [renaming, setRenaming] = useState<Key | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -101,6 +103,8 @@ export default function App() {
   const [searchFor, setSearchFor] = useState<SearchFor | null>(null);
   /** Changes shown in place of the editor. */
   const [diff, setDiff] = useState<Shown | null>(null);
+  /** Path of a picture shown in place of the editor. */
+  const [picture, setPicture] = useState<string | null>(null);
   const [showProblems, setShowProblems] = useState(false);
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
@@ -143,6 +147,14 @@ export default function App() {
   liveRef.current = live;
   const diffRef = useRef(diff);
   diffRef.current = diff;
+  const pictureRef = useRef(picture);
+  pictureRef.current = picture;
+  /** Whether something is shown in place of the editor. */
+  const covered = useRef(false);
+  covered.current = diff !== null || picture !== null;
+  useEffect(() => {
+    if (diff) setPicture(null);
+  }, [diff]);
   const projectRef = useRef(project);
   projectRef.current = project;
   const liveTimer = useRef(0);
@@ -155,6 +167,48 @@ export default function App() {
   const fail = useCallback((e: unknown) => setMessage(String(e)), []);
 
   const spell = useSpelling(options.spelling, settings?.language ?? null, tree, fail);
+  const addPictures = useRef<(files: File[]) => Promise<void>>(async () => {});
+  addPictures.current = async (files) => {
+    const [root, place] = [projectRef.current?.root, activeRef.current];
+    const main = settings?.main ?? project?.mainFile ?? "";
+    const beside = main.slice(0, Math.max(0, main.lastIndexOf("/")));
+    const added: string[] = [];
+    for (const file of files) {
+      try {
+        added.push(await api.addImage(beside, file.name, await usable(file)));
+      } catch (e) {
+        fail(e instanceof Error ? e.message : e);
+      }
+    }
+    if (added.length === 0 || projectRef.current?.root !== root) return;
+    // The user may have gone elsewhere meanwhile.
+    if (view.current && activeRef.current === place) insertFigure(view.current, added.map((p) => (beside ? p.slice(beside.length + 1) : p)));
+    setTree(await api.listFiles());
+    const load = { text: "graphicx|beamer|tikz|pgfplots", matchCase: true, wholeWord: false, regex: true, replacement: null };
+    const { files: found } = await api.search(load, editedTexts());
+    const hint = found.length > 0 ? "" : " To show it, the preamble needs \\usepackage{graphicx}.";
+    setDone({ text: `Added ${added.join(", ")}.${hint}` });
+  };
+  const drop = useRef<(at: { x: number; y: number }, names: string[]) => Promise<void>>(async () => {});
+  drop.current = async (at, names) => {
+    const v = view.current;
+    const path = activeRef.current;
+    if (!projectRef.current) return;
+    if (!v || !path || covered.current || !IS_LATEX.test(path) || !v.dom.contains(document.elementFromPoint(at.x, at.y))) {
+      return setMessage("Drop pictures on the text of a .tex file, where they should go.");
+    }
+    v.dispatch({ selection: { anchor: v.posAtCoords(at) ?? v.state.selection.main.head } });
+    try {
+      const files = await Promise.all(names.map(async (name, i) => new File([await api.readDropped(i)], name, { type: typeOf(name) })));
+      await addPictures.current(files);
+    } catch (e) {
+      fail(e);
+    }
+  };
+  useEffect(() => {
+    const listening = api.onDropped((at, names) => void drop.current(at, names));
+    return () => void listening.then((stop) => stop());
+  }, []);
   const askSpelling = useRef<(word: Misspelled | null) => void>(() => {});
   askSpelling.current = (word) => {
     if (!word) return setMessage(options.spelling ? "The word at the cursor isn't marked as misspelled." : "Checking spelling is off. Turn it on in Settings, under Editor.");
@@ -262,6 +316,7 @@ export default function App() {
             () => activeRef.current,
             (to) => (to ? void goTo.current(to) : setMessage("There is nothing to go to from here.")),
           ),
+          IS_LATEX.test(path) ? takesPictures((files) => void addPictures.current(files)) : [],
           IS_LATEX.test(path) ? spelling((word) => askSpelling.current(word)) : [],
           changeMarks(() => activeRef.current && void showChanges.current({ path: activeRef.current })),
         ],
@@ -295,6 +350,7 @@ export default function App() {
     const v = view.current;
     if (!v) return;
     setDiff(null);
+    setPicture(null);
     const prev = activeRef.current && buffers.current.get(activeRef.current);
     if (prev) prev.state = v.state;
     if (path !== activeRef.current) {
@@ -319,6 +375,11 @@ export default function App() {
         if (/\.pdf$/i.test(path)) {
           setPdf({ path, data: await api.readBinary(path) });
           setPdfShown(true);
+          return;
+        }
+        if (IS_PICTURE.test(path)) {
+          setDiff(null);
+          setPicture(path);
           return;
         }
         if (!buffers.current.has(path)) {
@@ -382,7 +443,7 @@ export default function App() {
   );
   const formatShown = useCallback(() => {
     const path = activeRef.current;
-    if (!path || diffRef.current) return;
+    if (!path || covered.current) return;
     setMessage(null);
     if (!IS_LATEX.test(path)) return setMessage("Only .tex files can be formatted.");
     format(path).catch(fail);
@@ -690,6 +751,7 @@ export default function App() {
       const inside = () => [...buffers.current.keys()].filter((p) => isWithin(p, from));
       for (const path of inside()) if (!(await save(path))) throw `${path} wasn't saved, so nothing was renamed.`;
       if (diffRef.current && isWithin(diffRef.current.path, from)) setDiff(null);
+      if (pictureRef.current && isWithin(pictureRef.current, from)) setPicture(null);
       // Queued, so no save can bring back a file under its old name.
       await queued(async () => {
         await api.renameEntry(from, to);
@@ -745,6 +807,7 @@ export default function App() {
         return fail(e);
       }
       if (diffRef.current && isWithin(diffRef.current.path, path)) setDiff(null);
+      if (pictureRef.current && isWithin(pictureRef.current, path)) setPicture(null);
       jumps.current.follow((p) => (isWithin(p, path) ? null : p));
       for (const p of inside()) await closeTab(p);
       setPdf((p) => (p && isWithin(p.path, path) ? null : p));
@@ -994,7 +1057,7 @@ export default function App() {
   const renameKey = useCallback(() => {
     const state = view.current?.state;
     const path = activeRef.current;
-    if (!state || !path || diffRef.current) return;
+    if (!state || !path || covered.current) return;
     const line = state.doc.lineAt(state.selection.main.head);
     const key = keyAt(line.text, state.selection.main.head - line.from, /\.bib$/i.test(path));
     if (key) setRenaming(key);
@@ -1032,7 +1095,7 @@ export default function App() {
       else if (matches(e, "previousTab")) switchTab(-1);
       else if (matches(e, "toggleSide")) setSideShown(!sideShown);
       else if (matches(e, "compile")) void saveAllAndCompile();
-      else if (matches(e, "spelling") && activeRef.current && !diffRef.current) askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head));
+      else if (matches(e, "spelling") && activeRef.current && !covered.current) askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head));
       else if (matches(e, "findInPdf") && pdfPath.current) searchPdf();
       else if (matches(e, "format")) formatShown();
       else if (matches(e, "findCursor")) void showInPdf();
@@ -1042,7 +1105,7 @@ export default function App() {
       else if (matches(e, "biggerText")) resizeText.current(1);
       else if (matches(e, "smallerText")) resizeText.current(-1);
       else if (matches(e, "usualText")) resizeText.current(0);
-      else if (matches(e, "closeTab") && diffRef.current) show(activeRef.current);
+      else if (matches(e, "closeTab") && covered.current) show(activeRef.current);
       else if (matches(e, "closeTab") && activeRef.current) void closeTab(activeRef.current);
       else return;
       e.preventDefault();
@@ -1096,7 +1159,7 @@ export default function App() {
       v?.focus();
       if (v) EDITOR_COMMANDS[id](v);
     });
-    const withFile = active !== null && !diff;
+    const withFile = active !== null && !diff && !picture;
     return [
       ...(project ? [command("compile", () => void saveAllAndCompile())] : []),
       ...(withFile
@@ -1215,7 +1278,7 @@ export default function App() {
               <FileTree
                 key={project.root}
                 entries={tree}
-                active={active}
+                active={picture ?? active}
                 dirty={dirty}
                 onOpen={openFile}
                 onCreate={createEntry}
@@ -1256,7 +1319,7 @@ export default function App() {
         <div className="bar tab-bar" hidden={!project}>
           <div className="tabs">
             {tabs.map((p) => (
-              <span key={p} className={"tab" + (p === active && !diff ? " active" : "")}>
+              <span key={p} className={"tab" + (p === active && !diff && !picture ? " active" : "")}>
                 <button onClick={() => (leave(), show(p))} title={p} onAuxClick={(e) => e.button === 1 && void closeTab(p)}>
                   <FileIcon name={p} />
                   {p.split("/").pop()}
@@ -1267,6 +1330,14 @@ export default function App() {
                 </button>
               </span>
             ))}
+            {picture && (
+              <span className="tab active">
+                <button title={picture}><FileIcon name={picture} />{picture.split("/").pop()}</button>
+                <button className="tool" aria-label="Close the picture" onClick={() => show(activeRef.current)}>
+                  <Icon name="close" size={12} />
+                </button>
+              </span>
+            )}
             {diff && (
               <span className="tab active">
                 <button title={diff.path}>
@@ -1303,14 +1374,15 @@ export default function App() {
         {done && (
           <p className="notice" role="status">
             <span className="grow">{done.text}</span>
-            <button onClick={() => void done.undo()}>Undo</button>
+            {done.undo && <button onClick={() => void done.undo!()}>Undo</button>}
             <button onClick={() => setDone(null)}>Dismiss</button>
           </p>
         )}
-        {active && !diff && (
+        {active && !diff && !picture && (
           <Crumbs path={active} headings={crumbs} onHeadings={() => setPalette("@")} onJump={(line) => void jumpTo({ file: active, line })} />
         )}
-        <div className="editor" ref={host} hidden={!active || diff !== null} />
+        <div className="editor" ref={host} hidden={!active || diff !== null || picture !== null} />
+        {picture && <Picture key={picture} path={picture} version={tree} />}
         <Suspense fallback={<div className="diff" />}>
           {merging && (
             <MergeView key={`${diff.path} ${git.status!.merge?.title}`} path={diff.path} merge={git.status!.merge!} git={git} keep={keepMerge} />
@@ -1326,7 +1398,7 @@ export default function App() {
             onDownloadPackages={packages.progress ? null : () => (packages.download(), openSettings("pdf"))}
           />
         )}
-        {!active && !diff && (
+        {!active && !diff && !picture && (
           <div className="empty">
             {project ? (
               <>
@@ -1383,7 +1455,7 @@ export default function App() {
         />
       )}
       {project && <footer className="bar status">
-        {!diff && <VimMode />}
+        {!diff && !picture && <VimMode />}
         {git.status && (
           <button title="Show the Git panel" onClick={() => openSide("git")}>
             <Icon name="branch" size={13} /> {git.status.branch ?? git.status.head}
@@ -1423,7 +1495,7 @@ export default function App() {
             Packages: {packages.progress.done} of {packages.progress.total}
           </button>
         )}
-        {active && !diff && <CursorButton onClick={() => setPalette(":")} />}
+        {active && !diff && !picture && <CursorButton onClick={() => setPalette(":")} />}
         {project && (
           <button
             role="switch"

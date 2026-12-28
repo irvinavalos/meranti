@@ -40,6 +40,8 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src-tauri/src/compile/mod.rs` | `Engine` trait, `Tectonic`, `TexLive`, `build`, cancelling, settings |
 | `src-tauri/src/compile/log.rs` | Engine output to `Diagnostic`s; samples in `testdata/` |
 | `src-tauri/src/search.rs`, `src/SearchPanel.tsx` | Searching and replacing in all files. Rust only says what would change (`FileChange`); `changeFiles` in `App.tsx` does it, in the editor or on disk, and can take it back |
+| `src/Picture.tsx` | Viewing a picture, in place of the editor or in the palette |
+| `src/editor/figure.ts`, `src-tauri/src/images.rs`, `src-tauri/src/dropped.rs` | Pictures pasted or dropped in: the figure to write, saving the file without replacing any, and reading what was dropped. The page gets no paths of files outside the project |
 | `src-tauri/src/keys.rs`, `src/editor/keyAt.ts`, `src/RenameKeyDialog.tsx` | Where labels and citation keys are used, and renaming them |
 | `src-tauri/src/lsp.rs` | Runs texlab; typed questions that carry the file's current text |
 | `src-tauri/src/synctex.rs` | Source line to PDF place and back, from the `.synctex.gz` next to the PDF |

@@ -63,3 +63,4 @@
 - PDF.js uses its `legacy` build, for WebKit compatibility.
 - App shortcuts listen in the capture phase, because CodeMirror binds Ctrl+Enter.
 - After a native `<select>` closes, the next press sends no `pointerdown`; dragging uses mouse events.
+- Files dropped on the page: WebKitGTK gives the page an empty list, and then opens the file in place of the app. So drops go through Tauri's native event (`dropped.rs`), and `stay_in_app` in `lib.rs` refuses every other address.

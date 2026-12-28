@@ -1,7 +1,9 @@
 mod appearance;
 mod compile;
+mod dropped;
 mod format;
 mod git;
+mod images;
 mod keys;
 mod lsp;
 mod project;
@@ -29,6 +31,17 @@ fn data_home() -> Option<PathBuf> {
     set.or_else(|| Some(std::env::home_dir()?.join(".local/share")))
 }
 
+/// The window never shows anything but the app, such as a file or link that was
+/// dropped on it. Unsaved text would be gone.
+fn stay_in_app() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("stay-in-app")
+        .on_navigation(|_, url| {
+            let host = url.host_str().unwrap_or_default();
+            url.scheme() == "tauri" || host == "tauri.localhost" || (cfg!(dev) && host == "localhost") || url.as_str() == "about:blank"
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let context = tauri::generate_context!();
@@ -38,6 +51,9 @@ pub fn run() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(stay_in_app())
+        .on_window_event(dropped::on_window_event)
+        .manage(dropped::Dropped::default())
         .manage(project::ProjectState::default())
         .manage(compile::CompileState::default())
         .manage(compile::packages::PackagesState::default())
@@ -96,6 +112,8 @@ pub fn run() {
             search::search,
             search::replace_all,
             keys::rename_key,
+            images::add_image,
+            dropped::read_dropped,
             format::format_text,
             spell::spell_languages,
             spell::spell_check,
