@@ -1,0 +1,46 @@
+# Roadmap
+
+## Status
+- [x] 1. Skeleton: open folder, edit, save, PDF rendering
+- [x] 2. Compile and preview: both engines, problems panel, engine switch
+- [ ] **2.5 Preview layout and live compile (next)**
+- [ ] 3. LaTeX smarts
+- [ ] 4. Everyday git
+- [ ] 5. 3-way merge view
+- [ ] 6. Polish and packaging
+
+Not yet checked by hand in the real app: engine dropdown, Stop button, close-without-saving prompts.
+Not built: creating/renaming/deleting files in the UI (`create_file` exists in Rust only), choosing the main file in the UI, viewing images.
+
+## 2.5 Preview layout and live compile
+- PDF position: left, right or hidden; remembered between sessions.
+- Draggable dividers between panes; sizes remembered.
+- Live compile switch: recompile shortly after typing stops. It must autosave, since engines read from disk. If a file changed on disk, pause instead of prompting mid-typing. A newer build already cancels the older one.
+
+## 3. LaTeX smarts
+- texlab over LSP, relayed by Rust (`src-tauri/src/lsp.rs`): completion for commands, citations, labels; outline. Bundle texlab in `scripts/fetch-tools.sh`.
+- Show compile diagnostics inline in the editor.
+- Source/PDF jumping both ways. Parse `.synctex.gz` in Rust (`src-tauri/src/synctex.rs`), no `synctex` command. Both engines already write it.
+
+## 4. Everyday git (`src-tauri/src/git/`, `src/git/`)
+- Status, stage by file and hunk, commit, diff, fetch/pull/push, branches, history.
+- Use the system `git` with machine-readable output (`--porcelain=v2 -z`), so SSH keys, credential helpers and hooks work.
+- Readable auth errors; never hang on a hidden password prompt.
+- Word-level diffs: LaTeX paragraphs are often one long line.
+- Save open files before any git operation.
+- Test against temporary repos with a local bare remote.
+
+## 5. 3-way merge view (`src/merge/`) — the headline feature
+- Panes: yours (read-only) | result (editable) | theirs (read-only), scrolling together.
+- Read base/ours/theirs from index stages 1/2/3. A missing stage (add/add, delete/modify) or a binary file gets a whole-file choice.
+- Chunk against base. Apply non-conflicting changes automatically; per conflict offer yours / theirs / both / manual edit. Word-level highlighting.
+- CodeMirror's merge package only compares two documents, so chunking and alignment are ours: pure functions in `src/merge/chunks.ts`, tested with Vitest (adjacent edits, same edit on both sides, deletions, empty base, CRLF).
+- A file is resolved only when no conflicts remain. Always offer abort. Offer a test compile before the merge commit.
+- Merge, rebase and stash-pop conflicts all land here. Rebase swaps ours/theirs, so label panes by branch or commit name.
+
+## 6. Polish and packaging
+- Pre-download common Tectonic packages; settings; shortcuts; theme choice; AppImage and Arch package.
+- Check licences of Tectonic, texlab, biber and libcrypt before any public release.
+
+## Not in v1
+Real-time collaboration, Word-like editing, PDF comparison between commits, GitHub pull requests, macOS/Windows builds, AI features.

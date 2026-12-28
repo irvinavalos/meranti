@@ -1,0 +1,35 @@
+# Architecture
+Rust owns files, processes and (later) git. The UI holds editor state and calls typed commands.
+
+## Map
+| Path | Role |
+|---|---|
+| `src/api.ts` | Every command, its types, and the `files-changed` event |
+| `src/App.tsx` | Tabs, buffers, saving, compiling, shortcuts, layout |
+| `src/editor/setup.ts` | CodeMirror extensions, theme, line endings |
+| `src/pdf/PdfPane.tsx` | PDF.js viewer: lazy pages, fit width, zoom |
+| `src/ProblemsPanel.tsx`, `src/FileTree.tsx` | Presentational |
+| `src-tauri/src/lib.rs` | Command registration and managed state |
+| `src-tauri/src/project.rs` | `resolve`, listing, `atomic_write`, main-file detection, watcher |
+| `src-tauri/src/compile/mod.rs` | `Engine` trait, `Tectonic`, `TexLive`, `build`, cancelling, settings |
+| `src-tauri/src/compile/log.rs` | Engine output to `Diagnostic`s; samples in `testdata/` |
+| `src-tauri/binaries/` | Bundled tools; git-ignored, from `scripts/fetch-tools.sh` |
+| `samples/` | Projects used by the ignored Rust tests; `errors/` is broken on purpose |
+
+New command: write it in Rust, register it in `lib.rs`, wrap it in `api.ts`.
+
+## State in App.tsx
+- One `EditorView`. Each open file has a `Buffer { state, saved }` in the `buffers` ref; `saved` is the text last seen on disk.
+- The visible file's current state lives in the view, not in its buffer. Always read through `stateOf(path)`.
+- Dirty means `docText(state) !== saved`.
+
+## Saving
+`write_text(path, content, expected)` returns `false` and writes nothing if the disk no longer matches `expected`; the UI then asks. Outside edits reload clean buffers only.
+
+## Compiling
+1. Ctrl+S, Ctrl+Enter or the button saves everything, then calls `compile`.
+2. A new build cancels the running one (process group killed). `buildId` in the UI drops stale results.
+3. Output goes to `.underleaf/tectonic/` or `.underleaf/texlive/`. `.underleaf/` ignores itself through its own `.gitignore`.
+4. `CompileResult.pdf` is null if this run made no PDF; the UI keeps the last good one.
+
+Settings (`engine`, `main`) are in the project's `underleaf.toml`, edited in place so comments survive.
