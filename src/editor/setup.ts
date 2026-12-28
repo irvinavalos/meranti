@@ -2,7 +2,6 @@ import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } 
 import { defaultKeymap, history, historyField, historyKeymap, indentWithTab } from "@codemirror/commands";
 import {
   HighlightStyle,
-  StreamLanguage,
   bracketMatching,
   codeFolding,
   foldGutter,
@@ -11,7 +10,6 @@ import {
   indentOnInput,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { stex } from "@codemirror/legacy-modes/mode/stex";
 import { lintGutter, nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
@@ -27,6 +25,7 @@ import {
 import { tags as t } from "@lezer/highlight";
 import { editorKey } from "../shortcuts";
 import { completeFrom } from "./complete";
+import { latex, latexTags } from "./latex";
 import { structureOf } from "./structure";
 import { vimKeys } from "./vim";
 
@@ -34,13 +33,15 @@ const colours = EditorView.theme({
   "&.cm-focused": { outline: "none" },
   "&": { height: "100%", color: "var(--text)", backgroundColor: "var(--bg)" },
   ".cm-scroller": { fontFamily: "var(--mono)", fontSize: "var(--editor-size)", lineHeight: "var(--editor-leading)", fontVariantLigatures: "var(--editor-ligatures)", letterSpacing: "0" },
-  ".cm-content": { caretColor: "var(--accent)", padding: "12px 0" },
-  ".cm-line": { padding: "0 20px 0 4px" },
+  ".cm-content": { caretColor: "var(--accent)", padding: "12px 8px 12px 0" },
+  ".cm-line": { padding: "0 12px 0 4px" },
   ".cm-cursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },
-  ".cm-gutters": { backgroundColor: "var(--bg)", color: "var(--faint)", border: "none" },
-  ".cm-activeLine": { backgroundColor: "var(--line)" },
+  ".cm-gutters": { backgroundColor: "var(--bg)", color: "var(--faint)", border: "none", paddingLeft: "6px" },
+  // One rounded bar, from the first gutter to the end of the line.
+  ".cm-activeLine": { backgroundColor: "var(--line)", borderRadius: "0 6px 6px 0" },
+  ".cm-gutter:first-child .cm-activeLineGutter": { borderRadius: "6px 0 0 6px" },
   ".cm-activeLineGutter": { backgroundColor: "var(--line)", color: "var(--text)" },
-  ".cm-lineNumbers .cm-gutterElement": { padding: "0 6px 0 10px" },
+  ".cm-lineNumbers .cm-gutterElement": { padding: "0 6px 0 4px" },
   ".cm-foldGutter": { width: "16px" },
   ".cm-foldGutter .cm-gutterElement": { display: "grid", placeItems: "center", cursor: "pointer" },
   // An arrow shows for a folded part, and for the rest once the pointer is over the gutter.
@@ -48,7 +49,7 @@ const colours = EditorView.theme({
   ".cm-gutters:hover .cm-fold, .cm-fold-closed": { opacity: "1" },
   ".cm-fold-closed": { transform: "translateX(-1px) rotate(-45deg)", color: "var(--accent)" },
   ".cm-foldPlaceholder": { margin: "0 6px", padding: "0 6px", color: "var(--faint)", backgroundColor: "var(--hover)", border: "none", borderRadius: "5px", fontFamily: "var(--sans)", fontSize: "0.85em" },
-  ".cm-changes": { width: "5px", marginRight: "3px" },
+  ".cm-changes": { width: "8px" },
   ".cm-changes .cm-change": { cursor: "pointer", boxShadow: "inset 3px 0 var(--mark)" },
   ".cm-changes .cm-change:hover": { boxShadow: "inset 5px 0 var(--mark)" },
   ".cm-change-added": { "--mark": "var(--syn-arg)" },
@@ -131,7 +132,11 @@ export function remeasureEditors() {
 const highlight = HighlightStyle.define([
   { tag: [t.keyword, t.tagName], color: "var(--syn-command)" },
   { tag: [t.atom, t.string], color: "var(--syn-arg)" },
-  { tag: [t.number, t.special(t.variableName)], color: "var(--syn-math)" },
+  { tag: [t.number, t.special(t.variableName), latexTags.maths], color: "var(--syn-math)" },
+  { tag: latexTags.structure, color: "var(--syn-style)" },
+  { tag: latexTags.heading, color: "var(--strong)", fontWeight: "700" },
+  { tag: latexTags.environment, color: "var(--syn-env)" },
+  { tag: latexTags.reference, color: "var(--syn-arg)" },
   { tag: t.comment, color: "var(--faint)", fontStyle: "italic" },
   { tag: t.invalid, color: "var(--error)" },
 ]);
@@ -192,7 +197,7 @@ export function readOnlySetup(path: string): Extension {
     lineNumbers(),
     drawSelection(),
     EditorView.lineWrapping,
-    isTexFile(path) ? StreamLanguage.define(stex) : [],
+    isTexFile(path) ? latex : [],
     syntaxHighlighting(highlight),
     keymap.of([...defaultKeymap, ...searchKeymap]),
     theme,
@@ -210,7 +215,7 @@ export function mergeSetup(path: string): Extension {
     bracketMatching(),
     closeBrackets(),
     EditorView.lineWrapping,
-    isTexFile(path) ? StreamLanguage.define(stex) : [],
+    isTexFile(path) ? latex : [],
     syntaxHighlighting(highlight),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, indentWithTab]),
     theme,
@@ -238,7 +243,7 @@ export function createEditorState(path: string, text: string, extra: Extension, 
       autocompletion({ override: isTex ? [completeFrom(path)] : [], icons: false }),
       highlightSelectionMatches(),
       EditorView.lineWrapping,
-      isTex ? StreamLanguage.define(stex) : [],
+      isTex ? latex : [],
       syntaxHighlighting(highlight),
       keymap.of([
         { key: editorKey("nextProblem"), run: nextDiagnostic },

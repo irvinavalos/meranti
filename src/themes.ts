@@ -23,9 +23,9 @@ const COLOURS = {
   selection: "selected text",
   error: "errors",
   "syn-command": "\\commands",
-  "syn-arg": "names in braces, and added lines",
+  "syn-arg": "labels, citations and paths, and added lines",
   "syn-math": "maths, and warnings",
-  "syn-style": "style files",
+  "syn-style": "\\section, \\begin and the like, and style files",
 };
 
 type Palette = [name: string, light: string, dark: string];
@@ -115,6 +115,7 @@ ${lines.join("\n")}
   /* --r-s: 6px;   corners of buttons */
   /* --r-m: 7px;   corners of fields */
   /* --r-l: 12px;  corners of the panels */
+  /* --syn-env: teal;  names of environments */
   /* --desk: #dddddd;  around the PDF pages */
 }
 

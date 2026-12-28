@@ -7,6 +7,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/api.ts` | Every command, its types, and the `files-changed` event |
 | `src/App.tsx` | Tabs, buffers, saving, compiling, shortcuts, layout |
 | `src/editor/setup.ts` | CodeMirror extensions, theme, line endings |
+| `src/editor/latex.ts` | Colouring LaTeX: headings, environments, references and maths told apart |
 | `src/editor/complete.ts` | When to suggest, ranking, inserting; texlab does the matching |
 | `src/editor/structure.ts` | Headings and environments, read from the text in one pass and kept per document |
 | `src/editor/changes.ts` | Marks for lines changed since the last commit |
@@ -27,6 +28,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src-tauri/src/project.rs` | `resolve`, listing, `atomic_write`, main-file detection, watcher |
 | `src-tauri/src/appearance.rs` | The user's themes (`themes/*.css` in the app's config folder, watched) and the list of fonts. In the UI: `src/useAppearance.ts`, `src/themes.ts` |
 | `src/editor/vim.ts` | Vim mode: switching it for open files, its file commands, the keys the app leaves to it |
+| `src/editor/place.ts`, `src/StatusCursor.tsx` | Cursor position and Vim's mode for the status bar, without drawing the whole app again |
 | `src-tauri/src/compile/mod.rs` | `Engine` trait, `Tectonic`, `TexLive`, `build`, cancelling, settings |
 | `src-tauri/src/compile/log.rs` | Engine output to `Diagnostic`s; samples in `testdata/` |
 | `src-tauri/src/search.rs`, `src/SearchPanel.tsx` | Search in all files |
