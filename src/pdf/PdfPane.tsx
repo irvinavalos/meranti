@@ -23,6 +23,7 @@ interface Props {
   /** Null when no file is open. */
   onFindCursor: (() => void) | null;
   /** A place was double-clicked or Ctrl+clicked, in points from the top left. */
+  onSave: () => void;
   onPick: (page: number, x: number, y: number) => void;
 }
 
@@ -131,7 +132,7 @@ function Page({ doc, index, scale, hits, current, mark, onMarkEnd, onPick }: Pag
 }
 
 /** Memoised so dragging a divider doesn't re-render every page. */
-export const PdfPane = memo(function PdfPane({ data, hidden, spot, find, onFindCursor, onPick }: Props) {
+export const PdfPane = memo(function PdfPane({ data, hidden, spot, find, onFindCursor, onPick, onSave }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   /** null fits the page to the pane. */
   const [fixed, setFixed] = useState<number | null>(null);
@@ -240,6 +241,11 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, find, onFindC
         {doc && onFindCursor && (
           <button className="tool" aria-label="Show the cursor's line in the PDF" title={tip("Show the cursor's line in the PDF", "findCursor")} onClick={onFindCursor}>
             <Icon name="locate" />
+          </button>
+        )}
+        {doc && (
+          <button className="tool" aria-label="Save the PDF as a file" title={tip("Save the PDF as a file", "savePdf")} onClick={onSave}>
+            <Icon name="save" />
           </button>
         )}
         <button

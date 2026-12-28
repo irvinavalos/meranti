@@ -15,6 +15,7 @@ interface Shortcut {
 export const SHORTCUTS = {
   compile: { keys: ["Ctrl+S", "Ctrl+Enter"], what: "Save and compile", group: "Project" },
   runScript: { keys: ["F5"], what: "Run the open script, or the last one again", group: "Project" },
+  savePdf: { keys: ["Ctrl+Shift+S"], what: "Save the PDF as a file", group: "Project" },
   goToFile: { keys: ["Ctrl+P"], what: "Go to a file", group: "Project" },
   commands: { keys: ["Ctrl+Shift+P"], what: "Find any command", group: "Project" },
   search: { keys: ["Ctrl+Shift+F"], what: "Search in all files", group: "Project" },

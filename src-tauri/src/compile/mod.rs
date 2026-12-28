@@ -66,6 +66,14 @@ pub struct CompileState {
     cancel: Mutex<Arc<AtomicBool>>,
 }
 
+impl CompileState {
+    /// Runs `job` while no build is writing.
+    pub fn between_builds<T>(&self, job: impl FnOnce() -> T) -> T {
+        let _turn = self.running.lock().unwrap_or_else(|e| e.into_inner());
+        job()
+    }
+}
+
 struct Job<'a> {
     /// Name of the main file, whose folder is the working directory.
     file: &'a str,

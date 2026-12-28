@@ -9,6 +9,7 @@ mod keys;
 mod lsp;
 mod project;
 mod references;
+mod save_pdf;
 mod scripts;
 mod search;
 mod spell;
@@ -90,6 +91,7 @@ pub fn run() {
             compile::packages::cancel_packages,
             compile::get_settings,
             compile::set_settings,
+            save_pdf::save_pdf,
             scripts::scripts_allowed,
             scripts::allow_scripts,
             scripts::run_script,

@@ -26,6 +26,7 @@ import { misspelledAt, spelling, type Misspelled } from "./editor/spelling";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
 import { insertSnippet, whenInserted, type Snippet } from "./editor/snippets";
+import { doubts, pdfName } from "./handIn";
 import { FileTree } from "./FileTree";
 import type { Shown } from "./git/DiffView";
 import { GitPanel } from "./git/GitPanel";
@@ -649,17 +650,25 @@ export default function App() {
   const buildId = useRef(0);
   /** Whether the last full build took long. */
   const slow = useRef(false);
-  /** `quiet` is for builds the user didn't ask for. */
-  const compile = useCallback(async (quiet = false) => {
+  /** The last full build, as long as no file has changed since. */
+  const upToDate = useRef<CompileResult | null>(null);
+  const buildStarted = useRef(0);
+  /** `quiet` is for builds the user didn't ask for. Resolves to null if it was overtaken by another, or failed to run. */
+  const compile = useCallback(async (quiet = false): Promise<CompileResult | null> => {
     const id = ++buildId.current;
+    buildStarted.current = Date.now();
+    upToDate.current = null;
     setCompiling(true);
     setUnbuilt(false);
     try {
       const quick = quiet && slow.current;
       const r = await api.compile(quick);
       if (r.cancelled && id === buildId.current) setUnbuilt(true);
-      if (id !== buildId.current || r.cancelled) return;
-      if (!quick) slow.current = r.millis > SLOW_BUILD;
+      if (id !== buildId.current || r.cancelled) return null;
+      if (!quick) {
+        slow.current = r.millis > SLOW_BUILD;
+        upToDate.current = r;
+      }
       setResult(r);
       setProblems(r.diagnostics);
       // Half-typed commands are often errors; don't open a panel over them.
@@ -669,8 +678,10 @@ export default function App() {
         const data = await api.readBinary(r.pdf);
         if (id === buildId.current) setPdf({ path: r.pdf, data });
       }
+      return r;
     } catch (e) {
       if (id === buildId.current) fail(e);
+      return null;
     } finally {
       if (id === buildId.current) setCompiling(false);
     }
@@ -679,6 +690,28 @@ export default function App() {
   const saveAllAndCompile = useCallback(async () => {
     if (await saveAll()) await compile();
   }, [compile, saveAll]);
+
+  const saveThePdf = useRef<() => Promise<void>>(async () => {});
+  saveThePdf.current = async () => {
+    const root = project?.root;
+    const main = settings?.main ?? project?.mainFile;
+    if (!root || !main) return;
+    // Never one that is behind the text.
+    const ready = dirty.size === 0 && !unbuilt && !compiling ? upToDate.current : null;
+    if (!ready && !(await saveAll())) return;
+    const r = ready ?? (await compile());
+    if (!r || projectRef.current?.root !== root) return;
+    if (!r.pdf) return setMessage("There is no PDF to save, as compiling failed. The problems below say why.");
+    const doubt = doubts(r);
+    if (doubt && !(await ask(`${doubt} Save it anyway?`, { title: "Save the PDF", kind: "warning", okLabel: "Save anyway", cancelLabel: "Cancel" }))) return toggleProblems(true);
+    try {
+      const place = await api.savePdf(r.pdf, pdfName(main, project.name));
+      if (place) setDone({ text: `Saved the PDF as ${place}` });
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const savePdf = useCallback(() => void saveThePdf.current(), []);
 
   const scriptRef = useRef(script);
   scriptRef.current = script;
@@ -1176,6 +1209,8 @@ export default function App() {
 
   useEffect(() => {
     const un = api.onFilesChanged(() => {
+      // Saving just before a build is heard of only now.
+      if (Date.now() - buildStarted.current > 1000) upToDate.current = null;
       void syncFromDisk();
       void git.refresh();
     });
@@ -1380,6 +1415,7 @@ export default function App() {
       else if (matches(e, "previousTab")) switchTab(-1);
       else if (matches(e, "toggleSide")) setSideShown(!sideShown);
       else if (matches(e, "compile")) void saveAllAndCompile();
+      else if (matches(e, "savePdf") && projectRef.current) savePdf();
       else if (matches(e, "runScript") && projectRef.current) void runScript();
       else if (matches(e, "spelling") && activeRef.current && !covered.current) askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head));
       else if (matches(e, "findInPdf") && pdfPath.current) searchPdf();
@@ -1450,7 +1486,7 @@ export default function App() {
     });
     const withFile = active !== null && !diff && !picture;
     return [
-      ...(project ? [command("compile", () => void saveAllAndCompile()), command("runScript", () => void runScript())] : []),
+      ...(project ? [command("compile", () => void saveAllAndCompile()), command("savePdf", savePdf), command("runScript", () => void runScript())] : []),
       ...(scriptRuns ? [{ label: "Stop the script", run: () => void api.stopScript() }] : []),
       ...(withFile
         ? [
@@ -1753,6 +1789,7 @@ export default function App() {
           find={findInPdf}
           onFindCursor={active ? showInPdf : null}
           onPick={showSource}
+          onSave={savePdf}
         />
       </Suspense>
       {showSide && (

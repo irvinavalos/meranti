@@ -319,6 +319,8 @@ export const api = {
   listFonts: () => invoke<Font[]>("list_fonts"),
   /** `quick` does a single pass after an earlier build; numbering can be a step behind. */
   compile: (quick: boolean) => invoke<CompileResult>("compile", { quick }),
+  /** Asks for a place and copies the PDF there. Resolves to that place, or null if there is none. */
+  savePdf: (path: string, name: string) => invoke<string | null>("save_pdf", { path, name }),
   cancelCompile: () => invoke<void>("cancel_compile"),
   /** Whether the user lets the scripts of this project run. */
   scriptsAllowed: () => invoke<boolean>("scripts_allowed"),
