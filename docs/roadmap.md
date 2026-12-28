@@ -9,8 +9,8 @@
 - [x] 5. 3-way merge view
 - [ ] **6. Polish and packaging (next)**
 
-Not yet checked by hand in the real app: engine dropdown, Stop button for compiling, git over real SSH and HTTPS logins, commit signing.
-Not built: starting a rebase or a stash in the UI (their conflicts can be resolved, once started elsewhere); finishing `git am`; discarding changes and amending a commit in the Git tab; creating/renaming/deleting files in the UI (`create_file` exists in Rust only), choosing the main file in the UI, viewing images.
+Not yet checked by hand in the real app: git over real SSH and HTTPS logins, commit signing.
+Not built: starting a rebase or a stash in the UI (their conflicts can be resolved, once started elsewhere); finishing `git am`; discarding changes and amending a commit in the Git tab; creating/renaming/deleting files in the UI (`create_file` exists in Rust only), viewing images.
 
 ## 2.5 Preview layout and live compile
 - [x] PDF position: left, right or hidden; remembered between sessions.
@@ -51,8 +51,15 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - Merge, rebase and stash-pop conflicts all land here. Rebase swaps ours/theirs, so label panes by branch or commit name.
 
 ## 6. Polish and packaging
-- Pre-download common Tectonic packages; settings; shortcuts; theme choice; AppImage and Arch package.
-- Check licences of Tectonic, texlab, biber and libcrypt before any public release.
+- [x] Settings (Ctrl+,): theme, editor text size, PDF position, live compile; the project's engine and main file.
+- [ ] Shortcuts: one list (F1) that also supplies the tooltips. No rebinding.
+- [ ] File actions: create, rename and delete in the file list. Deleting moves to the system's trash.
+- [ ] Offline packages: a button that downloads common Tectonic packages, with progress and cancel. Also offered when a compile fails for lack of a connection.
+
+Later, not started; ask before beginning:
+- Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+. Check what is packed inside the binaries before any public release.
+- Arch package and AppImage. Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.
+- Update the README and try the packaged app with a real thesis.
 
 ## Not in v1
 Real-time collaboration, Word-like editing, PDF comparison between commits, GitHub pull requests, macOS/Windows builds, AI features.

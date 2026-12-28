@@ -11,6 +11,7 @@ An offline desktop editor for LaTeX projects, with the LaTeX engine built in.
 Pass a folder to open it straight away: `src-tauri/target/debug/underleaf samples/article`.
 
 Ctrl+S saves and compiles, Ctrl+O opens a folder, Ctrl+W closes a tab.
+Ctrl+, opens the settings: theme, text size, engine and main file.
 Ctrl+J shows the cursor's line in the PDF; double-click (or Ctrl+click) the PDF to go to its source.
 Commands, citations and labels are suggested as you type: Enter accepts, Ctrl+Space asks.
 The outline under the file list jumps to headings, figures and labelled equations.

@@ -1,51 +1,31 @@
+/* Each colour is light-dark(light, dark). */
 :root {
-  color-scheme: light;
-  --bg: #ffffff;
-  --panel: #f3f5f4;
-  --border: #d9dfdc;
-  --line: #eef2f088;
-  --text: #1d2623;
-  --faint: #6c7a75;
-  --accent: #1f7a5c;
-  --on-accent: #ffffff;
-  --selection: #bfe3d5;
-  --error: #b3261e;
-  --syn-command: #1f6f8b;
-  --syn-arg: #1f7a5c;
-  --syn-math: #9a5b13;
-  --desk: #dfe4e2;
-  --diff-new: #c5ebd3;
-  --diff-new-line: #edf8f1;
-  --diff-old: #f8cfca;
-  --diff-old-line: #fdf1ef;
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #17201d);
+  --panel: light-dark(#f3f5f4, #1d2825);
+  --border: light-dark(#d9dfdc, #2f3d38);
+  --line: light-dark(#eef2f088, #22302b88);
+  --text: light-dark(#1d2623, #dbe5e1);
+  --faint: light-dark(#6c7a75, #82938d);
+  --accent: light-dark(#1f7a5c, #5cc6a0);
+  --on-accent: light-dark(#ffffff, #0f1a16);
+  --selection: light-dark(#bfe3d5, #2b5446);
+  --error: light-dark(#b3261e, #ff8f85);
+  --syn-command: light-dark(#1f6f8b, #7cc4de);
+  --syn-arg: light-dark(#1f7a5c, #8fd6b8);
+  --syn-math: light-dark(#9a5b13, #e5b26d);
+  --desk: light-dark(#dfe4e2, #101715);
+  --diff-new: light-dark(#c5ebd3, #23573f);
+  --diff-new-line: light-dark(#edf8f1, #1a2f26);
+  --diff-old: light-dark(#f8cfca, #6b332e);
+  --diff-old-line: light-dark(#fdf1ef, #33211f);
   --pdf-mark: #1f7a5c44;
   --mono: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", monospace;
+  /* App.tsx sets this from the settings. */
+  --editor-size: 14px;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #17201d;
-    --panel: #1d2825;
-    --border: #2f3d38;
-    --line: #22302b88;
-    --text: #dbe5e1;
-    --faint: #82938d;
-    --accent: #5cc6a0;
-    --on-accent: #0f1a16;
-    --selection: #2b5446;
-    --error: #ff8f85;
-    --syn-command: #7cc4de;
-    --syn-arg: #8fd6b8;
-    --syn-math: #e5b26d;
-    --desk: #101715;
-    --diff-new: #23573f;
-    --diff-new-line: #1a2f26;
-    --diff-old: #6b332e;
-    --diff-old-line: #33211f;
-    --pdf-mark: #1f7a5c44;
-  }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -230,3 +210,15 @@ select { font: inherit; color: inherit; background: var(--bg); border: 1px solid
 .mark { flex: none; width: 16px; text-align: center; font-weight: 700; color: var(--faint); }
 .mark.error { color: var(--error); }
 .mark.warning { color: var(--syn-math); }
+
+dialog { width: min(520px, calc(100vw - 40px)); max-height: calc(100vh - 60px); padding: 0; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 30px #0005; overflow: hidden; }
+dialog::backdrop { background: #0004; }
+.dialog { display: flex; flex-direction: column; max-height: calc(100vh - 62px); }
+.dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 16px; }
+.dialog h2 { margin: 16px 0 4px; font: inherit; font-weight: 600; }
+.setting { display: flex; align-items: center; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.setting .grow { white-space: normal; }
+.setting select { max-width: 240px; }
+.note { color: var(--faint); }
+.setting .note { display: block; }
+.dialog p.note { margin: 8px 0 0; }

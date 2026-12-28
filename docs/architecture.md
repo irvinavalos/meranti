@@ -12,7 +12,8 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/pdf/PdfPane.tsx` | PDF.js viewer: lazy pages, fit width, zoom |
 | `src/ProblemsPanel.tsx`, `src/FileTree.tsx`, `src/Outline.tsx` | Presentational |
 | `src/layout.ts`, `src/Divider.tsx` | Pane sizes that fit the window; the draggable line between panes |
-| `src/prefs.ts` | Layout choices kept per computer in `localStorage`, not in the project |
+| `src/Dialog.tsx`, `src/SettingsDialog.tsx` | Panels over the app; app shortcuts are off while one is open |
+| `src/prefs.ts` | Layout and appearance choices kept per computer in `localStorage`, not in the project |
 | `src-tauri/src/lib.rs` | Command registration and managed state |
 | `src-tauri/src/project.rs` | `resolve`, listing, `atomic_write`, main-file detection, watcher |
 | `src-tauri/src/compile/mod.rs` | `Engine` trait, `Tectonic`, `TexLive`, `build`, cancelling, settings |

@@ -34,3 +34,10 @@ export const isSide = (v: unknown): v is Side => v === "left" || v === "right";
 
 export type SideTab = "files" | "git";
 export const isSideTab = (v: unknown): v is SideTab => v === "files" || v === "git";
+
+export type Theme = "system" | "light" | "dark";
+export const isTheme = (v: unknown): v is Theme => v === "system" || v === "light" || v === "dark";
+
+/** Text sizes of the editor, in pixels. */
+export const EDITOR_SIZES = [11, 12, 13, 14, 15, 16, 18, 20, 24];
+export const isEditorSize = (v: unknown): v is number => EDITOR_SIZES.includes(v as number);

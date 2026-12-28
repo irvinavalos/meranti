@@ -14,4 +14,4 @@
 - Never interrupt typing with a dialog. Dialogs are for possible data loss, and their buttons name the action ("Discard changes", not "OK").
 - Errors say what happened and what to do next, in plain words, with raw output one click away.
 - Every action is reachable by keyboard; icon-only buttons need an `aria-label`.
-- Follows the system light/dark setting.
+- Follows the system light/dark setting, unless the user chose one.

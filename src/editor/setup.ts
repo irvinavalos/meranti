@@ -10,7 +10,7 @@ import {
 import { stex } from "@codemirror/legacy-modes/mode/stex";
 import { lintGutter, nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
-import { EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
   EditorView,
   drawSelection,
@@ -22,10 +22,10 @@ import {
 import { tags as t } from "@lezer/highlight";
 import { completeFrom } from "./complete";
 
-const theme = EditorView.theme({
+const colours = EditorView.theme({
   "&.cm-focused": { outline: "none" },
   "&": { height: "100%", color: "var(--text)", backgroundColor: "var(--bg)" },
-  ".cm-scroller": { fontFamily: "var(--mono)", fontSize: "14px", lineHeight: "1.6" },
+  ".cm-scroller": { fontFamily: "var(--mono)", fontSize: "var(--editor-size)", lineHeight: "1.6" },
   ".cm-content": { caretColor: "var(--accent)" },
   ".cm-cursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },
   ".cm-gutters": { backgroundColor: "var(--bg)", color: "var(--faint)", border: "none" },
@@ -70,6 +70,16 @@ const theme = EditorView.theme({
     border: "1px solid var(--border)",
   },
 });
+
+const sizeMark = new Compartment();
+const theme: Extension = [colours, sizeMark.of([])];
+
+/** Call after changing `--editor-size`. A change of theme is what makes CodeMirror measure its lines again. */
+export function remeasureEditors() {
+  for (const dom of document.querySelectorAll<HTMLElement>(".cm-editor")) {
+    EditorView.findFromDOM(dom)?.dispatch({ effects: sizeMark.reconfigure(EditorView.theme({})) });
+  }
+}
 
 const highlight = HighlightStyle.define([
   { tag: [t.keyword, t.tagName], color: "var(--syn-command)" },

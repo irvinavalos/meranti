@@ -1,0 +1,27 @@
+import { useEffect, useRef, type ReactNode } from "react";
+
+interface Props {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+/** A panel over the app that the user asked for. Escape or a click beside it closes it. */
+export function Dialog({ title, onClose, children }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!ref.current!.open) ref.current!.showModal();
+  }, []);
+  const close = () => ref.current?.close();
+  return (
+    <dialog ref={ref} aria-label={title} onClose={onClose} onMouseDown={(e) => e.target === ref.current && close()}>
+      <div className="dialog">
+        <div className="bar">
+          <strong className="grow">{title}</strong>
+          <button aria-label={`Close ${title.toLowerCase()}`} onClick={close}>×</button>
+        </div>
+        <div className="dialog-body">{children}</div>
+      </div>
+    </dialog>
+  );
+}

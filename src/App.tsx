@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
-import { api, type CompileResult, type Diagnostic, type Engine, type Entry, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
+import { api, type CompileResult, type Diagnostic, type Entry, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { Divider } from "./Divider";
 import { showProblems as markProblems } from "./editor/problems";
-import { createEditorState, docText } from "./editor/setup";
+import { createEditorState, docText, remeasureEditors } from "./editor/setup";
 import { FileTree } from "./FileTree";
 import { DiffView, type Shown } from "./git/DiffView";
 import { GitPanel } from "./git/GitPanel";
@@ -14,9 +14,10 @@ import { useGit } from "./git/useGit";
 import { DEFAULT_SIZES, MIN_SIDE, fitPanes, isSizes } from "./layout";
 import { Outline } from "./Outline";
 import { PdfPane } from "./pdf/PdfPane";
-import { isBoolean, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
+import { isBoolean, isEditorSize, isSide, isSideTab, isTheme, usePref, type Side, type SideTab, type Theme } from "./prefs";
 import { MergeView } from "./merge/MergeView";
 import { ProblemsPanel } from "./ProblemsPanel";
+import { EngineChoice, PdfPlace, SettingsDialog } from "./SettingsDialog";
 
 /** How long typing must pause before a live compile. */
 const LIVE_DELAY = 800;
@@ -53,6 +54,9 @@ export default function App() {
   const [showProblems, setShowProblems] = useState(false);
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
+  const [theme, setTheme] = usePref<Theme>("theme", "system", isTheme);
+  const [editorSize, setEditorSize] = usePref("editor.size", 14, isEditorSize);
+  const [showSettings, setShowSettings] = useState(false);
   const [live, setLive] = usePref("live", false, isBoolean);
   /** File that stopped live compile because it also changed on disk. */
   const [conflict, setConflict] = useState<string | null>(null);
@@ -517,6 +521,17 @@ export default function App() {
     return () => void un.then((f) => f());
   }, [confirmDiscardAll]);
 
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    // Menus and dialogs are drawn by the system, not by the page.
+    getCurrentWindow().setTheme(theme === "system" ? null : theme).catch(console.error);
+  }, [theme]);
+
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty("--editor-size", `${editorSize}px`);
+    remeasureEditors();
+  }, [editorSize]);
+
   useEffect(() => {
     const onResize = () => setWindowWidth(window.innerWidth);
     window.addEventListener("resize", onResize);
@@ -525,7 +540,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector("dialog[open]")) return;
       const key = e.key.toLowerCase();
       // In the commit message, Ctrl+Enter commits.
       if (key === "enter" && (e.target as Element).closest?.(".commit")) return;
@@ -536,6 +551,7 @@ export default function App() {
       } else if (key === "s" || key === "enter") void saveAllAndCompile();
       else if (key === "j") void showInPdf();
       else if (key === "o") void pickProject();
+      else if (key === ",") setShowSettings(true);
       else if (key === "w" && diffRef.current) show(activeRef.current);
       else if (key === "w" && activeRef.current) void closeTab(activeRef.current);
       else return;
@@ -550,6 +566,13 @@ export default function App() {
   const errors = result?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
   const warnings = result?.diagnostics.filter((d) => d.severity === "warning").length ?? 0;
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  const texFiles = useMemo(() => [...pathsIn(tree)].filter((p) => /\.tex$/i.test(p)), [tree]);
+  const pdfPlace = pdfShown ? pdfSide : "hidden";
+  const placePdf = (place: Side | "hidden") => {
+    if (place !== "hidden") setPdfSide(place);
+    setPdfShown(place !== "hidden");
+  };
 
   const merging = !!diff && !diff.commit && !!git.status?.files.find((f) => f.path === diff.path)?.conflict;
   // Three texts side by side need the room.
@@ -567,6 +590,7 @@ export default function App() {
         <div className="bar">
           <strong className="grow">{project?.name ?? "Underleaf"}</strong>
           <button onClick={pickProject}>Open…</button>
+          <button aria-label="Settings" title="Settings (Ctrl+,)" onClick={() => setShowSettings(true)}>⚙</button>
         </div>
         {project && (
           <div className="bar side-tabs" role="tablist">
@@ -703,30 +727,28 @@ export default function App() {
           >
             Live
           </button>
-          <select
-            aria-label="PDF position"
-            value={pdfShown ? pdfSide : "hidden"}
-            onChange={(e) => {
-              const choice = e.target.value;
-              if (isSide(choice)) setPdfSide(choice);
-              setPdfShown(choice !== "hidden");
-            }}
-          >
-            <option value="left">PDF on left</option>
-            <option value="right">PDF on right</option>
-            <option value="hidden">PDF hidden</option>
-          </select>
+          <PdfPlace value={pdfPlace} onChange={placePdf} />
           {settings && (
-            <select
-              aria-label="LaTeX engine"
-              value={settings.engine}
-              onChange={(e) => void changeSettings({ ...settings, engine: e.target.value as Engine })}
-            >
-              <option value="tectonic">Built-in engine</option>
-              <option value="texlive">TeX Live</option>
-            </select>
+            <EngineChoice value={settings.engine} onChange={(engine) => void changeSettings({ ...settings, engine })} />
           )}
         </footer>
+      )}
+      {showSettings && (
+        <SettingsDialog
+          theme={theme}
+          onTheme={setTheme}
+          editorSize={editorSize}
+          onEditorSize={setEditorSize}
+          live={live}
+          onLive={toggleLive}
+          pdf={pdfPlace}
+          onPdf={placePdf}
+          settings={settings}
+          onSettings={(next) => void changeSettings(next)}
+          texFiles={texFiles}
+          projectName={project?.name ?? null}
+          onClose={() => setShowSettings(false)}
+        />
       )}
     </div>
   );

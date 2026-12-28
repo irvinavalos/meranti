@@ -4,8 +4,33 @@ mod lsp;
 mod project;
 mod synctex;
 
+use std::path::{Path, PathBuf};
+
+/// The app's id names its data folder: settings and half-resolved merges.
+const OLD_ID: &str = "io.github.underleaf.app";
+
+/// Move the data folder of versions that had another id.
+fn move_old_data(data: &Path, id: &str) {
+    let (old, new) = (data.join(OLD_ID), data.join(id));
+    if old.is_dir() && !new.exists() {
+        if let Err(e) = std::fs::rename(&old, &new) {
+            eprintln!("couldn't move {}: {e}", old.display());
+        }
+    }
+}
+
+fn data_home() -> Option<PathBuf> {
+    let set = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+    set.or_else(|| Some(std::env::home_dir()?.join(".local/share")))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    // Before the window opens, which creates the new folder.
+    if let Some(data) = data_home() {
+        move_old_data(&data, &context.config().identifier);
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(project::ProjectState::default())
@@ -57,6 +82,24 @@ pub fn run() {
             synctex::source_to_pdf,
             synctex::pdf_to_source,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_moves_to_the_new_id_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let (old, new) = (dir.path().join(OLD_ID), dir.path().join("new"));
+        std::fs::create_dir_all(old.join("merges")).unwrap();
+        move_old_data(dir.path(), "new");
+        assert!(new.join("merges").is_dir() && !old.exists());
+        // Never over data that is already there.
+        std::fs::create_dir_all(&old).unwrap();
+        move_old_data(dir.path(), "new");
+        assert!(new.join("merges").is_dir() && old.exists());
+    }
 }
