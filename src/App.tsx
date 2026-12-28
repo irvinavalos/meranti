@@ -28,6 +28,8 @@ import { Palette, type Command } from "./Palette";
 import { isWithin, movedPath } from "./paths";
 import { isBoolean, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
 import { ProblemsPanel } from "./ProblemsPanel";
+import { keepSession, openedProject, recentProjects } from "./session";
+import { Welcome } from "./Welcome";
 import { SearchPanel, type SearchFor } from "./SearchPanel";
 import { SettingsDialog } from "./SettingsDialog";
 import { SHORTCUTS, matches, tip, type ShortcutId } from "./shortcuts";
@@ -578,7 +580,15 @@ export default function App() {
 
   /** Set by the merge view: keeps what is half resolved, also when the app closes. */
   const keepMerge = useRef<() => Promise<void>>(async () => {});
+  const rememberSession = useCallback(() => {
+    const root = projectRef.current?.root;
+    if (!root) return;
+    const open = [...buffers.current.keys()].map((path) => ({ path, at: stateOf(path)!.selection.main.head }));
+    keepSession(root, { tabs: open, active: activeRef.current });
+  }, [stateOf]);
+
   const confirmDiscardAll = useCallback(async () => {
+    rememberSession();
     await keepMerge.current();
     if (liveRef.current) await saveAll(true);
     const unsaved = [...buffers.current.keys()].filter(isDirty);
@@ -589,7 +599,7 @@ export default function App() {
       okLabel: "Discard changes",
       cancelLabel: "Keep editing",
     });
-  }, [isDirty, saveAll]);
+  }, [isDirty, rememberSession, saveAll]);
 
   const openProject = useCallback(
     async (path: string) => {
@@ -605,6 +615,8 @@ export default function App() {
           problems.current = [];
           return opened;
         });
+        // Before anything is shown, as that is remembered in its place.
+        const last = openedProject(info.root, info.name);
         setTabs([]);
         setDirty(new Set());
         setPdf(null);
@@ -622,16 +634,38 @@ export default function App() {
         const loaded = await api.getSettings().catch((e) => (fail(e), null));
         setSettings(loaded);
         const main = loaded?.main ?? info.mainFile;
-        if (main) {
-          await loadFile(main);
-          if (loaded) void compile();
+        const there = pathsIn(info.tree);
+        for (const { path, at } of last.tabs) {
+          if (!there.has(path)) continue;
+          // One that can't be read any more is no reason to complain.
+          const text = await api.readText(path).catch(() => null);
+          if (text === null) continue;
+          const state = makeState(path, text);
+          const anchor = Math.min(at, state.doc.length);
+          buffers.current.set(path, makeBuffer(state.update({ selection: { anchor } }).state, text));
         }
+        setTabs([...buffers.current.keys()]);
+        const first = last.active && buffers.current.has(last.active) ? last.active : [...buffers.current.keys()][0] ?? main;
+        if (first) {
+          await loadFile(first);
+          const v = view.current;
+          if (v) v.dispatch({ effects: EditorView.scrollIntoView(v.state.selection.main.head, { y: "center" }) });
+        }
+        if (main && loaded) void compile();
       } catch (e) {
         fail(e);
       }
     },
-    [compile, confirmDiscardAll, fail, loadFile, queued, show],
+    [compile, confirmDiscardAll, fail, loadFile, makeState, queued, show],
   );
+
+  // The window may also be closed by a crash or a shutdown.
+  useEffect(() => {
+    if (!project) return;
+    const timer = setInterval(rememberSession, 15_000);
+    rememberSession();
+    return () => clearInterval(timer);
+  }, [active, project, rememberSession, tabs]);
 
   const pickProject = useCallback(async () => {
     const path = await open({ directory: true, title: "Open a LaTeX project" });
@@ -834,9 +868,9 @@ export default function App() {
 
   const merging = !!diff && !diff.commit && !!git.status?.files.find((f) => f.path === diff.path)?.conflict;
   // Three texts side by side need the room.
-  const showPdf = pdfShown && !merging;
+  const showPdf = pdfShown && !merging && !!project;
   const room = windowWidth - RAIL;
-  const showSide = sideShown;
+  const showSide = sideShown && !!project;
   const panes = fitPanes(sizes, room, showPdf, showSide);
 
   const commands = (): Command[] => {
@@ -896,6 +930,10 @@ export default function App() {
         run: () => appearance.setThemeId(t.id),
       })),
       command("open", () => void pickProject()),
+      ...recentProjects().filter((r) => r.root !== project?.root).map((r) => ({
+        label: `Open recent: ${r.name} (${r.root})`,
+        run: () => void openProject(r.root),
+      })),
       command("settings", () => setPanel("settings")),
       command("shortcuts", () => setPanel("shortcuts")),
     ];
@@ -995,7 +1033,7 @@ export default function App() {
         )}
       </nav>
       <main className="center">
-        <div className="bar tab-bar">
+        <div className="bar tab-bar" hidden={!project}>
           <div className="tabs">
             {tabs.map((p) => (
               <span key={p} className={"tab" + (p === active && !diff ? " active" : "")}>
@@ -1079,11 +1117,7 @@ export default function App() {
                 </dl>
               </>
             ) : (
-              <>
-                <h1>Underleaf</h1>
-                <p>Open a folder containing your LaTeX files.</p>
-                <button className="primary" onClick={pickProject}>Open folder</button>
-              </>
+              <Welcome onPick={() => void pickProject()} onOpen={(root) => void openProject(root)} />
             )}
           </div>
         )}

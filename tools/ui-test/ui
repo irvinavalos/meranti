@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Drive the real app in an invisible sway session (1400x900), away from the
 # user's screen. Needs sway, grim and a debug build of the app.
-#   ui start <project>   start (stops an earlier session first)
+#   ui start [project]   start (stops an earlier session first)
 #                        UI_SIZE=800x500 for another size; GTK_THEME=Adwaita:dark for dark;
 #                        UI_APP=<path> for another build, such as an unpacked package
 #   ui restart           close and reopen the app, keeping its remembered choices
@@ -23,16 +23,17 @@ stop() {
 }
 
 launch() {
+  local project; project=$(cat "$st/project")
   # Own data folder, so tests never touch the user's app settings.
   env -u DISPLAY WAYLAND_DISPLAY="$(cat "$st/display")" GDK_BACKEND=wayland \
     XDG_DATA_HOME="$st/data" XDG_CONFIG_HOME="$st/config" \
-    setsid "$app" "$(cat "$st/project")" >"$st/app.log" 2>&1 &
+    setsid "$app" ${project:+"$project"} >"$st/app.log" 2>&1 &
   echo $! > "$st/app.pid"
 }
 
 case "${1:-}" in
   start)
-    project=$(realpath "$2")
+    project=${2:+$(realpath "$2")}
     stop; mkdir -p "$st"
     printf 'output HEADLESS-1 resolution %s\ndefault_border none\nexec sh -c "echo $WAYLAND_DISPLAY > %s/display"\n' "${UI_SIZE:-1400x900}" "$st" > "$st/sway.cfg"
     env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \

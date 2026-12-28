@@ -9,7 +9,7 @@
 - [x] 5. 3-way merge view
 - [ ] **6. Polish and packaging (next)**
 
-Not yet checked by hand in the real app: git over real SSH and HTTPS logins, commit signing, the welcome page (no folder open) since the redesign. `tools/ui-test/ui` always opens a folder, so it needs a way to start without one.
+Not yet checked by hand in the real app: git over real SSH and HTTPS logins, commit signing.
 Not built: starting a rebase or a stash in the UI (their conflicts can be resolved, once started elsewhere); finishing `git am`; discarding changes and amending a commit in the Git tab; correcting `\input` and the like when a file is renamed; viewing images.
 
 ## 2.5 Preview layout and live compile
@@ -69,6 +69,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] Go to a label, citation or included file (F12 or Ctrl+click), go back and forward (Alt+Left and Right), and a short description on hover.
 - [x] Search in all files (Ctrl+Shift+F), unsaved text included. Later: replacing in all of them.
 - [x] Hide the side panel (Ctrl+B); switch tabs from the keyboard.
+- [x] A project reopens with its tabs and cursors as they were; recent projects on the welcome page and in the palette.
 
 Later, not started; ask before beginning:
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1. Check what is packed inside the binaries before any public release.

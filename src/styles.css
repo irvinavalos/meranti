@@ -79,6 +79,7 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .pdf-left { grid-template: "rail side pdf center" minmax(0, 1fr) "status status status status" auto; }
 .pdf-hidden { grid-template: "rail side center" minmax(0, 1fr) "status status status" auto; }
 .side, .center, .pdf { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 8px 8px 0 0; }
+.app:not(:has(> .status)) .center { margin-bottom: 8px; }
 .center, .pdf { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-l); overflow: hidden; }
 .side { grid-area: side; }
 .center { grid-area: center; }
@@ -232,6 +233,19 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .keys dd { margin: 0; }
 .notice { display: flex; align-items: center; margin: 8px; padding: 6px 6px 6px 14px; border-radius: var(--r-m); background: var(--hover); }
 .notice.error { color: var(--error); background: var(--diff-old-line); }
+
+.welcome { width: 420px; max-width: 100%; text-align: left; }
+.welcome > button.primary { display: flex; align-items: center; gap: 8px; }
+.welcome > button kbd { margin-left: 4px; color: inherit; background: none; border-color: color-mix(in srgb, currentColor 35%, transparent); }
+.welcome h2 { margin: 36px 0 6px; font: inherit; font-size: 12px; font-weight: 550; }
+.welcome li { display: flex; align-items: center; margin: 0 -10px; border-radius: var(--r-s); }
+.welcome li:hover { background: var(--hover); }
+.welcome .row { gap: 12px; min-height: 34px; }
+.welcome .row:hover { background: none; }
+.welcome .row strong { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.welcome .row .where { direction: rtl; text-align: left; font-size: 12px; }
+.welcome li .tool { opacity: 0; }
+.welcome li:hover .tool, .welcome .tool:focus-visible { opacity: 1; }
 
 /* Merging */
 .merge, .merge-text, .merge-side { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
