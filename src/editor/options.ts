@@ -16,6 +16,7 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
+import { linkedNames } from "./environment";
 import { minimap } from "./minimap";
 
 /** Everything that can be chosen, the usual first. */
@@ -36,6 +37,8 @@ export const CHOICES = {
   tabWidth: [4, 2, 8],
   brackets: [true, false],
   suggest: [true, false],
+  /** Typing in the name of a \begin changes its \end too, and the other way round. */
+  linkEnds: [false, true],
   /** Marks misspelled words; in which language is chosen elsewhere. */
   spelling: [false, true],
   /** Saving without being asked, and without compiling; a pause includes leaving. */
@@ -140,6 +143,7 @@ function extension(o: EditorOptions): Extension {
     o.activeLine ? highlightActiveLine() : EditorView.theme({ ".cm-activeLineGutter": { backgroundColor: "transparent" } }),
     o.wrap ? EditorView.lineWrapping : roomBeside,
     o.ruler ? ruler(o.ruler) : [],
+    o.linkEnds ? linkedNames : [],
     o.guides ? indentGuides(o.indent === "tab" ? o.tabWidth : Number(o.indent)) : [],
     o.spaces === "all" ? [highlightWhitespace(), highlightTrailingWhitespace()] : o.spaces === "trailing" ? highlightTrailingWhitespace() : [],
     o.pastEnd ? scrollPastEnd() : [],

@@ -144,6 +144,7 @@ function EditorSettings({ options, onOption, spell, look, vim, onVim }: Pick<Pro
       {choice("indent", "Indent with")}
       {choice("tabWidth", "Width of a tab")}
       {toggle("brackets", "Close brackets", "Typing { adds the } after it")}
+      {toggle("linkEnds", "Change \\begin and \\end together", "Typing in the name of one changes the other")}
       {toggle("suggest", "Suggest while typing", `${keyOf("suggest")} suggests either way`)}
       <h2>Spelling</h2>
       {toggle("spelling", "Check spelling", `Right-click a marked word to correct it, or press ${keyOf("spelling")}`)}

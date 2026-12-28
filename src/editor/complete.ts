@@ -2,6 +2,7 @@ import type { Completion, CompletionContext, CompletionResult } from "@codemirro
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { type Completion as Found, api } from "../api";
+import { partnerOf, tagAt } from "./environment";
 import { docText } from "./setup";
 
 /** Everyday commands, offered before texlab's thousands of obscure ones. */
@@ -45,6 +46,13 @@ function applyEnvironment(name: string) {
     const { doc } = view.state;
     const line = doc.lineAt(to);
     const rest = doc.sliceString(to, line.to);
+    const tag = tagAt(doc, from);
+    const end = tag && partnerOf(doc, tag);
+    if (tag && end) {
+      const changes = [tag, end].map((t) => ({ from: t.from, to: t.to, insert: name }));
+      view.dispatch({ changes, selection: { anchor: from + name.length }, userEvent: "input.complete" });
+      return;
+    }
     if (!/^\}?\s*$/.test(rest) || !needsEnd(docText(view.state))) {
       view.dispatch({ changes: { from, to, insert: name }, selection: { anchor: from + name.length }, userEvent: "input.complete" });
       return;

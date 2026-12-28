@@ -102,7 +102,7 @@ Agreed on (Dec 2026), after those:
 - [ ] Getting back unsaved text after a crash.
 - [ ] Marking references to nothing and labels never used.
 - [ ] A look at the formula at the cursor.
-- [ ] Renaming \begin and \end together.
+- [x] Renaming \begin and \end together (off at first).
 - [ ] Adding a citation from a DOI (needs a connection).
 
 Put off: two files side by side (the app is built around one editor), headings that stay at the top while scrolling, a focus mode, searching the settings, reordering tabs. Left out for now: pinning tabs, exporting settings.
