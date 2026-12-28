@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{tikz,pgfplots,pgfplotstable,tikz-cd,circuitikz,forest}
+\usepackage[most]{tcolorbox}
+\pgfplotsset{compat=newest}
+\usepgfplotslibrary{fillbetween,groupplots,statistics,colormaps,dateplot,polar}
+\usetikzlibrary{arrows,arrows.meta,automata,backgrounds,calc,calendar,chains,decorations.markings,decorations.pathmorphing,decorations.pathreplacing,decorations.text,external,fadings,fit,intersections,matrix,mindmap,patterns,patterns.meta,petri,plotmarks,positioning,quotes,shadows,shapes,shapes.geometric,shapes.misc,shapes.multipart,shapes.symbols,spy,through,topaths,trees,angles,babel,3d}
+\begin{document}
+\begin{tikzpicture}[>=Stealth]\node[draw,circle](a){a};\node[draw,right=of a](b){b};\draw[->](a)--(b);\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}\addplot{x^2};\addplot+[ybar]coordinates{(1,2)};\end{axis}\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[view={60}{30}]\addplot3[surf,samples=5]{x*y};\end{axis}\end{tikzpicture}
+\begin{tikzcd}A\arrow[r]&B\end{tikzcd}
+\begin{circuitikz}\draw(0,0)to[R](2,0);\end{circuitikz}
+\begin{forest}[a[b][c]]\end{forest}
+\begin{tcolorbox}[title=T,breakable]Text\end{tcolorbox}
+\end{document}

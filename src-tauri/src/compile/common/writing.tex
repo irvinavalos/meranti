@@ -1,0 +1,41 @@
+% Classes article and what most papers load.
+\documentclass[a4paper,11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[margin=25mm]{geometry}
+\usepackage{microtype,csquotes,setspace,parskip,ragged2e,xspace,soul}
+\usepackage[normalem]{ulem}
+\usepackage{xcolor,graphicx,wrapfig,float,rotating,pdfpages,pdflscape}
+\usepackage{caption,subcaption}
+\usepackage{booktabs,array,tabularx,longtable,multirow,multicol,makecell,colortbl,threeparttable}
+\usepackage{enumitem,fancyhdr,lastpage,titlesec,titling,abstract,appendix,tocloft,authblk,footmisc}
+\usepackage{listings,fancyvrb,verbatim,comment,etoolbox,xparse,ifthen,calc}
+\usepackage[ruled,vlined]{algorithm2e}
+\usepackage{lipsum,blindtext}
+\usepackage{url,todonotes,eurosym}
+\usepackage[round]{natbib}
+\usepackage[colorlinks]{hyperref}
+\usepackage{bookmark}
+\usepackage[capitalise]{cleveref}
+\title{Title}\author{Author}\date{\today}
+\pagestyle{fancy}
+\newcommand{\sizes}{{\tiny a}{\scriptsize a}{\footnotesize a}{\small a}a{\large a}{\Large a}{\LARGE a}{\huge a}{\Huge a}}
+\newcommand{\shapes}{\sizes{\bfseries\sizes}{\itshape\sizes}{\bfseries\itshape\sizes}{\slshape\sizes}{\scshape\sizes}}
+\begin{document}
+\maketitle\tableofcontents
+\begin{abstract}\lipsum[1][1-3]\end{abstract}
+\section{One}\label{s} \Cref{s}, \enquote{quoted}, \url{https://example.org}, \cite{key}, \euro, \textbullet\ \textregistered\ \textdegree\ \S\ \P
+\shapes{\sffamily\shapes}{\ttfamily\shapes}
+\fontfamily{ptm}\selectfont Times \fontfamily{phv}\selectfont Helvetica \fontfamily{pcr}\selectfont Courier \normalfont
+\lstset{language=Python,basicstyle=\ttfamily}
+\begin{lstlisting}
+def f(x): return x  # comment
+\end{lstlisting}
+\begin{algorithm}[H]\KwIn{x}\eIf{x}{a\;}{b\;}\caption{A}\end{algorithm}
+\begin{table}[ht]\centering\caption{T}\begin{tabular}{ll}\toprule a & b\\\midrule c & d\\\bottomrule\end{tabular}\end{table}
+\begin{itemize}\item a \begin{itemize}\item b \begin{itemize}\item c\end{itemize}\end{itemize}\end{itemize}
+\todo{note}
+\begin{thebibliography}{1}\bibitem[Key(2000)]{key} Key.\end{thebibliography}
+\end{document}

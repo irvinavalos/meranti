@@ -29,6 +29,15 @@ export interface CompileResult {
   log: string;
   millis: number;
   hint: string | null;
+  /** Whether having downloaded common packages might have helped. */
+  offerPackages: boolean;
+}
+
+export interface PackagesProgress {
+  done: number;
+  total: number;
+  /** What is being downloaded now. */
+  name: string;
 }
 
 export type Engine = "tectonic" | "texlive";
@@ -205,6 +214,11 @@ export type Resolution =
 export const api = {
   compile: () => invoke<CompileResult>("compile"),
   cancelCompile: () => invoke<void>("cancel_compile"),
+  /** Takes minutes. `failed` names what couldn't be downloaded. */
+  downloadPackages: () => invoke<{ cancelled: boolean; failed: string[] }>("download_packages"),
+  cancelPackages: () => invoke<void>("cancel_packages"),
+  onPackagesProgress: (cb: (p: PackagesProgress) => void) =>
+    listen<PackagesProgress>("packages-progress", (e) => cb(e.payload)),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings: Settings) => invoke<void>("set_settings", { settings }),
   /** Both resolve to null if nothing matches, and fail if the PDF has no SyncTeX file. */

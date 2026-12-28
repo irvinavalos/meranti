@@ -21,6 +21,7 @@ import { ProblemsPanel } from "./ProblemsPanel";
 import { EngineChoice, PdfPlace, SettingsDialog } from "./SettingsDialog";
 import { SHORTCUTS, matches, tip } from "./shortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
+import { usePackages } from "./usePackages";
 
 /** How long typing must pause before a live compile. */
 const LIVE_DELAY = 800;
@@ -61,6 +62,7 @@ export default function App() {
   const [editorSize, setEditorSize] = usePref("editor.size", 14, isEditorSize);
   /** Shown over the app. */
   const [panel, setPanel] = useState<"settings" | "shortcuts" | null>(null);
+  const packages = usePackages();
   const [live, setLive] = usePref("live", false, isBoolean);
   /** File that stopped live compile because it also changed on disk. */
   const [conflict, setConflict] = useState<string | null>(null);
@@ -754,7 +756,12 @@ export default function App() {
         )}
         {diff && !merging && <DiffView key={`${diff.commit?.id} ${diff.path}`} shown={diff} git={git} onEdit={() => void openFile(diff.path)} />}
         {showProblems && result && (
-          <ProblemsPanel result={result} onJump={(d) => void jumpTo(d)} onClose={() => setShowProblems(false)} />
+          <ProblemsPanel
+            result={result}
+            onJump={(d) => void jumpTo(d)}
+            onClose={() => setShowProblems(false)}
+            onDownloadPackages={packages.progress ? null : () => (packages.download(), setPanel("settings"))}
+          />
         )}
         {!active && !diff && (
           <div className="empty">
@@ -823,6 +830,11 @@ export default function App() {
                   : ""}
             </button>
           )}
+          {packages.progress && (
+            <button onClick={() => setPanel("settings")}>
+              Packages: {packages.progress.done} of {packages.progress.total}
+            </button>
+          )}
           <button
             role="switch"
             aria-checked={live}
@@ -849,6 +861,7 @@ export default function App() {
           onLive={toggleLive}
           pdf={pdfPlace}
           onPdf={placePdf}
+          packages={packages}
           settings={settings}
           onSettings={(next) => void changeSettings(next)}
           texFiles={texFiles}

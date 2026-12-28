@@ -54,7 +54,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] Settings (Ctrl+,): theme, editor text size, PDF position, live compile; the project's engine and main file.
 - [x] Shortcuts: one list (F1) that also supplies the tooltips. No rebinding.
 - [x] File actions: create, rename and delete in the file list. Deleting moves to the system's trash.
-- [ ] Offline packages: a button that downloads common Tectonic packages, with progress and cancel. Also offered when a compile fails for lack of a connection.
+- [x] Offline packages: a button that downloads common Tectonic packages, with progress and cancel. Also offered when a compile fails for lack of a connection.
 
 Later, not started; ask before beginning:
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+. Check what is packed inside the binaries before any public release.

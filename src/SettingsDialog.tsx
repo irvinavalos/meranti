@@ -3,6 +3,7 @@ import type { Engine, Settings } from "./api";
 import { Dialog } from "./Dialog";
 import { EDITOR_SIZES, isSide, isTheme, type Side, type Theme } from "./prefs";
 import { tip } from "./shortcuts";
+import type { Packages } from "./usePackages";
 
 interface Props {
   theme: Theme;
@@ -13,6 +14,7 @@ interface Props {
   onLive: () => void;
   pdf: Side | "hidden";
   onPdf: (place: Side | "hidden") => void;
+  packages: Packages;
   /** Null without a project, or if its settings can't be read. */
   settings: Settings | null;
   onSettings: (next: Settings) => void;
@@ -59,7 +61,8 @@ export function EngineChoice({ value, onChange }: { value: Engine; onChange: (en
 }
 
 export function SettingsDialog(p: Props) {
-  const { settings } = p;
+  const { settings, packages } = p;
+  const { progress } = packages;
   const missing = settings?.main && !p.texFiles.includes(settings.main) ? settings.main : null;
   return (
     <Dialog title="Settings" onClose={p.onClose}>
@@ -84,6 +87,23 @@ export function SettingsDialog(p: Props) {
       <Setting label="Live compile" note="Save and compile shortly after you stop typing">
         <button role="switch" aria-checked={p.live} aria-label="Live compile" className="switch" onClick={p.onLive} />
       </Setting>
+      <div className="setting">
+        <span className="grow">
+          Packages for working offline
+          <span className="note" role="status">
+            {progress
+              ? `Downloading: ${progress.name}${progress.done === 0 ? " (the longest part)" : ""}`
+              : packages.ready
+                ? "Downloaded. The built-in engine can compile most documents without a connection."
+                : "Downloads what most documents need, for the built-in engine. About 80 MB; takes a few minutes."}
+          </span>
+          {progress && <progress aria-label="Download" value={progress.done} max={progress.total} />}
+          {packages.error && <span className="note error" role="alert">{packages.error}</span>}
+        </span>
+        <button className="outlined" onClick={progress ? packages.stop : packages.download}>
+          {progress ? "Stop" : packages.ready ? "Check again" : "Download"}
+        </button>
+      </div>
       <button className="link" onClick={p.onShortcuts}>{tip("Keyboard shortcuts", "shortcuts")}</button>
       {p.projectName !== null && (
         <>

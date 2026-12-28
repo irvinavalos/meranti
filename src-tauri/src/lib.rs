@@ -35,6 +35,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(project::ProjectState::default())
         .manage(compile::CompileState::default())
+        .manage(compile::packages::PackagesState::default())
         .manage(lsp::LspState::default())
         .manage(git::GitState::default())
         .invoke_handler(tauri::generate_handler![
@@ -49,6 +50,8 @@ pub fn run() {
             project::trash_entry,
             compile::compile,
             compile::cancel_compile,
+            compile::packages::download_packages,
+            compile::packages::cancel_packages,
             compile::get_settings,
             compile::set_settings,
             git::git_status,

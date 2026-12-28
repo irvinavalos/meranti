@@ -1,6 +1,7 @@
 //! Compiling a project with either the bundled Tectonic or an installed TeX Live.
 
 mod log;
+pub mod packages;
 
 use std::fs;
 use std::io::Read;
@@ -45,6 +46,8 @@ pub struct CompileResult {
     pub millis: u64,
     /// What the user can do about a failure the diagnostics don't explain.
     pub hint: Option<String>,
+    /// Whether having downloaded common packages might have helped.
+    pub offer_packages: bool,
 }
 
 /// One build at a time; starting a build cancels the previous one.
@@ -69,22 +72,34 @@ trait Engine {
     fn hint(&self, stderr: &str, tex_log: &str) -> Option<&'static str>;
 }
 
+const NO_TECTONIC: &str = "The bundled LaTeX engine is missing. Run `pnpm fetch-tools`, then rebuild Underleaf.";
+
+fn tectonic(tools: &Path) -> Command {
+    let mut cmd = Command::new(tools.join("tectonic"));
+    // Tectonic looks for `tectonic-biber` on PATH before plain `biber`.
+    let mut path = vec![tools.to_path_buf()];
+    path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+    if let Ok(path) = std::env::join_paths(path) {
+        cmd.env("PATH", path);
+    }
+    cmd
+}
+
+/// Whether Tectonic had nothing cached and no connection either.
+fn no_bundle(stderr: &str) -> bool {
+    stderr.contains("this bundle isn't cached") || stderr.contains("couldn't get it from the internet")
+}
+
 struct Tectonic;
 struct TexLive;
 
 impl Engine for Tectonic {
     fn command(&self, job: &Job) -> Command {
-        let mut cmd = Command::new(job.tools.join("tectonic"));
+        let mut cmd = tectonic(job.tools);
         cmd.args(["-X", "compile", "--untrusted", "--synctex", "--keep-logs"])
             .args(["-Z", "continue-on-errors", "--outdir"])
             .arg(job.out)
             .arg(job.file);
-        // Tectonic looks for `tectonic-biber` on PATH before plain `biber`.
-        let mut path = vec![job.tools.to_path_buf()];
-        path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
-        if let Ok(path) = std::env::join_paths(path) {
-            cmd.env("PATH", path);
-        }
         cmd
     }
 
@@ -95,11 +110,11 @@ impl Engine for Tectonic {
     }
 
     fn missing(&self) -> &'static str {
-        "The bundled LaTeX engine is missing. Run `pnpm fetch-tools`, then rebuild Underleaf."
+        NO_TECTONIC
     }
 
     fn hint(&self, stderr: &str, tex_log: &str) -> Option<&'static str> {
-        if stderr.contains("this bundle isn't cached") || stderr.contains("couldn't get it from the internet") {
+        if no_bundle(stderr) {
             return Some(
                 "Underleaf needs the internet once to download its basic LaTeX files. Connect and compile again, or switch this project to TeX Live.",
             );
@@ -342,6 +357,7 @@ fn build(root: &Path, tools: &Path, cancel: &AtomicBool) -> Result<CompileResult
             log: String::new(),
             millis,
             hint: None,
+            offer_packages: false,
         });
     };
 
@@ -369,6 +385,8 @@ fn build(root: &Path, tools: &Path, cancel: &AtomicBool) -> Result<CompileResult
     let has_pdf = modified(&pdf_path)
         .is_some_and(|t| success || t + Duration::from_secs(1) >= started_at);
     let mut hint = engine.hint(&output, &tex_log).map(String::from);
+    // Tectonic says the same about a package that doesn't exist and one it can't reach.
+    let offer_packages = settings.engine == EngineKind::Tectonic && hint.is_some();
     if hint.is_none() && !has_pdf && !diagnostics.iter().any(|d| d.severity == Severity::Error) {
         hint = Some("Compiling failed without naming a line. The full log has the details.".into());
     }
@@ -382,7 +400,12 @@ fn build(root: &Path, tools: &Path, cancel: &AtomicBool) -> Result<CompileResult
         log: if tex_log.is_empty() { output } else { format!("{output}\n\n{tex_log}") },
         millis,
         hint,
+        offer_packages,
     })
+}
+
+fn tools(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().resource_dir().map_err(|e| e.to_string())?.join("binaries"))
 }
 
 #[tauri::command(async)]
@@ -392,11 +415,7 @@ pub fn compile(
     state: State<'_, CompileState>,
 ) -> Result<CompileResult, String> {
     let root = project.root()?;
-    let tools = app
-        .path()
-        .resource_dir()
-        .map_err(|e| e.to_string())?
-        .join("binaries");
+    let tools = tools(&app)?;
     let mine = Arc::new(AtomicBool::new(false));
     {
         let mut current = state.cancel.lock().map_err(|e| e.to_string())?;

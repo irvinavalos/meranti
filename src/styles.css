@@ -234,3 +234,9 @@ button.link { margin: 8px 0 0 -8px; color: var(--accent); }
 .dialog input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .shortcut { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--border); }
 kbd { padding: 0 6px; font: 12px/1.6 var(--mono); background: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
+button.outlined { flex: none; border-color: var(--border); }
+.note.error { color: var(--error); }
+progress { display: block; width: 100%; height: 6px; margin: 6px 0; appearance: none; border: 0; border-radius: 3px; background: var(--border); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--border); }
+progress::-webkit-progress-value { background: var(--accent); }
+.hint button.link { display: block; }

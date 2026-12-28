@@ -1,0 +1,22 @@
+\documentclass[12pt,twoside]{report}
+\usepackage{fontspec,unicode-math}
+\usepackage[ngerman,french,spanish,english]{babel}
+\usepackage{fncychap,epigraph,nomencl,makeidx,emptypage,quotchap,minitoc,tocbibind,longtable,afterpage}
+\usepackage[acronym,toc]{glossaries}
+\usepackage[style=authoryear,backend=biber]{biblatex}
+\addbibresource{refs.bib}
+% Looking for a file is enough to download it.
+\newcommand{\fetch}[1]{\IfFileExists{#1}{}{}}
+\fetch{numeric.bbx}\fetch{numeric.cbx}\fetch{numeric-comp.bbx}\fetch{numeric-comp.cbx}\fetch{alphabetic.bbx}\fetch{alphabetic.cbx}
+\fetch{authortitle.bbx}\fetch{authortitle.cbx}\fetch{ieee.bbx}\fetch{ieee.cbx}\fetch{apa.bbx}\fetch{apa.cbx}\fetch{english-apa.lbx}
+\fetch{authoryear-comp.cbx}\fetch{verbose.bbx}\fetch{verbose.cbx}\fetch{phys.bbx}\fetch{phys.cbx}\fetch{nature.bbx}\fetch{nature.cbx}
+\fetch{plain.bst}\fetch{unsrt.bst}\fetch{alpha.bst}\fetch{abbrv.bst}\fetch{plainnat.bst}\fetch{unsrtnat.bst}\fetch{abbrvnat.bst}
+\fetch{IEEEtran.bst}\fetch{apalike.bst}\fetch{acm.bst}\fetch{ieeetr.bst}\fetch{siam.bst}\fetch{splncs04.bst}
+\begin{document}
+\chapter{One}\section{A}\textbf{b} \textit{i} \texttt{t} \textsf{s} \textsc{c} $\alpha\mathbb{R}\int$
+\autocite{key,web} \textcite{key}
+\begin{otherlanguage}{ngerman}Text\end{otherlanguage}
+\begin{otherlanguage}{french}Texte\end{otherlanguage}
+\begin{otherlanguage}{spanish}Texto\end{otherlanguage}
+\printbibliography
+\end{document}

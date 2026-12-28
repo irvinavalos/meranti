@@ -5,11 +5,13 @@ interface Props {
   result: CompileResult;
   onJump: (d: Diagnostic) => void;
   onClose: () => void;
+  /** Null while that is running. */
+  onDownloadPackages: (() => void) | null;
 }
 
 const MARK = { error: "✕", warning: "!", info: "i" };
 
-export function ProblemsPanel({ result, onJump, onClose }: Props) {
+export function ProblemsPanel({ result, onJump, onClose, onDownloadPackages }: Props) {
   const [showLog, setShowLog] = useState(false);
   return (
     <section className="problems" aria-label="Problems">
@@ -23,7 +25,16 @@ export function ProblemsPanel({ result, onJump, onClose }: Props) {
         <pre>{result.log}</pre>
       ) : (
         <ul>
-          {result.hint && <li className="hint">{result.hint}</li>}
+          {result.hint && (
+            <li className="hint">
+              {result.hint}
+              {result.offerPackages && (
+                <button className="link" disabled={!onDownloadPackages} onClick={() => onDownloadPackages?.()}>
+                  Download common packages, to be ready for working offline
+                </button>
+              )}
+            </li>
+          )}
           {result.diagnostics.map((d, i) => (
             <li key={i}>
               <button className="row" disabled={!d.file} onClick={() => onJump(d)}>

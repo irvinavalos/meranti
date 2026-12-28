@@ -1,0 +1,23 @@
+\documentclass{beamer}
+\usetheme{Madrid}
+% Looking for a file is enough to download it.
+\newcommand{\fetch}[1]{\IfFileExists{#1}{}{}}
+\fetch{beamerthemeBerlin.sty}\fetch{beamerthemeBoadilla.sty}\fetch{beamerthemeCopenhagen.sty}\fetch{beamerthemeCambridgeUS.sty}
+\fetch{beamerthemeFrankfurt.sty}\fetch{beamerthemeSingapore.sty}\fetch{beamerthemeWarsaw.sty}\fetch{beamerthemeAnnArbor.sty}
+\fetch{beamerthemeAntibes.sty}\fetch{beamerthemeCopenhagen.sty}\fetch{beamerthememetropolis.sty}
+\fetch{beamercolorthemebeaver.sty}\fetch{beamercolorthemecrane.sty}\fetch{beamercolorthemedolphin.sty}\fetch{beamercolorthemeseahorse.sty}
+\fetch{beamerfontthemeserif.sty}\fetch{beamerfontthemeprofessionalfonts.sty}\fetch{beamerfontthemestructurebold.sty}
+\fetch{beamerinnerthemecircles.sty}\fetch{beamerouterthememiniframes.sty}\fetch{beamerouterthemesplit.sty}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,booktabs,tikz,appendixnumberbeamer}
+\title{T}\author{A}\institute{I}\date{\today}
+\begin{document}
+\frame{\titlepage}
+\section{One}
+\begin{frame}{F}\tableofcontents\end{frame}
+\begin{frame}[fragile]{G}
+\begin{itemize}\item<1-> a\item<2-> $x^2$ \textbf{b} \emph{c}\end{itemize}
+\begin{block}{B}b\end{block}\begin{alertblock}{B}b\end{alertblock}\begin{exampleblock}{B}b\end{exampleblock}
+\verb|code|
+\end{frame}
+\end{document}
