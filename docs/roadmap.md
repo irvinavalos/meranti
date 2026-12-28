@@ -83,8 +83,28 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] The editor options usual elsewhere: relative line numbers, wrapping, ruler, guides, visible spaces, cursor shape, indentation, tidying on save, text size from the keyboard. Settings in sections.
 - [x] A top bar like that of Terax, for the panel switches, the project, finding files, shortcuts and settings.
 
+## 9. What other editors have and Underleaf lacks (next)
+Wanted by the user:
+- [ ] Checking spelling: offline, skipping commands, maths and keys; suggestions, a personal and a project word list, choice of language.
+- [ ] Changing keyboard shortcuts, with a warning when two clash and a way back to the defaults.
+- [ ] Formatting the LaTeX source, on request and optionally on save. Must not change the PDF.
+- [ ] Saving by itself without compiling: after a pause, or on leaving the file or window.
+- [ ] A minimap, off at first.
+
+Ideas, to be agreed on first:
+- [ ] Replacing in all files, with a preview.
+- [ ] Renaming a label or citation key everywhere it is used.
+- [ ] Snippets of the user's own; wrapping the selection in a command or environment.
+- [ ] Two files side by side.
+- [ ] The current headings staying at the top while scrolling.
+- [ ] A focus mode: only the text, centred, with a limit to its width.
+- [ ] Word count, of the file and the document.
+- [ ] Searching inside the PDF.
+- [ ] A search field in the settings; exporting and importing them.
+- [ ] Viewing images; pasting or dropping one in as a figure.
+- [ ] Reopening closed tabs; pinning and reordering tabs.
+
 Later, not started; ask before beginning:
-- Other options that editors have: checking spelling, changing shortcuts, formatting the source, a minimap, saving by itself without compiling.
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1. Check what is packed inside the binaries before any public release.
 - Arch package and AppImage. Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.
 - Faster still: every pass rewrites the whole PDF, which takes most of the time when figures are large (46 of 51 s in one thesis).
