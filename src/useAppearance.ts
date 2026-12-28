@@ -2,7 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "reac
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, type Font } from "./api";
 import { remeasureEditors } from "./editor/setup";
-import { LINE_SPACINGS, isBoolean, isEditorSize, isLineSpacing, isString, isTheme, usePref, type LineSpacing, type Theme as Mode } from "./prefs";
+import {
+  CORNERS, LINE_SPACINGS, ROW_SPACINGS, isBoolean, isCorners, isEditorSize, isLineSpacing, isRowSpacing, isString, isTheme, usePref,
+  type Corners, type LineSpacing, type RowSpacing, type Theme as Mode,
+} from "./prefs";
 import { BUILT_IN, ownTheme, starterCss, type Theme } from "./themes";
 
 /** Everything about looks that the user can choose, applied to the page. */
@@ -22,6 +25,8 @@ export function useAppearance() {
   const [spacing, setSpacing] = usePref<LineSpacing>("editor.spacing", "normal", isLineSpacing);
   const [ligatures, setLigatures] = usePref("editor.ligatures", false, isBoolean);
 
+  const [rows, setRows] = usePref<RowSpacing>("look.rows", "compact", isRowSpacing);
+  const [corners, setCorners] = usePref<Corners>("look.corners", "round", isCorners);
   const [animations, setAnimations] = usePref("look.animations", false, isBoolean);
   /** Outlines around the buttons of the status bar. */
   const [pills, setPills] = usePref("look.pills", true, isBoolean);
@@ -70,10 +75,16 @@ export function useAppearance() {
   }, [editorFont, editorSize, ligatures, spacing, uiFont]);
 
   useLayoutEffect(() => {
-    const { dataset } = document.documentElement;
+    const { dataset, style } = document.documentElement;
+    style.setProperty("--row", `${ROW_SPACINGS[rows]}px`);
+    ["--r-s", "--r-m", "--r-l"].forEach((name, i) => {
+      const sizes = CORNERS[corners];
+      if (sizes) style.setProperty(name, `${sizes[i]}px`);
+      else style.removeProperty(name);
+    });
     dataset.animations = animations ? "on" : "off";
     dataset.pills = pills ? "on" : "off";
-  }, [animations, pills]);
+  }, [animations, corners, pills, rows]);
 
   const attempt = useCallback(async (job: () => Promise<unknown>) => {
     setError(null);
@@ -99,7 +110,7 @@ export function useAppearance() {
     missing: !chosen && own ? themeId.replace(/^file:/, "") : null,
     fonts, loadFonts, uiFont, setUiFont, editorFont, setEditorFont,
     editorSize, setEditorSize, spacing, setSpacing, ligatures, setLigatures,
-    animations, setAnimations, pills, setPills,
+    rows, setRows, corners, setCorners, animations, setAnimations, pills, setPills,
   };
 }
 

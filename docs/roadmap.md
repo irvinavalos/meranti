@@ -79,7 +79,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] Editor: separate colours for sections, environments, references, maths and comments; a rounded current line.
 - [x] Palette, menus, dialogs and welcome page in the same style; a preview beside the files in the palette.
 - [x] Git, diff and merge views to match.
-- [x] Settings for animations (off at first) and for outlined status bar buttons (on).
+- [x] Settings for row spacing, corners, animations (off at first) and outlined status bar buttons (on).
 - [x] A top bar like that of Terax, for the panel switches, the project, finding files, shortcuts and settings.
 
 Later, not started; ask before beginning:

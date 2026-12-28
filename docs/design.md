@@ -19,4 +19,4 @@
 - Errors say what happened and what to do next, in plain words, with raw output one click away.
 - Every action is reachable by keyboard, and every one without a row or button of its own by the palette; icon-only buttons need an `aria-label`.
 - Follows the system light/dark setting, unless the user chose one.
-- Looks are the user's choice: themes, fonts, sizes, animations (off at first) and outlined status bar buttons. A theme sets the variables in `src/themes.ts`; anything else gets its colour from those, never a fixed one. Built-in themes work in light and dark, and a test keeps their text readable (contrast of 4.5).
+- Looks are the user's choice: themes, fonts, sizes, row spacing, corners, animations (off at first) and outlined status bar buttons. A theme sets the variables in `src/themes.ts`; anything else gets its colour from those, never a fixed one. Built-in themes work in light and dark, and a test keeps their text readable (contrast of 4.5).

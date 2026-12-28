@@ -48,3 +48,13 @@ export const isEditorSize = (v: unknown): v is number => EDITOR_SIZES.includes(v
 export const LINE_SPACINGS = { compact: 1.45, normal: 1.7, relaxed: 2 };
 export type LineSpacing = keyof typeof LINE_SPACINGS;
 export const isLineSpacing = (v: unknown): v is LineSpacing => Object.keys(LINE_SPACINGS).includes(v as string);
+
+/** Height of a line in the file list and other lists, in pixels. */
+export const ROW_SPACINGS = { compact: 25, normal: 28, roomy: 32 };
+export type RowSpacing = keyof typeof ROW_SPACINGS;
+export const isRowSpacing = (v: unknown): v is RowSpacing => Object.keys(ROW_SPACINGS).includes(v as string);
+
+/** Corners of buttons, fields and panels, in pixels. Null leaves them to the theme. */
+export const CORNERS = { round: null, slight: [3, 4, 6], square: [0, 0, 0] };
+export type Corners = keyof typeof CORNERS;
+export const isCorners = (v: unknown): v is Corners => Object.keys(CORNERS).includes(v as string);

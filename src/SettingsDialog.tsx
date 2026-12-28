@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import type { Engine, Settings } from "./api";
 import { Dialog } from "./Dialog";
 import { FontPicker } from "./FontPicker";
-import { EDITOR_SIZES, isLineSpacing, isSide, isTheme, type Side } from "./prefs";
+import { EDITOR_SIZES, isCorners, isLineSpacing, isRowSpacing, isSide, isTheme, type Side } from "./prefs";
 import { tip } from "./shortcuts";
 import { colourOf } from "./themes";
 import type { Appearance } from "./useAppearance";
@@ -105,6 +105,20 @@ export function SettingsDialog(p: Props) {
         </select>
       </Setting>
       <FontPicker label="Interface font" value={look.uiFont} fonts={look.fonts} onChange={look.setUiFont} />
+      <Setting label="Row spacing" note="In the file list and other lists">
+        <select value={look.rows} onChange={(e) => isRowSpacing(e.target.value) && look.setRows(e.target.value)}>
+          <option value="compact">Compact</option>
+          <option value="normal">Normal</option>
+          <option value="roomy">Roomy</option>
+        </select>
+      </Setting>
+      <Setting label="Corners">
+        <select value={look.corners} onChange={(e) => isCorners(e.target.value) && look.setCorners(e.target.value)}>
+          <option value="round">Default</option>
+          <option value="slight">Slightly round</option>
+          <option value="square">Square</option>
+        </select>
+      </Setting>
       <Setting label="Animations" note="Buttons fade when the pointer is over them, and arrows turn">
         <button role="switch" aria-checked={look.animations} aria-label="Animations" className="switch" onClick={() => look.setAnimations(!look.animations)} />
       </Setting>
