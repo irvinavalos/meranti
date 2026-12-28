@@ -369,6 +369,11 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 .status .error { color: var(--error); }
 .status .warning { color: var(--syn-math); }
 
+[data-pills="on"] .status { gap: 6px; }
+[data-pills="on"] .status button { padding: 0 10px; border: 1px solid var(--border); border-radius: 12px; }
+[data-pills="on"] .status button:hover { border-color: color-mix(in srgb, var(--strong) 22%, var(--border)); }
+[data-pills="on"] .status .mode { margin: 0; padding: 0 10px; border-radius: 12px; line-height: 24px; }
+
 /* Dialogs */
 dialog { width: min(560px, calc(100vw - 40px)); max-height: calc(100vh - 60px); padding: 0; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-l); box-shadow: var(--shadow); overflow: hidden; }
 dialog::backdrop { background: light-dark(#18181b40, #00000080); }
@@ -403,4 +408,6 @@ dialog::backdrop { background: light-dark(#18181b40, #00000080); }
 .fonts .note { padding: 6px 10px; }
 .shortcut { display: flex; align-items: center; gap: 6px; min-height: 32px; }
 
+/* Off unless chosen in the settings. */
+:root:not([data-animations="on"]) *, :root:not([data-animations="on"]) *::before { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

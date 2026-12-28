@@ -105,6 +105,12 @@ export function SettingsDialog(p: Props) {
         </select>
       </Setting>
       <FontPicker label="Interface font" value={look.uiFont} fonts={look.fonts} onChange={look.setUiFont} />
+      <Setting label="Animations" note="Buttons fade when the pointer is over them, and arrows turn">
+        <button role="switch" aria-checked={look.animations} aria-label="Animations" className="switch" onClick={() => look.setAnimations(!look.animations)} />
+      </Setting>
+      <Setting label="Outlined status bar" note="A line around each button along the bottom">
+        <button role="switch" aria-checked={look.pills} aria-label="Outlined status bar" className="switch" onClick={() => look.setPills(!look.pills)} />
+      </Setting>
       <h2>Editor</h2>
       <FontPicker label="Font" value={look.editorFont} fonts={look.fonts} mono onChange={look.setEditorFont} />
       <Setting label="Text size">

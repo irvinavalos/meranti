@@ -22,6 +22,10 @@ export function useAppearance() {
   const [spacing, setSpacing] = usePref<LineSpacing>("editor.spacing", "normal", isLineSpacing);
   const [ligatures, setLigatures] = usePref("editor.ligatures", false, isBoolean);
 
+  const [animations, setAnimations] = usePref("look.animations", false, isBoolean);
+  /** Outlines around the buttons of the status bar. */
+  const [pills, setPills] = usePref("look.pills", true, isBoolean);
+
   useEffect(() => {
     const load = () => void api.listThemes().then((found) => setOwn(found.map(ownTheme)), (e) => setError(String(e)));
     load();
@@ -65,6 +69,12 @@ export function useAppearance() {
     remeasureEditors();
   }, [editorFont, editorSize, ligatures, spacing, uiFont]);
 
+  useLayoutEffect(() => {
+    const { dataset } = document.documentElement;
+    dataset.animations = animations ? "on" : "off";
+    dataset.pills = pills ? "on" : "off";
+  }, [animations, pills]);
+
   const attempt = useCallback(async (job: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -89,6 +99,7 @@ export function useAppearance() {
     missing: !chosen && own ? themeId.replace(/^file:/, "") : null,
     fonts, loadFonts, uiFont, setUiFont, editorFont, setEditorFont,
     editorSize, setEditorSize, spacing, setSpacing, ligatures, setLigatures,
+    animations, setAnimations, pills, setPills,
   };
 }
 
