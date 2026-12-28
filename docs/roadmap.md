@@ -9,7 +9,7 @@
 - [x] 5. 3-way merge view
 - [ ] **6. Polish and packaging (next)**
 
-Not yet checked by hand in the real app: git over real SSH and HTTPS logins, commit signing.
+Not yet checked by hand in the real app: git over real SSH and HTTPS logins, commit signing, the welcome page (no folder open) since the redesign. `tools/ui-test/ui` always opens a folder, so it needs a way to start without one.
 Not built: starting a rebase or a stash in the UI (their conflicts can be resolved, once started elsewhere); finishing `git am`; discarding changes and amending a commit in the Git tab; correcting `\input` and the like when a file is renamed; viewing images.
 
 ## 2.5 Preview layout and live compile
