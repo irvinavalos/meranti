@@ -5,6 +5,8 @@ import type { PdfSpot } from "../api";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { tip } from "../shortcuts";
 import { Icon } from "../Icon";
+import { isBoolean, usePref } from "../prefs";
+import { imageLayer, outlines } from "./images";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -54,10 +56,12 @@ function Page({ doc, index, scale, mark, onMarkEnd, onPick }: PageProps) {
         const canvas = document.createElement("canvas");
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
-        task = page.render({ canvas, viewport });
+        task = page.render({ canvas, viewport, recordImages: true });
         await task.promise;
         // Swap only once drawn, so a rebuild never flashes a blank page.
-        if (!cancelled) el.replaceChildren(canvas);
+        if (cancelled) return;
+        const images = imageLayer(canvas, outlines(page.imageCoordinates));
+        el.replaceChildren(...(images ? [canvas, images] : [canvas]));
       };
 
       // Only draw pages near the viewport; a thesis can have hundreds.
@@ -117,6 +121,7 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, onFindCursor,
   /** null fits the page to the pane. */
   const [fixed, setFixed] = useState<number | null>(null);
   const [fit, setFit] = useState(1);
+  const [dark, setDark] = usePref("pdf.dark", false, isBoolean);
   const scroller = useRef<HTMLDivElement>(null);
   const zoom = fixed ?? fit;
   const [error, setError] = useState<string | null>(null);
@@ -195,13 +200,22 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, onFindCursor,
             <Icon name="locate" />
           </button>
         )}
+        <button
+          className="tool"
+          aria-label="Dark pages"
+          aria-pressed={dark}
+          title={dark ? "Show the pages as they print" : "Show dark pages. The PDF file stays the same."}
+          onClick={() => setDark(!dark)}
+        >
+          <Icon name="moon" />
+        </button>
         <button aria-pressed={fixed === null} onClick={() => setFixed(null)}>Fit</button>
         <button className="tool" onClick={() => step(-1)} aria-label="Zoom out"><Icon name="minus" size={14} /></button>
         <span className="zoom">{Math.round(zoom * 100)}%</span>
         <button className="tool" onClick={() => step(1)} aria-label="Zoom in"><Icon name="plus" size={14} /></button>
       </div>
       {error && <p className="notice error">Can't show this PDF: {error}</p>}
-      <div className="pdf-scroll" ref={scroller}>
+      <div className={"pdf-scroll" + (dark ? " dark" : "")} ref={scroller}>
         {doc ? (
           Array.from({ length: doc.numPages }, (_, i) => (
             <Page

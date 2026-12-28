@@ -49,6 +49,9 @@ To make your own theme, choose **New theme from this one**. It creates a CSS fil
 `~/.config/io.github.irvinavalos.underleaf/themes/` and shows the folder. Edit the file in any editor; each save shows
 in Underleaf at once. The file lists the colours, and any other CSS works too. If your theme is only dark, add `color-scheme: dark;`. To share a theme, share the file.
 
+The moon above the PDF shows its pages dark, in the theme's colours. Pictures keep their own colours, and the PDF
+file itself doesn't change.
+
 ## Vim mode
 
 Switch it on in the settings. `:w` saves and compiles, `:q` closes the tab (asking first about unsaved changes, also

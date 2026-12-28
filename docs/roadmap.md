@@ -57,6 +57,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] A look closer to modern code editors: icon bar, flat tabs, thin status bar, neutral colours. Then a calmer second version: bundled fonts, rounded panels, fewer lines and controls.
 - [x] Themes: eight built in, and the user's own as CSS files that apply as they are saved. Any installed font for the interface and the editor; line spacing and ligatures.
 - [x] Vim mode in the editor (not in the merge view). No `.vimrc`.
+- [x] Dark PDF pages, by a button above the PDF. Pictures keep their colours, except scans that fill a page.
 - [x] Offline packages: a button that downloads common Tectonic packages, with progress and cancel. Also offered when a compile fails for lack of a connection.
 - [x] README, and the packaged app tried on published theses (up to 322 pages): clearer reasons when the engine gives up, no font chatter among the warnings, no macros in the outline.
 - [x] Faster live compile of long documents: one pass that continues from the last build (322 pages: about 20 s instead of 55 to 70). Compile still builds from nothing.
