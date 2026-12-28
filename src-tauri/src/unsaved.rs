@@ -32,7 +32,14 @@ struct Kept {
 struct Store {
     root: PathBuf,
     file: PathBuf,
-    _lock: File,
+    lock: File,
+}
+
+impl Drop for Store {
+    /// Closing the file isn't enough: a program that is just being started holds it for a moment too.
+    fn drop(&mut self) {
+        let _ = self.lock.unlock();
+    }
 }
 
 #[derive(Default)]
@@ -52,7 +59,7 @@ impl Store {
         if lock.try_lock().is_err() {
             return Ok(None);
         }
-        Ok(Some(Store { root: root.into(), file: dir.join(format!("{name}.json")), _lock: lock }))
+        Ok(Some(Store { root: root.into(), file: dir.join(format!("{name}.json")), lock }))
     }
 
     fn read(&self) -> Files {
@@ -118,5 +125,9 @@ mod tests {
         again.write(Files::new()).unwrap();
         again.write(Files::new()).unwrap();
         assert!(again.read().is_empty());
+        let copy = again.lock.try_clone().unwrap();
+        drop(again);
+        assert!(open("/p/one").is_some());
+        drop(copy);
     }
 }
