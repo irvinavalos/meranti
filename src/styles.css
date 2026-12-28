@@ -151,6 +151,15 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .menu .note { margin: 0; padding: 3px 10px; font-size: 12px; }
 .menu button.apart { margin-top: 9px; }
 .menu button.apart::before { content: ""; position: absolute; left: 5px; right: 5px; margin-top: -8px; border-top: 1px solid var(--border); }
+.snippet-menu { min-width: 280px; max-width: 360px; }
+.snippet-menu button { gap: 8px; align-items: center; }
+.snippet-menu button.apart::before { align-self: flex-start; }
+.snippet-menu .tick { flex: none; display: inline-flex; width: 12px; color: var(--accent); }
+.snippet-menu .set-row { display: flex; }
+.snippet-menu .set-row > :first-child { flex: 1; min-width: 0; }
+.snippet-menu .set-row .tool { padding: 3px 6px; }
+.snippet-menu button:not([role="menuitemcheckbox"]) .tick { color: var(--faint); }
+.snippet-menu button .tick.warning { color: var(--syn-math); }
 .menu button:focus { background: var(--active); outline: none; }
 .outline { flex: none; display: flex; flex-direction: column; min-height: 0; padding: 4px 6px; border-top: 1px solid var(--border); }
 .outline.open { flex: 1; }

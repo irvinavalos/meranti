@@ -110,6 +110,7 @@ Put off: two files side by side (the app is built around one editor), headings t
 ## 10. Starting quickly: snippet sets and templates
 A project folder is the workspace: what is chosen for it is in its `underleaf.toml`, so there is no second thing to manage.
 - [x] Snippets in sets, turned on per project or by default; six come with Underleaf (logic, everyday maths, proofs, algebra, combinatorics, probability). Of two snippets with the same name, that of the set that comes first is used, and the settings say so.
+- [x] The sets of the open project in the status bar: a button with their number opens a list to turn them on and off, look into one, or make a new one.
 - [x] What a snippet needs from the preamble is added, or offered, with a way back; where that could collide, Underleaf says what to do instead.
 - [x] New projects from templates: seven built in, others the user's own (saved from a project, or taken from any .tex file), each with its sets of snippets.
 

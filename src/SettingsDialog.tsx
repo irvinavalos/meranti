@@ -35,6 +35,8 @@ interface Props {
   texFiles: string[];
   projectName: string | null;
   snippets: Snippets;
+  /** Set of snippets to begin with. */
+  snippetSet?: string;
   programs: Programs;
   onPrograms: (next: Programs) => void;
   onShortcuts: () => void;
@@ -304,7 +306,7 @@ export function SettingsDialog(p: Props) {
       <Toggle label="Outlined status bar" note="A line around each button along the bottom" on={look.pills} onClick={() => look.setPills(!look.pills)} />
       </>}
       {section === "editor" && <EditorSettings options={p.options} onOption={p.onOption} spell={p.spell} look={look} vim={p.vim} onVim={p.onVim} />}
-      {section === "snippets" && <SnippetSettings of={p.snippets} project={settings && p.projectName} needs={p.options.needs} onNeeds={(needs) => p.onOption({ needs })} />}
+      {section === "snippets" && <SnippetSettings of={p.snippets} first={p.snippetSet} project={settings && p.projectName} needs={p.options.needs} onNeeds={(needs) => p.onOption({ needs })} />}
       {section === "pdf" && <>
       <Setting label="PDF position">
         <PdfPlace value={p.pdf} onChange={p.onPdf} />

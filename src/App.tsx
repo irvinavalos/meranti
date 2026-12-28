@@ -47,6 +47,7 @@ import { ScriptPanel, failed, outcome, type ScriptRun } from "./ScriptPanel";
 import { keepSession, openedProject, recentProjects } from "./session";
 import { Welcome } from "./Welcome";
 import { RenameKeyDialog, extent } from "./RenameKeyDialog";
+import { SnippetButton, SnippetMenu } from "./SnippetMenu";
 import { SaveTemplateDialog } from "./SaveTemplateDialog";
 import { SearchPanel, type SearchFor } from "./SearchPanel";
 import { TopBar } from "./TopBar";
@@ -144,7 +145,10 @@ export default function App() {
   /** Shown over the app. */
   const [panel, setPanel] = useState<"settings" | "shortcuts" | "count" | "citation" | "new" | "template" | null>(null);
   const [section, setSection] = useState<Section>("look");
-  const openSettings = (at: Section) => (setSection(at), setPanel("settings"));
+  /** Set of snippets that the settings begin with. */
+  const [snippetSet, setSnippetSet] = useState<string>();
+  const [showSets, setShowSets] = useState(false);
+  const openSettings = (at: Section, set?: string) => (setSection(at), setSnippetSet(set), setPanel("settings"));
   const packages = usePackages();
   /** A misspelled word the user asked about, and what it could be. */
   const [asked, setAsked] = useState<{ word: Misspelled; found: string[] } | null>(null);
@@ -1495,6 +1499,7 @@ export default function App() {
             command("reopenTab", () => void reopenTab().catch(fail)),
             { label: "Add a citation from a DOI", run: () => setPanel("citation") },
             ...(settings?.main ?? project.mainFile ? [{ label: "Save this project as a template", run: () => setPanel("template") }] : []),
+            ...(settings ? [{ label: "Snippets: Choose the sets of this project", run: () => setShowSets(true) }] : []),
             { label: "Count words", run: () => setPanel("count") },
             ...(pdf ? [command("findInPdf", searchPdf)] : []),
             command("toggleSide", () => setSideShown(!sideShown), "View: Side panel"),
@@ -1822,6 +1827,7 @@ export default function App() {
             Packages: {packages.progress.done} of {packages.progress.total}
           </button>
         )}
+        {settings && <SnippetButton of={snippets} open={showSets} onClick={() => setShowSets(!showSets)} />}
         {active && !diff && !picture && <CursorButton onClick={() => setPalette(":")} />}
         {project && (
           <button
@@ -1835,6 +1841,14 @@ export default function App() {
           </button>
         )}
       </footer>}
+      {showSets && project && settings && (
+        <SnippetMenu
+          of={snippets}
+          project={project.name}
+          onSettings={(set) => openSettings("snippets", set)}
+          onClose={(back) => (setShowSets(false), back && view.current?.focus())}
+        />
+      )}
       {palette !== null && (
         <Palette
           key={palette}
@@ -1918,10 +1932,11 @@ export default function App() {
           texFiles={texFiles}
           projectName={project?.name ?? null}
           snippets={snippets}
+          snippetSet={snippetSet}
           programs={programs}
           onPrograms={storePrograms}
           onShortcuts={() => setPanel("shortcuts")}
-          onClose={() => setPanel((p) => (p === "settings" ? null : p))}
+          onClose={() => (setSnippetSet(undefined), setPanel((p) => (p === "settings" ? null : p)))}
         />
       )}
     </div>

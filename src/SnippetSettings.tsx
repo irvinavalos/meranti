@@ -1,5 +1,5 @@
 import { ask } from "@tauri-apps/plugin-dialog";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { EditorOptions } from "./editor/options";
 import { Twisty } from "./Icon";
 import { SnippetList } from "./SnippetList";
@@ -9,8 +9,20 @@ import type { Snippets } from "./useSnippets";
 const count = (n: number) => `${n} snippet${n === 1 ? "" : "s"}`;
 
 /** `project` is null without one, or if its settings can't be changed. */
-export function SnippetSettings({ of, project, needs, onNeeds }: { of: Snippets; project: string | null; needs: EditorOptions["needs"]; onNeeds: (needs: EditorOptions["needs"]) => void }) {
-  const [open, setOpen] = useState<string | null>(null);
+export function SnippetSettings({ of, first, project, needs, onNeeds }: { of: Snippets; /** Set to begin with, unfolded. */ first?: string; project: string | null; needs: EditorOptions["needs"]; onNeeds: (needs: EditorOptions["needs"]) => void }) {
+  const [open, setOpen] = useState<string | null>(first ?? null);
+  const table = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    // Once the dialog has opened, which moves the focus.
+    const timer = setTimeout(() => {
+      const set = first && table.current?.querySelector(".set");
+      if (!set) return;
+      set.closest("tr")!.previousElementSibling!.scrollIntoView({ block: "start" });
+      // One that was just made still needs a name.
+      if (of.own.find((s) => s.id === first)?.snippets.length === 0) set.querySelector("input")?.select();
+    });
+    return () => clearTimeout(timer);
+  }, []);
   const on = of.ofProject ?? of.defaults;
   const setOn = of.ofProject ? of.setOfProject : of.setDefaults;
   const missing = on.filter((id) => !of.all.some((s) => s.id === id));
@@ -66,7 +78,7 @@ export function SnippetSettings({ of, project, needs, onNeeds }: { of: Snippets;
         In a .tex file, type a snippet's name and press Tab.
         {project && (of.ofProject ? ` ${project} has its own choice of sets, kept in underleaf.toml.` : ` ${project} uses the default sets until you choose others for it.`)}
       </p>
-      <table className="sets">
+      <table className="sets" ref={table}>
         <thead>
           <tr>
             <th scope="col">Set</th>

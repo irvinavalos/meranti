@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { template } from "./editor/snippets";
-import { BUILT_IN, active, chosen, clashes, newId, prefer, toggled } from "./snippetSets";
+import { BUILT_IN, active, chosen, clashes, newId, prefer, toggled, overview } from "./snippetSets";
 
 const own = { id: "mine", name: "Mine", snippets: [{ name: "sum", text: "mine" }, { name: "no good", text: "x" }] };
 const all = [own, ...BUILT_IN];
@@ -38,4 +38,13 @@ it("gives new sets a name of their own", () => {
   expect(newId("Logic", [])).toBe("logic-2");
   expect(newId("Mine", [own])).toBe("mine-2");
   expect(newId("!?", [])).toBe("set");
+});
+
+it("sums up what is on, missing or there twice", () => {
+  const set = (id: string, ...names: string[]) => ({ id, name: id, snippets: names.map((name) => ({ name, text: name })) });
+  const all = [set("a", "x", "y"), set("b", "y"), set("c", "y", "z")];
+  const { on, missing, twice } = overview(["c", "gone", "a", "b"], all);
+  expect(on.map((s) => s.id)).toEqual(["c", "a", "b"]);
+  expect([missing, twice]).toEqual([["gone"], ["y"]]);
+  expect(overview([], all)).toEqual({ on: [], missing: [], twice: [] });
 });

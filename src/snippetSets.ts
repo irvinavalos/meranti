@@ -210,3 +210,14 @@ export function prefer(ids: readonly string[], loser: string, winner: string): s
   const at = rest.indexOf(winner);
   return [...rest.slice(0, at), loser, ...rest.slice(at)];
 }
+
+/** What there is to say about a choice of sets, in few words. */
+export function overview(ids: readonly string[], all: readonly SnippetSet[]) {
+  const on = chosen(ids, all);
+  return {
+    on,
+    missing: ids.filter((id) => !all.some((s) => s.id === id)),
+    /** Names that more than one of them has. */
+    twice: [...new Set(clashes(on).flatMap((c) => c.names))],
+  };
+}
