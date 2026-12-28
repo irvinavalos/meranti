@@ -35,6 +35,6 @@ it("sees environments that are maths until they end", () => {
   expect(parts("\\begin{align}\n x\n\\end{align}\ny")).toEqual([
     "structure \\begin", "environment align", "maths x", "structure \\end", "environment align",
   ]);
-  expect(parts("\\begin{align}\nf(x) y\n\\end{align}").filter((p) => p.startsWith("maths"))).toEqual(["maths f", "maths x", "maths y"]);
+  expect(parts("\\begin{align}\nf(x) y 1\n\\end{align}").filter((p) => p.startsWith("maths"))).toEqual(["maths f", "maths x", "maths y", "maths 1"]);
   expect(parts("\\begin{itemize}\n x\n\\end{itemize}")).not.toContain("maths x");
 });

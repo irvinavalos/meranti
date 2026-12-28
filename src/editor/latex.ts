@@ -72,6 +72,7 @@ export const latexParser: StreamParser<State> = {
       if (text !== "*") s.kind = null;
     }
     if (style === "keyword") return "maths"; // The dollar signs and the like.
+    if (s.maths && style === "atom") return "maths"; // Numbers.
     if (s.maths && !style) {
       if (/^[\p{L}\d_]/u.test(text)) return "maths";
       // A sign or space comes together with the word after it; that is read again on its own.
