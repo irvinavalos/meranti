@@ -11,6 +11,7 @@ export const SHORTCUTS = {
   compile: { keys: ["Ctrl+S", "Ctrl+Enter"], what: "Save and compile", group: "Project" },
   goToFile: { keys: ["Ctrl+P"], what: "Go to a file", group: "Project" },
   commands: { keys: ["Ctrl+Shift+P"], what: "Find any command", group: "Project" },
+  search: { keys: ["Ctrl+Shift+F"], what: "Search in all files", group: "Project" },
   nextTab: { keys: ["Ctrl+Tab", "Ctrl+PageDown"], what: "Next tab", group: "Project" },
   previousTab: { keys: ["Ctrl+Shift+Tab", "Ctrl+PageUp"], what: "Previous tab", group: "Project" },
   toggleSide: { keys: ["Ctrl+B"], what: "Show or hide the side panel", group: "Project" },

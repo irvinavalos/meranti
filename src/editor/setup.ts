@@ -57,6 +57,11 @@ const colours = EditorView.theme({
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
     backgroundColor: "var(--selection)",
   },
+  ".cm-selectionMatch": { backgroundColor: "color-mix(in srgb, var(--accent) 16%, transparent)", borderRadius: "3px" },
+  ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--syn-math) 26%, transparent)", borderRadius: "3px" },
+  ".cm-searchMatch-selected": { backgroundColor: "color-mix(in srgb, var(--syn-math) 55%, transparent)" },
+  "&.cm-focused .cm-matchingBracket": { backgroundColor: "var(--active)", borderRadius: "3px" },
+  "&.cm-focused .cm-nonmatchingBracket": { backgroundColor: "var(--diff-old)", borderRadius: "3px" },
   // Replace the lint package's fixed-colour images with theme colours.
   ".cm-lintRange": { backgroundImage: "none", textDecoration: "underline wavy 1px", textUnderlineOffset: "3px" },
   ".cm-lintRange-error": { textDecorationColor: "var(--error)" },

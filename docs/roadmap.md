@@ -67,6 +67,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] Folding of sections and environments, several cursors, and marks beside lines changed since the last commit; a click on one shows the changes.
 - [x] One palette for files (Ctrl+P), commands (Ctrl+Shift+P), headings and lines. Breadcrumbs above the editor, and the current heading marked in the outline.
 - [x] Go to a label, citation or included file (F12 or Ctrl+click), go back and forward (Alt+Left and Right), and a short description on hover.
+- [x] Search in all files (Ctrl+Shift+F), unsaved text included. Later: replacing in all of them.
 - [x] Hide the side panel (Ctrl+B); switch tabs from the keyboard.
 
 Later, not started; ask before beginning:

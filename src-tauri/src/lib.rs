@@ -3,6 +3,7 @@ mod compile;
 mod git;
 mod lsp;
 mod project;
+mod search;
 mod synctex;
 
 use std::path::{Path, PathBuf};
@@ -88,6 +89,7 @@ pub fn run() {
             git::git_log,
             git::git_commit_files,
             git::git_set_identity,
+            search::search,
             lsp::complete,
             lsp::outline,
             lsp::definition,

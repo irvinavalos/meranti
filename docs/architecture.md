@@ -28,6 +28,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/editor/vim.ts` | Vim mode: switching it for open files, its file commands, the keys the app leaves to it |
 | `src-tauri/src/compile/mod.rs` | `Engine` trait, `Tectonic`, `TexLive`, `build`, cancelling, settings |
 | `src-tauri/src/compile/log.rs` | Engine output to `Diagnostic`s; samples in `testdata/` |
+| `src-tauri/src/search.rs`, `src/SearchPanel.tsx` | Search in all files |
 | `src-tauri/src/lsp.rs` | Runs texlab; typed questions that carry the file's current text |
 | `src-tauri/src/synctex.rs` | Source line to PDF place and back, from the `.synctex.gz` next to the PDF |
 | `src-tauri/src/git/run.rs` | Finds the repository, runs `git`, switches off the project's own programs |

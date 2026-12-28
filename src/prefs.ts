@@ -34,8 +34,8 @@ export const isString = (v: unknown): v is string => typeof v === "string";
 export type Side = "left" | "right";
 export const isSide = (v: unknown): v is Side => v === "left" || v === "right";
 
-export type SideTab = "files" | "git";
-export const isSideTab = (v: unknown): v is SideTab => v === "files" || v === "git";
+export type SideTab = "files" | "search" | "git";
+export const isSideTab = (v: unknown): v is SideTab => v === "files" || v === "search" || v === "git";
 
 export type Theme = "system" | "light" | "dark";
 export const isTheme = (v: unknown): v is Theme => v === "system" || v === "light" || v === "dark";

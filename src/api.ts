@@ -77,6 +77,29 @@ export interface Completion {
   from: number;
 }
 
+export interface SearchQuery {
+  text: string;
+  matchCase: boolean;
+  wholeWord: boolean;
+  regex: boolean;
+}
+
+export interface Hit {
+  line: number;
+  /** Where it starts on the line, counted from 0. */
+  column: number;
+  length: number;
+  /** The line around it, cut if it is long. */
+  before: string;
+  text: string;
+  after: string;
+}
+
+export interface FileHits {
+  path: string;
+  hits: Hit[];
+}
+
 export interface OutlineItem {
   name: string;
   /** Its label, if it has one. */
@@ -242,6 +265,9 @@ export const api = {
     invoke<PdfSpot | null>("source_to_pdf", { pdf, file, line }),
   pdfToSource: (pdf: string, page: number, x: number, y: number) =>
     invoke<SourceSpot | null>("pdf_to_source", { pdf, page, x, y }),
+  /** `edited` has the text of files with unsaved changes. Fails if a regular expression isn't valid. */
+  search: (query: SearchQuery, edited: Record<string, string>) =>
+    invoke<{ files: FileHits[]; more: boolean }>("search", { query, edited }),
   /** `line` and `column` count from 0. `text` is the file as edited, saved or not. */
   complete: (path: string, text: string, line: number, column: number) =>
     invoke<Completion[]>("complete", { path, text, line, column }),

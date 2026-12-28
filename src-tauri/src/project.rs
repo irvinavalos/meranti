@@ -79,7 +79,7 @@ pub fn resolve(root: &Path, rel: &str) -> Result<PathBuf, String> {
     Ok(full)
 }
 
-fn list_dir(dir: &Path, rel: &str) -> Vec<Entry> {
+pub fn list_dir(dir: &Path, rel: &str) -> Vec<Entry> {
     let Ok(read) = fs::read_dir(dir) else {
         return vec![];
     };

@@ -28,6 +28,7 @@ import { Palette, type Command } from "./Palette";
 import { isWithin, movedPath } from "./paths";
 import { isBoolean, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
 import { ProblemsPanel } from "./ProblemsPanel";
+import { SearchPanel, type SearchFor } from "./SearchPanel";
 import { SettingsDialog } from "./SettingsDialog";
 import { SHORTCUTS, matches, tip, type ShortcutId } from "./shortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -75,6 +76,7 @@ export default function App() {
   const [crumbs, setCrumbs] = useState<Heading[]>([]);
   /** What the palette starts with; null while it is closed. */
   const [palette, setPalette] = useState<string | null>(null);
+  const [searchFor, setSearchFor] = useState<SearchFor | null>(null);
   /** Changes shown in place of the editor. */
   const [diff, setDiff] = useState<Shown | null>(null);
   const [showProblems, setShowProblems] = useState(false);
@@ -410,16 +412,18 @@ export default function App() {
   showChanges.current = openDiff;
 
   const jumpTo = useCallback(
-    async (d: { file: string | null; line: number | null }) => {
+    async (d: { file: string | null; line: number | null; column?: number; length?: number }) => {
       if (!d.file) return;
       leave();
       await loadFile(d.file);
       const v = view.current;
       if (!v || !d.line || activeRef.current !== d.file) return;
       const line = v.state.doc.line(Math.min(d.line, v.state.doc.lines));
+      const from = Math.min(line.from + (d.column ?? 0), line.to);
       v.dispatch({
-        selection: { anchor: line.from },
-        effects: EditorView.scrollIntoView(line.from, { y: "center" }),
+        // The cursor goes to the start, where the eye is.
+        selection: { anchor: Math.min(from + (d.length ?? 0), line.to), head: from },
+        effects: EditorView.scrollIntoView(from, { y: "center" }),
       });
       v.focus();
     },
@@ -605,6 +609,7 @@ export default function App() {
         setDirty(new Set());
         setPdf(null);
         setSpot(null);
+        setSearchFor(null);
         setMessage(null);
         setConflict(null);
         clearTimeout(liveTimer.current);
@@ -756,6 +761,15 @@ export default function App() {
     setTimeout(() => document.querySelector<HTMLElement>(".commit textarea")?.focus());
   }, [git.setView, openSide]);
 
+  const searchFiles = useCallback(() => {
+    const state = view.current?.state;
+    const picked = state && activeRef.current ? state.sliceDoc(state.selection.main.from, state.selection.main.to) : "";
+    openSide("search");
+    setSearchFor({ text: /[\r\n]/.test(picked) ? "" : picked });
+  }, [openSide]);
+  const editedTexts = () =>
+    Object.fromEntries([...buffers.current.keys()].filter(isDirty).map((path) => [path, docText(stateOf(path)!)]));
+
   const switchTab = useCallback(
     (step: 1 | -1) => {
       const at = activeRef.current ? tabs.indexOf(activeRef.current) : -1;
@@ -768,6 +782,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector("dialog[open]") || vimWants(e)) return;
       if (matches(e, "commitBox") && projectRef.current) writeCommit();
+      else if (matches(e, "search") && projectRef.current) searchFiles();
       else if (matches(e, "goToFile")) setPalette(projectRef.current ? "" : ">");
       else if (matches(e, "commands")) setPalette(">");
       else if (matches(e, "goToHeading")) setPalette("@");
@@ -791,7 +806,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, pickProject, saveAllAndCompile, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
+  }, [closeTab, pickProject, saveAllAndCompile, searchFiles, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
 
   vimActions.save = async () => {
     const saved = await saveAll();
@@ -849,6 +864,7 @@ export default function App() {
       ...(project
         ? [
             command("goToFile", () => setPalette("")),
+            command("search", searchFiles),
             command("commitBox", writeCommit, "Git: Write a commit message"),
             ...(git.status
               ? [
@@ -906,6 +922,15 @@ export default function App() {
             </button>
             <button
               role="tab"
+              aria-label="Search"
+              title={tip("Search in all files", "search")}
+              aria-selected={showSide && sideTab === "search"}
+              onClick={() => (showSide && sideTab === "search" ? setSideShown(false) : searchFiles())}
+            >
+              <Icon name="search" size={20} />
+            </button>
+            <button
+              role="tab"
               aria-label={changed ? `Git, ${count(changed, "changed file")}` : "Git"}
               title="Git"
               aria-selected={showSide && sideTab === "git"}
@@ -931,7 +956,17 @@ export default function App() {
             <Icon name="folder" />
           </button>
         </div>
-        {project && sideTab === "git" ? (
+        {project && (
+          <SearchPanel
+            key={project.root}
+            hidden={sideTab !== "search" || !showSide}
+            wanted={searchFor}
+            version={tree}
+            edited={editedTexts}
+            onOpen={(file, { line, column, length }) => void jumpTo({ file, line, column, length })}
+          />
+        )}
+        {project && sideTab === "search" ? null : project && sideTab === "git" ? (
           <GitPanel git={git} shown={diff} onShow={(c) => void openDiff(c)} onCompile={() => void saveAllAndCompile()} />
         ) : (
           <>

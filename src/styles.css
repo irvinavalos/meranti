@@ -137,6 +137,23 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .outline-items { flex: 1; min-height: 0; overflow: auto; padding: 2px 0 8px; }
 .outline .hint { margin: 0; padding: 4px 10px; }
 
+/* Search */
+.search { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.search-field { flex: none; position: relative; padding: 2px 1px 0; }
+.search-field input:not([type="checkbox"]) { width: 100%; padding-right: 88px; }
+.search-field button { position: absolute; top: 7px; right: 6px; width: 25px; height: 25px; padding: 0; font: 550 11px var(--sans); color: var(--faint); }
+.search-field button:nth-of-type(1) { right: 58px; }
+.search-field button:nth-of-type(2) { right: 32px; text-decoration: underline; text-underline-offset: 2px; }
+.search-field button[aria-pressed="true"] { background: var(--selection); color: var(--strong); }
+.search .note { margin: 0; padding: 8px 10px 4px; font-size: 12px; }
+.hits { flex: 1; min-height: 0; overflow: auto; padding: 4px 0 8px; }
+.hits > li { content-visibility: auto; contain-intrinsic-height: auto 84px; }
+.hits .row { padding: 0 8px; }
+.hits .row .where { font-size: 12px; }
+.hits .hit { padding-left: 28px; color: var(--faint); }
+.hits .hit.active, .hits .hit:hover { color: var(--text); }
+.hits mark { padding: 1px 0; border-radius: 3px; background: var(--selection); color: var(--strong); }
+
 /* Git */
 .git { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .git .bar { padding: 0; }
