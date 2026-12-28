@@ -87,7 +87,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 Wanted by the user, in this order:
 - [x] Checking spelling: offline, skipping commands, maths and keys; suggestions, a personal and a project word list, choice of language. Off at first.
 - [x] Changing keyboard shortcuts, in the list on F1, with a warning when two clash and a way back to the defaults. Vim keeps its keys while writing.
-- [ ] Formatting the LaTeX source, on request and optionally on save. Must not change the PDF.
+- [x] Formatting the LaTeX source, on request and optionally on save, without changing the PDF. Long lines, tables and `.bib` files stay as they are.
 - [ ] Saving by itself without compiling: after a pause, or on leaving the file or window.
 - [ ] A minimap, off at first.
 
@@ -108,7 +108,7 @@ Agreed on (Dec 2026), after those:
 Put off: two files side by side (the app is built around one editor), headings that stay at the top while scrolling, a focus mode, searching the settings, reordering tabs. Left out for now: pinning tabs, exporting settings.
 
 Later, not started; ask before beginning:
-- Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1, spellbook MPL-2.0, and the dictionaries, each with its licence beside it (German is GPL-2.0 or 3.0, Italian GPL-3.0; the others are freer). Check what is packed inside the binaries before any public release.
+- Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1, spellbook MPL-2.0, tex-fmt MIT, and the dictionaries, each with its licence beside it (German is GPL-2.0 or 3.0, Italian GPL-3.0; the others are freer). Check what is packed inside the binaries before any public release.
 - Arch package and AppImage. Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.
 - Faster still: every pass rewrites the whole PDF, which takes most of the time when figures are large (46 of 51 s in one thesis).
 

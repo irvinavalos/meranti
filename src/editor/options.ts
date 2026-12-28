@@ -36,9 +36,10 @@ export const CHOICES = {
   suggest: [true, false],
   /** Marks misspelled words; in which language is chosen elsewhere. */
   spelling: [false, true],
-  /** These two happen when the user saves, not when live compile does. */
+  /** These happen when the user saves, not when live compile does. */
   trim: [false, true],
   finalNewline: [false, true],
+  format: [false, true],
 } as const;
 
 export type EditorOptions = { -readonly [K in keyof typeof CHOICES]: (typeof CHOICES)[K][number] };

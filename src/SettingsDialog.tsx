@@ -154,6 +154,7 @@ function EditorSettings({ options, onOption, spell, look, vim, onVim }: Pick<Pro
       <WordList label="This project's words" words={spell.words.project} onRemove={(w) => spell.remove(w, true)} />
       <h2>When you save</h2>
       {toggle("trim", "Remove spaces at the ends of lines", "Not when live compile saves for you")}
+      {toggle("format", "Format LaTeX files", "Tidies indentation and blank lines without changing the PDF. Files where that isn't certain stay as they are.")}
       {toggle("finalNewline", "End the file with a line break", "Not when live compile saves for you")}
     </>
   );

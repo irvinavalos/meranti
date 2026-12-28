@@ -29,6 +29,8 @@ regex = "1.13.2"
 flate2 = "1"
 trash = "5"
 spellbook = "0.4.2"
+# The version is exact as format.rs relies on what it does; its tests tell if a newer one differs.
+tex-fmt = "=0.6.0"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -36,7 +38,6 @@ spellbook = "0.4.2"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
 strip = true
 
 [target."cfg(unix)".dependencies]

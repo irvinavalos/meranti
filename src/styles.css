@@ -258,6 +258,7 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .keys div { display: flex; justify-content: space-between; padding: 5px 0; }
 .keys dd { margin: 0; }
 .notice { display: flex; align-items: center; margin: 8px; padding: 6px 6px 6px 14px; border-radius: var(--r-m); background: var(--hover); }
+.notice .grow { white-space: normal; }
 .notice.error { color: var(--error); background: var(--diff-old-line); }
 
 .welcome { width: 420px; max-width: 100%; text-align: left; }

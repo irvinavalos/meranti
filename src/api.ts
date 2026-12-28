@@ -57,6 +57,13 @@ export interface Settings {
   language: string | null;
 }
 
+/** Counted like CodeMirror does. */
+export interface TextEdit {
+  from: number;
+  to: number;
+  insert: string;
+}
+
 /** Words that are right though no dictionary has them. */
 export interface SpellWords {
   personal: string[];
@@ -276,6 +283,8 @@ export const api = {
   /** `edited` has the text of files with unsaved changes. Fails if a regular expression isn't valid. */
   search: (query: SearchQuery, edited: Record<string, string>) =>
     invoke<{ files: FileHits[]; more: boolean }>("search", { query, edited }),
+  /** Changes of spaces and line breaks that the PDF won't show. `text` has \n between its lines; `indent` is null for tabs. Fails with the reason if the file can't be formatted safely. */
+  formatText: (text: string, indent: number | null) => invoke<TextEdit[]>("format_text", { text, indent }),
   /** Languages there is a dictionary for, like "en-US". */
   spellLanguages: () => invoke<string[]>("spell_languages"),
   /** Resolves to the words that are wrong. */

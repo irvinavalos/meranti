@@ -1,5 +1,6 @@
 mod appearance;
 mod compile;
+mod format;
 mod git;
 mod lsp;
 mod project;
@@ -92,6 +93,7 @@ pub fn run() {
             git::git_commit_files,
             git::git_set_identity,
             search::search,
+            format::format_text,
             spell::spell_languages,
             spell::spell_check,
             spell::spell_suggest,

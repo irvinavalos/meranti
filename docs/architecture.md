@@ -32,6 +32,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/Preview.tsx` | A look at a file beside the list in the palette |
 | `src/editor/options.ts` | What the user can choose about the editor, changed in open files at once; tidying before a save |
 | `src/editor/spelling.ts`, `src/editor/prose.ts`, `src-tauri/src/spell.rs` | Checking spelling: marks, which words are prose, and the dictionaries and word lists. `src/useSpelling.ts` holds the language and the lists |
+| `src-tauri/src/format.rs` | Formatting: tex-fmt proposes, and only changes that TeX can't see are taken over. `format` in `App.tsx` applies them as one step to undo |
 | `src/MenuList.tsx` | Menus at the pointer: file list, spelling |
 | `src/editor/place.ts`, `src/StatusCursor.tsx` | Cursor position and Vim's mode for the status bar, without drawing the whole app again |
 | `src-tauri/src/compile/mod.rs` | `Engine` trait, `Tectonic`, `TexLive`, `build`, cancelling, settings |

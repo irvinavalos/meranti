@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { EditorState, StateEffect } from "@codemirror/state";
+import { isolateHistory } from "@codemirror/commands";
+import { Text, type EditorState, type StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
@@ -46,6 +47,8 @@ import { useSpelling } from "./useSpelling";
 const PdfPane = lazy(() => import("./pdf/PdfPane").then((m) => ({ default: m.PdfPane })));
 const DiffView = lazy(() => import("./git/DiffView").then((m) => ({ default: m.DiffView })));
 const MergeView = lazy(() => import("./merge/MergeView").then((m) => ({ default: m.MergeView })));
+
+const IS_LATEX = /\.(tex|ltx)$/i;
 
 /** How long typing must pause before a live compile. */
 const LIVE_DELAY = 800;
@@ -239,7 +242,7 @@ export default function App() {
             () => activeRef.current,
             (to) => (to ? void goTo.current(to) : setMessage("There is nothing to go to from here.")),
           ),
-          /\.(tex|ltx)$/i.test(path) ? spelling((word) => askSpelling.current(word)) : [],
+          IS_LATEX.test(path) ? spelling((word) => askSpelling.current(word)) : [],
           changeMarks(() => activeRef.current && void showChanges.current({ path: activeRef.current })),
         ],
         from,
@@ -333,6 +336,35 @@ export default function App() {
     [here, loadFile],
   );
 
+  /** Fails with the reason if it can't be done safely. Resolves once the text has changed, in one step to undo. */
+  const format = useCallback(
+    async (path: string) => {
+      const before = stateOf(path);
+      if (!before || !IS_LATEX.test(path)) return;
+      const { indent } = optionsRef.current;
+      const edits = await api.formatText(before.doc.sliceString(0, undefined, "\n"), indent === "tab" ? null : Number(indent));
+      const state = stateOf(path);
+      const buf = buffers.current.get(path);
+      // Typed on meanwhile: the places are no longer right.
+      if (!buf || !state || state.doc !== before.doc || edits.length === 0) return;
+      const change = {
+        changes: edits.map(({ from, to, insert }) => ({ from, to, insert: Text.of(insert.split("\n")) })),
+        annotations: isolateHistory.of("full"),
+        userEvent: "format",
+      };
+      if (path === activeRef.current && view.current) view.current.dispatch(change);
+      else buf.state = state.update(change).state;
+    },
+    [stateOf],
+  );
+  const formatShown = useCallback(() => {
+    const path = activeRef.current;
+    if (!path || diffRef.current) return;
+    setMessage(null);
+    if (!IS_LATEX.test(path)) return setMessage("Only .tex files can be formatted.");
+    format(path).catch(fail);
+  }, [fail, format]);
+
   /** With `quiet`, a file that also changed on disk is left alone and reported in the status bar. */
   const save = useCallback(
     (path: string, quiet = false): Promise<boolean> =>
@@ -342,6 +374,11 @@ export default function App() {
         if (!buf || !state) return true;
         // Not while the user may be in the middle of a line.
         if (!quiet && isChanged(state, buf)) {
+          if (optionsRef.current.format) {
+            await format(path).catch((e) => console.info(String(e)));
+            state = stateOf(path);
+            if (!state) return true;
+          }
           const changes = tidy(state.doc, optionsRef.current);
           if (changes.length > 0) {
             if (path === activeRef.current && view.current) view.current.dispatch({ changes });
@@ -380,7 +417,7 @@ export default function App() {
           return false;
         }
       }),
-    [fail, queued, refreshDirty, stateOf],
+    [fail, format, queued, refreshDirty, stateOf],
   );
 
   const saveAll = useCallback(
@@ -876,6 +913,7 @@ export default function App() {
       else if (matches(e, "toggleSide")) setSideShown(!sideShown);
       else if (matches(e, "compile")) void saveAllAndCompile();
       else if (matches(e, "spelling") && activeRef.current && !diffRef.current) askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head));
+      else if (matches(e, "format")) formatShown();
       else if (matches(e, "findCursor")) void showInPdf();
       else if (matches(e, "open")) void pickProject();
       else if (matches(e, "settings")) setPanel("settings");
@@ -892,7 +930,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, pickProject, saveAllAndCompile, searchFiles, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
+  }, [closeTab, formatShown, pickProject, saveAllAndCompile, searchFiles, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
 
   /** One size up or down, or 0 for the usual size. */
   resizeText.current = (step) => {
@@ -947,6 +985,7 @@ export default function App() {
             { label: "Go to a line", run: () => setPalette(":") },
             command("back", () => void travel("back")),
             command("forward", () => void travel("forward")),
+            command("format", formatShown),
             command("spelling", () => askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head))),
             inEditor("find"),
             inEditor("foldAll"),

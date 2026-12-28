@@ -37,6 +37,7 @@ export const SHORTCUTS = {
   nextProblem: { keys: ["F8"], what: "Next problem", group: "Editor", where: "text" },
   previousProblem: { keys: ["Shift+F8"], what: "Previous problem", group: "Editor", where: "text" },
   spelling: { keys: ["Ctrl+."], what: "Correct the spelling of the word at the cursor", group: "Editor" },
+  format: { keys: ["Shift+Alt+F"], what: "Format the file, without changing the PDF", group: "Editor" },
   // From here on, run by CodeMirror: see editor/keys.ts.
   suggest: { keys: ["Ctrl+Space"], what: "Suggest commands, citations and labels", group: "Editor", where: "text" },
   find: { keys: ["Ctrl+F"], what: "Find and replace", group: "Editor", where: "text" },

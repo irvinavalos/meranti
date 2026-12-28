@@ -41,6 +41,7 @@ settings.
 | Ctrl+J | Show the cursor's line in the PDF |
 | Double-click or Ctrl+click the PDF | Go to its source |
 | F8, Shift+F8 | Next and previous problem |
+| Shift+Alt+F | Format the file: indentation and blank lines, without changing the PDF |
 | Ctrl+. | Correct a misspelled word, once checking spelling is on in the settings |
 | Ctrl+Space | Suggest commands, citations and labels |
 | F1 | All shortcuts, and changing their keys |
