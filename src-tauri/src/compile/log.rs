@@ -180,13 +180,13 @@ fn is_chatter(message: &str) -> bool {
 /// names of undefined commands.
 pub fn parse_tectonic(stderr: &str, log: &str) -> Vec<Diagnostic> {
     let mut out = vec![];
-    let all = undefined(log);
-    let mut names = all.iter();
+    let names = undefined(log);
+    let mut next = 0;
     let mut lines = stderr.lines().peekable();
     while let Some(line) = lines.next() {
         if line.starts_with("note: Rerunning TeX") {
             out.clear();
-            names = all.iter();
+            next = 0;
         }
         let Some(c) = TECTONIC.captures(line) else { continue };
         let mut message = c[4].trim_start_matches("! ").to_string();
@@ -208,10 +208,11 @@ pub fn parse_tectonic(stderr: &str, log: &str) -> Vec<Diagnostic> {
         }
         let line: Option<u32> = c.get(3).and_then(|m| m.as_str().parse().ok());
         if message == UNDEFINED
-            && let Some((_, name)) = names.clone().next().filter(|(l, _)| Some(*l) == line)
+            // Around again, as the passes can follow each other without a note between them.
+            && let Some(at) = (next..names.len()).chain(0..next).find(|&i| Some(names[i].0) == line)
         {
-            names.next();
-            message = name.clone();
+            next = at + 1;
+            message = names[at].1.clone();
         }
         let severity = match &c[1] {
             "error" => Severity::Error,
@@ -258,7 +259,10 @@ mod tests {
 
     #[test]
     fn undefined_commands_have_their_names() {
-        let d = parse_tectonic(include_str!("testdata/mistakes.stderr"), include_str!("testdata/mistakes.log"));
+        // All passes at once, as they come when the notes go elsewhere.
+        let passes = include_str!("testdata/mistakes.stderr").repeat(2);
+        let d = parse_tectonic(&passes, include_str!("testdata/mistakes.log"));
+        assert!(!d.iter().any(|d| d.message == UNDEFINED), "{d:?}");
         let found: Vec<_> = d.iter().filter_map(|d| Some((d.file.as_deref()?, d.line?, d.message.strip_prefix("Undefined control sequence ")?))).collect();
         // One inside of a macro, two on a line, and one in another file.
         assert_eq!(found, [("main.tex", 5, r"\nosuch"), ("main.tex", 5, r"\nope"), ("parts/one", 2, r"\foo")]);
