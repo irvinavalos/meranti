@@ -45,7 +45,7 @@ export function ScriptPanel({ run, root, onJump, onRun, onStop, onSettings, onCl
     if (follow.current && box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [output, result]);
   const pieces = useMemo(() => placesIn(output, root), [output, root]);
-  const hint = failed(run) ? hintFor(output, run.program) : null;
+  const hint = failed(run) ? hintFor(output, run.program, result?.environment ?? null) : null;
   const changed = result?.changed ?? [];
   return (
     <section className="problems" aria-label="Script output">

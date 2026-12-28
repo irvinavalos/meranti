@@ -27,6 +27,8 @@ export interface ScriptResult {
   /** Null if it was killed. */
   code: number | null;
   millis: number;
+  /** Folder of the project's own Python environment, if that ran it. */
+  environment: string | null;
   /** Files in the project that are new or different. */
   changed: string[];
 }

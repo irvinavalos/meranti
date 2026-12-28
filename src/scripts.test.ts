@@ -34,6 +34,8 @@ test("places in the project's scripts can be followed, others not", () => {
 });
 
 test("a missing package is explained", () => {
-  expect(hintFor("Traceback\nModuleNotFoundError: No module named 'scipy.stats'\n", "python3")).toContain("the package scipy.");
-  expect(hintFor("ValueError", "python3")).toBeNull();
+  const output = "Traceback\nModuleNotFoundError: No module named 'scipy.stats'\n";
+  expect(hintFor(output, "python3", null)).toContain("Python (python3) doesn't have the package scipy.");
+  expect(hintFor(output, "python3", ".venv")).toMatch(/\.venv\/bin\/pip install scipy$/);
+  expect(hintFor("ValueError", "python3", null)).toBeNull();
 });

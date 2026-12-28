@@ -30,6 +30,8 @@ pub struct ScriptResult {
     /// The program's exit code; `None` if it was killed.
     pub code: Option<i32>,
     pub millis: u64,
+    /// The project's own Python environment, if that ran it.
+    pub environment: Option<&'static str>,
     /// Files in the project that are new or different, by path.
     pub changed: Vec<String>,
 }
@@ -112,8 +114,10 @@ fn files(root: &Path) -> BTreeMap<String, (Option<SystemTime>, u64)> {
 }
 
 /// Python packages of a project are usually in an environment inside it.
-fn project_python(root: &Path) -> Option<PathBuf> {
-    [".venv", "venv"].iter().map(|v| root.join(v).join("bin/python")).find(|p| p.is_file())
+fn environment(root: &Path, program: &str) -> Option<&'static str> {
+    // A program the user chose goes first.
+    let usual = program.trim() == "python3";
+    [".venv", "venv"].into_iter().find(|v| usual && root.join(v).join("bin/python").is_file())
 }
 
 fn command(root: &Path, path: &str, program: &str) -> Result<Command, String> {
@@ -122,10 +126,9 @@ fn command(root: &Path, path: &str, program: &str) -> Result<Command, String> {
         return Err("No program is set for this kind of file. Choose one in Settings > Scripts.".into());
     }
     project::resolve(root, path)?;
-    let mut cmd = match project_python(root) {
-        // A program the user chose goes first.
-        Some(python) if program == "python3" => Command::new(python),
-        _ => Command::new(program),
+    let mut cmd = match environment(root, program) {
+        Some(name) => Command::new(root.join(name).join("bin/python")),
+        None => Command::new(program),
     };
     cmd.current_dir(root)
         // Never read as an option, whatever the file is called.
@@ -140,6 +143,7 @@ fn command(root: &Path, path: &str, program: &str) -> Result<Command, String> {
 /// Run to the end, or until `stop` is set, passing on the output as it comes.
 fn run(root: &Path, path: &str, program: &str, stop: &AtomicBool, mut show: impl FnMut(String)) -> Result<ScriptResult, String> {
     let mut cmd = command(root, path, program)?;
+    let environment = environment(root, program);
     let before = files(root);
     // One pipe for both, so that errors stay in their place between the rest.
     let (mut reader, writer) = std::io::pipe().map_err(|e| e.to_string())?;
@@ -211,7 +215,7 @@ fn run(root: &Path, path: &str, program: &str, stop: &AtomicBool, mut show: impl
     }
     pass_on(true);
     let changed = files(root).into_iter().filter(|(path, now)| before.get(path) != Some(now)).map(|(path, _)| path).collect();
-    Ok(ScriptResult { stopped, code: status.code(), millis, changed })
+    Ok(ScriptResult { stopped, code: status.code(), millis, environment, changed })
 }
 
 /// The projects whose scripts may run, kept with the app's settings: a project can't allow itself.
@@ -338,6 +342,21 @@ mod tests {
         assert!(go("a.py", "no-such-program").unwrap_err().contains("no-such-program wasn't found"));
         // A program is a name, never a shell command.
         assert!(go("a.py", "sh -c true").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_environment_in_the_project_is_used_unless_a_program_was_chosen() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        fs::write(root.join("a.py"), "").unwrap();
+        fs::create_dir_all(root.join("venv/bin")).unwrap();
+        std::os::unix::fs::symlink("/bin/echo", root.join("venv/bin/python")).unwrap();
+        let mut shown = String::new();
+        let r = run(&root, "a.py", "python3", &AtomicBool::new(false), |t| shown.push_str(&t)).unwrap();
+        assert_eq!((r.environment, shown.as_str()), (Some("venv"), "a.py\n"));
+        let r = run(&root, "a.py", "sh", &AtomicBool::new(false), |_| {}).unwrap();
+        assert_eq!((r.environment, r.code), (None, Some(0)));
     }
 
     #[test]

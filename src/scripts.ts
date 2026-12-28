@@ -56,9 +56,11 @@ export function placesIn(text: string, root: string): Piece[] {
 }
 
 /** What to do about a failure that beginners often meet. */
-export function hintFor(output: string, program: string): string | null {
-  const missing = /^ModuleNotFoundError: No module named '([^']+)'/m.exec(output)?.[1];
+export function hintFor(output: string, program: string, environment: string | null): string | null {
+  const missing = /^ModuleNotFoundError: No module named '([^'.]+)/m.exec(output)?.[1];
+  if (missing && environment)
+    return `The project's Python environment, ${environment}, doesn't have the package ${missing}. Install it there, for example with this in a terminal: ${environment}/bin/pip install ${missing}`;
   return missing
-    ? `Python (${program}) doesn't have the package ${missing.split(".")[0]}. Install it, or make an environment called .venv in the project folder, which Underleaf then uses by itself.`
+    ? `Python (${program}) doesn't have the package ${missing}. Install it, or make an environment called .venv in the project folder, which Underleaf then uses by itself.`
     : null;
 }
