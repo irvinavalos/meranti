@@ -57,6 +57,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src-tauri/src/scripts.rs`, `src/scripts.ts`, `src/ScriptPanel.tsx` | Running the project's scripts: one at a time, in the project folder, ended with the app. Output comes as `script-output` events, limited so that a flood can't stall the window. Which projects may do so is in the app's config folder; `runScript` in `App.tsx` asks |
 | `src-tauri/src/save_pdf.rs`, `src/handIn.ts` | Saving the PDF outside the project. Rust shows the dialog, so the UI never names such a place |
 | `src/editor/where.ts` | Whether the cursor is in maths, prose, or a name; also in a formula that isn't finished |
+| `src/editor/lists.ts` | Enter in a list |
 | `src/editor/scriptLanguage.ts` | Colours and indentation for scripts |
 | `src-tauri/src/synctex.rs` | Source line to PDF place and back, from the `.synctex.gz` next to the PDF |
 | `src-tauri/src/git/run.rs` | Finds the repository, runs `git`, switches off the project's own programs |

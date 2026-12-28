@@ -124,6 +124,7 @@ Left out on purpose: cells, a debugger, looking at variables, installing package
 From a walk through a week of homework, looking for what gets in the way.
 - [x] Typing `''` or a prime no longer leaves a second quote behind.
 - [x] Tab knows maths from prose: a formula from Underleaf's sets gets its dollar signs, and words such as “and” or “empty” stay words. Snippets work inside a solution or proof without losing the place.
+- [x] Enter after an `\item` starts the next one; on an empty one it ends the list. Shift+Enter makes a plain line.
 - [x] Saving the PDF as a file (Ctrl+Shift+S), compiled anew if it is behind the text, with a warning about errors and question marks.
 
 Later, not started; ask before beginning:

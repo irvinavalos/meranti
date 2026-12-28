@@ -25,6 +25,7 @@ import { tags as t } from "@lezer/highlight";
 import { completeFrom } from "./complete";
 import { editorKeys, others } from "./keys";
 import { latex, latexTags } from "./latex";
+import { nextItem } from "./lists";
 import { suggests, userOptions } from "./options";
 import { scriptLanguage } from "./scriptLanguage";
 import { expandSnippet } from "./snippets";
@@ -261,6 +262,7 @@ export function createEditorState(path: string, text: string, extra: Extension, 
       isTex ? latex : [],
       syntaxHighlighting(highlight),
       keymap.of([
+        ...(isTex ? [{ key: "Enter", run: nextItem }] : []),
         ...others(defaultKeymap, searchKeymap, historyKeymap, foldKeymap, completionKeymap),
         indentWithTab,
       ]),
