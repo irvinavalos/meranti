@@ -35,6 +35,8 @@ const base = stex as StreamParser<unknown>;
 export const latexParser: StreamParser<State> = {
   ...base,
   name: "latex",
+  // Not the quotes: they are closed by '' in LaTeX, and a prime is no quote at all.
+  languageData: { ...base.languageData, closeBrackets: { brackets: ["(", "[", "{"] } },
   startState: (unit) => ({ inner: base.startState!(unit), kind: null, depth: 0, edge: null, maths: false }),
   copyState: (s) => ({ ...s, inner: base.copyState!(s.inner) }),
   blankLine(s, unit) {
