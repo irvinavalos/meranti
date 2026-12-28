@@ -14,7 +14,7 @@ Not built: creating/renaming/deleting files in the UI (`create_file` exists in R
 
 ## 2.5 Preview layout and live compile
 - [x] PDF position: left, right or hidden; remembered between sessions.
-- [ ] Draggable dividers between panes; sizes remembered.
+- [x] Draggable dividers between panes; sizes remembered.
 - [ ] Live compile switch: recompile shortly after typing stops. It must autosave, since engines read from disk. If a file changed on disk, pause instead of prompting mid-typing. A newer build already cancels the older one.
 
 ## 3. LaTeX smarts

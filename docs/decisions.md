@@ -30,3 +30,4 @@
 ## WebKitGTK and CodeMirror
 - PDF.js uses its `legacy` build, for WebKit compatibility.
 - App shortcuts listen in the capture phase, because CodeMirror binds Ctrl+Enter.
+- After a native `<select>` closes, the next press sends no `pointerdown`; dragging uses mouse events.

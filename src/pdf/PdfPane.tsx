@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
@@ -72,7 +72,8 @@ function Page({ doc, index, scale }: { doc: PDFDocumentProxy; index: number; sca
   );
 }
 
-export function PdfPane({ data, hidden }: Props) {
+/** Memoised so dragging a divider doesn't re-render every page. */
+export const PdfPane = memo(function PdfPane({ data, hidden }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   /** null fits the page to the pane. */
   const [fixed, setFixed] = useState<number | null>(null);
@@ -151,4 +152,4 @@ export function PdfPane({ data, hidden }: Props) {
       </div>
     </section>
   );
-}
+});

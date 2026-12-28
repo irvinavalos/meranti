@@ -55,14 +55,18 @@ button:hover { background: var(--border); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 button.primary { background: var(--accent); color: var(--on-accent); padding: 7px 16px; }
 
-.app { display: grid; height: 100vh; }
-.pdf-right { grid-template: "side center pdf" minmax(0, 1fr) "status status status" auto / 220px minmax(0, 1fr) minmax(0, 1fr); }
-.pdf-left { grid-template: "side pdf center" minmax(0, 1fr) "status status status" auto / 220px minmax(0, 1fr) minmax(0, 1fr); }
-.pdf-hidden { grid-template: "side center" minmax(0, 1fr) "status status" auto / 220px minmax(0, 1fr); }
+.app { position: relative; display: grid; height: 100vh; }
+/* App.tsx sets the column widths. */
+.pdf-right { grid-template: "side center pdf" minmax(0, 1fr) "status status status" auto; }
+.pdf-left { grid-template: "side pdf center" minmax(0, 1fr) "status status status" auto; }
+.pdf-hidden { grid-template: "side center" minmax(0, 1fr) "status status" auto; }
 .side { grid-area: side; }
 .center { grid-area: center; }
 .pdf { grid-area: pdf; }
 .status { grid-area: status; }
+/* Wider than the line it sits on, so it is easy to grab. */
+.divider { position: absolute; top: 0; bottom: 38px; width: 7px; margin-left: -4px; z-index: 5; cursor: col-resize; }
+.divider:hover, .divider:active, .divider:focus-visible { background: var(--accent); outline: none; }
 .side, .center, .pdf { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .side { background: var(--panel); border-right: 1px solid var(--border); }
 .pdf { background: var(--desk); }

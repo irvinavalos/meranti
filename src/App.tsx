@@ -4,8 +4,10 @@ import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, type CompileResult, type Diagnostic, type Engine, type Entry, type ProjectInfo, type Settings } from "./api";
+import { Divider } from "./Divider";
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
+import { DEFAULT_SIZES, MIN_SIDE, fitPanes, isSizes } from "./layout";
 import { PdfPane } from "./pdf/PdfPane";
 import { isBoolean, isSide, usePref, type Side } from "./prefs";
 import { ProblemsPanel } from "./ProblemsPanel";
@@ -30,6 +32,8 @@ export default function App() {
   const [showProblems, setShowProblems] = useState(false);
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
+  const [sizes, setSizes] = usePref("panes", DEFAULT_SIZES, isSizes);
+  const [windowWidth, setWindowWidth] = useState(window.innerWidth);
 
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -318,6 +322,12 @@ export default function App() {
   }, [confirmDiscardAll]);
 
   useEffect(() => {
+    const onResize = () => setWindowWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const key = e.key.toLowerCase();
@@ -337,8 +347,15 @@ export default function App() {
   const warnings = result?.diagnostics.filter((d) => d.severity === "warning").length ?? 0;
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+  const panes = fitPanes(sizes, windowWidth, pdfShown);
+  const columns = !pdfShown
+    ? `${panes.side}px minmax(0, 1fr)`
+    : pdfSide === "left"
+      ? `${panes.side}px ${panes.pdf}px minmax(0, 1fr)`
+      : `${panes.side}px minmax(0, 1fr) ${panes.pdf}px`;
+
   return (
-    <div className={"app pdf-" + (pdfShown ? pdfSide : "hidden")}>
+    <div className={"app pdf-" + (pdfShown ? pdfSide : "hidden")} style={{ gridTemplateColumns: columns }}>
       <nav className="side" aria-label="Project files">
         <div className="bar">
           <strong className="grow">{project?.name ?? "Underleaf"}</strong>
@@ -383,6 +400,30 @@ export default function App() {
         )}
       </main>
       <PdfPane data={pdf?.data ?? null} hidden={!pdfShown} />
+      <Divider
+        label="Resize file list"
+        at={panes.side}
+        size={panes.side}
+        min={MIN_SIDE}
+        max={panes.maxSide}
+        onMove={(x) => setSizes({ ...sizes, side: fitPanes({ ...sizes, side: x }, windowWidth, pdfShown).side })}
+        onReset={() => setSizes({ ...sizes, side: DEFAULT_SIZES.side })}
+      />
+      {pdfShown && (
+        <Divider
+          label="Resize PDF"
+          at={pdfSide === "left" ? panes.side + panes.pdf : windowWidth - panes.pdf}
+          size={panes.pdf}
+          min={panes.minPdf}
+          max={panes.maxPdf}
+          onMove={(x) => {
+            const width = pdfSide === "left" ? x - panes.side : windowWidth - x;
+            const { pdf, rest } = fitPanes({ side: panes.side, pdf: width / panes.rest }, windowWidth, true);
+            setSizes({ ...sizes, pdf: pdf / rest });
+          }}
+          onReset={() => setSizes({ ...sizes, pdf: DEFAULT_SIZES.pdf })}
+        />
+      )}
       {project && (
         <footer className="bar status">
           {compiling ? (
