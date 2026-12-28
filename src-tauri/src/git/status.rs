@@ -50,6 +50,8 @@ pub struct GitStatus {
     /// Null if the upstream branch isn't known here (yet, or any more).
     pub ahead: Option<u32>,
     pub behind: Option<u32>,
+    /// Whether there is any remote to share with.
+    pub remote: bool,
     /// "merge", "rebase"…: started elsewhere and not finished.
     pub unfinished: Option<&'static str>,
     pub files: Vec<FileStatus>,
@@ -135,6 +137,7 @@ pub fn status(repo: &Repo) -> Result<GitStatus> {
     .map(|(_, name)| *name);
     let known = |key: &str, var: &str| repo.setting(key).is_some_and(|v| !v.is_empty()) || std::env::var_os(var).is_some();
     status.identity = known("user.name", "GIT_AUTHOR_NAME") && known("user.email", "GIT_AUTHOR_EMAIL");
+    status.remote = !repo.remotes().is_empty();
     status.programs = repo.programs.clone();
     status.allowed = repo.allowed;
     Ok(status)

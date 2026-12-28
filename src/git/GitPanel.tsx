@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { EditRemote, RemoteButtons } from "./Remote";
 import { Branches } from "./Branches";
 import { CommitBox } from "./CommitBox";
 import { api, type FileStatus, type GitError } from "../api";
@@ -42,6 +43,8 @@ function Programs({ git }: { git: Git }) {
     </div>
   );
 }
+
+const STOPPABLE = ["Committing", "Fetching", "Pulling", "Pushing"];
 
 const LETTERS = { added: "A", modified: "M", deleted: "D", renamed: "R" } as const;
 
@@ -102,6 +105,7 @@ function ChangedFile({ file, git, active, onOpen }: FileProps) {
 export function GitPanel({ git, active, onOpen }: Props) {
   const { status, error } = git;
   const [showBranches, setShowBranches] = useState(false);
+  const [editRemote, setEditRemote] = useState(false);
   const init = (e: FormEvent) => {
     e.preventDefault();
     void git.run("Starting", api.gitInit);
@@ -134,8 +138,18 @@ export function GitPanel({ git, active, onOpen }: Props) {
         >
           <span className="twisty">{showBranches ? "▾" : "▸"}</span> {status.branch ?? `No branch (at ${status.head})`}
         </button>
+        <RemoteButtons git={git} status={status} onEditRemote={() => setEditRemote(true)} />
       </div>
+      {git.busy ? (
+        <div className="git-note bar" role="status">
+          <span className="grow">{git.busy}…</span>
+          {STOPPABLE.includes(git.busy) && <button onClick={() => void api.gitStop()}>Stop</button>}
+        </div>
+      ) : (
+        git.note && <div className="git-note bar where" role="status">{git.note}</div>
+      )}
       {errorNote}
+      {editRemote && <EditRemote git={git} onDone={() => setEditRemote(false)} />}
       {status.programs.length > 0 && <Programs git={git} />}
       {status.unfinished && (
         <p className="git-note">
@@ -144,13 +158,19 @@ export function GitPanel({ git, active, onOpen }: Props) {
         </p>
       )}
       {showBranches ? (
-        <Branches git={git} onDone={() => setShowBranches(false)} />
+        <>
+          <Branches git={git} onDone={() => setShowBranches(false)} />
+          {status.remote && (
+            <button className="row panel-foot" onClick={() => setEditRemote(true)}>
+              Change the online address…
+            </button>
+          )}
+        </>
       ) : (
         <>
           <div className="row-line all">
             <Tick files={tickable} label="Include all changes in the commit" git={git} />
             <span className="grow">Changes</span>
-            <span className="where">{git.busy && `${git.busy}…`}</span>
           </div>
           <ul className="changes" aria-label="Changed files">
             {status.files.map((f) => (

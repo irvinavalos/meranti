@@ -16,6 +16,8 @@
 - So settings from the project's config that name programs are overridden through `GIT_CONFIG_COUNT`, unless the user allows them; the permission lapses when a program changes. The user's own global settings are trusted. A new git feature that runs programs needs a line in `harmless` (`run.rs`).
 - An empty merge driver silently drops their side, so drivers are replaced by `git merge-file`.
 - Submodules are run without our overrides, so we never look inside them.
+- Pushing to a remote that is a folder runs that folder's hooks, so a folder that may have come with the project (inside it, or a relative path) counts as one of its programs.
+- Pull tries the merge with `git merge-tree` first, which touches no files. It always merges and ignores `pull.rebase`.
 - Git starts without a terminal (`setsid`), so ssh and gpg fail or use a graphical prompt instead of waiting unseen.
 
 ## Tectonic

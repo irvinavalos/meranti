@@ -40,14 +40,15 @@ pub fn branches(repo: &Repo) -> Result<Vec<Branch>> {
 
 /// Switch to a branch; one that is only on a `remote` is created here first.
 pub fn switch(repo: &Repo, name: &str, remote: Option<&str>) -> Result<()> {
-    if !branches(repo)?.iter().any(|b| b.name == name && b.remote.as_deref() == remote) {
+    // Git itself refuses to create such a name, but a repository may contain one.
+    if name.starts_with('-') || !branches(repo)?.iter().any(|b| b.name == name && b.remote.as_deref() == remote) {
         return Err(format!("There is no branch \"{name}\" any more.").into());
     }
     let mut args = vec!["switch", "-q", "--no-guess", "--no-recurse-submodules"];
     let start;
     match remote {
         Some(remote) => {
-            start = format!("{remote}/{name}");
+            start = format!("refs/remotes/{remote}/{name}");
             args.extend(["--track", "-c", name, &start]);
         }
         None => args.push(name),

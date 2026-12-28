@@ -3,17 +3,20 @@
 mod branch;
 mod commit;
 mod diff;
+mod remote;
 mod run;
 mod status;
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Manager, State};
 
 use crate::project::{self, ProjectState};
 use branch::Branch;
 use diff::{FileDiff, Source};
+use remote::Pulled;
 use run::{Repo, Result};
 use status::GitStatus;
 
@@ -21,6 +24,16 @@ use status::GitStatus;
 #[derive(Default)]
 pub struct GitState {
     writing: Mutex<()>,
+    /// Stops the commit, fetch or push that is running.
+    cancel: Mutex<Arc<AtomicBool>>,
+}
+
+impl GitState {
+    fn stoppable(&self) -> Result<Arc<AtomicBool>> {
+        let flag = Arc::new(AtomicBool::new(false));
+        *self.cancel.lock().map_err(|e| e.to_string())? = flag.clone();
+        Ok(flag)
+    }
 }
 
 fn allowed_file(app: &AppHandle) -> Result<PathBuf> {
@@ -99,7 +112,7 @@ pub fn git_stage_text(
 #[tauri::command(async)]
 pub fn git_commit(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, message: String) -> Result<()> {
     let _writing = state.writing.lock().map_err(|e| e.to_string())?;
-    commit::commit(&repo(&app, &project)?, &message)
+    commit::commit(&repo(&app, &project)?, &message, &*state.stoppable()?)
 }
 
 /// Tell git the user's name and email, for this project.
@@ -139,6 +152,38 @@ pub fn git_create_branch(app: AppHandle, project: State<'_, ProjectState>, state
 pub fn git_delete_branch(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, name: String) -> Result<()> {
     let _writing = state.writing.lock().map_err(|e| e.to_string())?;
     branch::delete(&repo(&app, &project)?, &name)
+}
+
+/// Get new commits from the remote, without changing any file.
+#[tauri::command(async)]
+pub fn git_fetch(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    remote::fetch(&repo(&app, &project)?, &*state.stoppable()?)
+}
+
+/// Bring fetched commits into the current branch: the second half of a pull.
+#[tauri::command(async)]
+pub fn git_merge_upstream(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>) -> Result<Pulled> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    remote::merge_upstream(&repo(&app, &project)?)
+}
+
+#[tauri::command(async)]
+pub fn git_push(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    remote::push(&repo(&app, &project)?, &*state.stoppable()?)
+}
+
+#[tauri::command(async)]
+pub fn git_set_remote(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, url: String) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    remote::set_remote(&repo(&app, &project)?, &url)
+}
+
+#[tauri::command]
+pub fn git_stop(state: State<'_, GitState>) -> Result<()> {
+    state.cancel.lock().map_err(|e| e.to_string())?.store(true, Ordering::SeqCst);
+    Ok(())
 }
 
 #[cfg(test)]

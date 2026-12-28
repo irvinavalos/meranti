@@ -1,5 +1,7 @@
 //! Choosing what goes into a commit, and making it.
 
+use std::sync::atomic::AtomicBool;
+
 use super::run::{Repo, Result};
 
 /// Null-separated paths for `--pathspec-from-file`, so any number fits.
@@ -40,11 +42,12 @@ pub fn stage_text(repo: &Repo, path: &str, expected: &str, content: &str) -> Res
     Ok(true)
 }
 
-pub fn commit(repo: &Repo, message: &str) -> Result<()> {
+/// Hooks may take long, so this can be stopped.
+pub fn commit(repo: &Repo, message: &str, cancel: &AtomicBool) -> Result<()> {
     if message.trim().is_empty() {
         return Err("Describe the change before committing.".into());
     }
-    repo.write(&["commit", "-q", "--cleanup=whitespace", "-F", "-"], Some(message.as_bytes()))?.check()?;
+    repo.write_until(&["commit", "-q", "--cleanup=whitespace", "-F", "-"], Some(message.as_bytes()), cancel)?.check()?;
     Ok(())
 }
 
@@ -63,6 +66,8 @@ mod tests {
     use super::super::testing::*;
     use super::*;
 
+    static GO: AtomicBool = AtomicBool::new(false);
+
     fn paths(p: &[&str]) -> Vec<String> {
         p.iter().map(|s| s.to_string()).collect()
     }
@@ -76,16 +81,16 @@ mod tests {
         // No commit yet, which some git commands treat differently.
         stage(&t.repo(), &paths(&["a.tex", "b *.tex", "c.tex"])).unwrap();
         unstage(&t.repo(), &paths(&["b *.tex"])).unwrap();
-        commit(&t.repo(), "First\n\n# not a comment").unwrap();
+        commit(&t.repo(), "First\n\n# not a comment", &GO).unwrap();
         assert_eq!(t.git(&["ls-files"]), "a.tex\nc.tex\n");
         assert_eq!(t.git(&["log", "--format=%B"]).trim(), "First\n\n# not a comment");
 
         std::fs::remove_file(t.root.join("a.tex")).unwrap();
         stage(&t.repo(), &paths(&["a.tex"])).unwrap();
         stage(&t.repo(), &[]).unwrap();
-        commit(&t.repo(), "Second").unwrap();
+        commit(&t.repo(), "Second", &GO).unwrap();
         assert_eq!(t.git(&["ls-files"]), "c.tex\n");
-        assert!(commit(&t.repo(), " \n").is_err());
+        assert!(commit(&t.repo(), " \n", &GO).is_err());
     }
 
     #[test]
@@ -114,7 +119,7 @@ mod tests {
         t.write("a.tex", "x");
         t.repo().allow(&t.allowed(), true).unwrap();
         stage(&t.repo(), &paths(&["a.tex"])).unwrap();
-        let e = commit(&t.repo(), "x").unwrap_err();
+        let e = commit(&t.repo(), "x", &GO).unwrap_err();
         assert!(e.message.contains("Spelling is wrong"), "{e:?}");
     }
 }

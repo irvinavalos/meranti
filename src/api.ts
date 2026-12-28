@@ -97,6 +97,8 @@ export interface GitStatus {
   /** Null if the upstream branch isn't known on this computer. */
   ahead: number | null;
   behind: number | null;
+  /** Whether there is any remote to share with. */
+  remote: boolean;
   /** A merge, rebase… that was started elsewhere and not finished. */
   unfinished: string | null;
   files: FileStatus[];
@@ -179,5 +181,14 @@ export const api = {
   gitCreateBranch: (name: string) => invoke<void>("git_create_branch", { name }),
   /** Fails if that would lose commits. */
   gitDeleteBranch: (name: string) => invoke<void>("git_delete_branch", { name }),
+  /** Get new commits from the remote, without changing any file. */
+  gitFetch: () => invoke<void>("git_fetch"),
+  /** The second half of a pull. If the two sides conflict it fails and changes nothing. */
+  gitMergeUpstream: () => invoke<"nothing" | "updated">("git_merge_upstream"),
+  gitPush: () => invoke<void>("git_push"),
+  /** Connect to an online repository, or correct its address. */
+  gitSetRemote: (url: string) => invoke<void>("git_set_remote", { url }),
+  /** Stop a running commit, fetch or push. */
+  gitStop: () => invoke<void>("git_stop"),
   onFilesChanged: (cb: () => void) => listen("files-changed", cb),
 };

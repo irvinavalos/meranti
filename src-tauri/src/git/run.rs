@@ -60,6 +60,14 @@ pub fn explain(output: &str) -> GitError {
         (&["index.lock"], "Another git program is using this repository. Wait for it to finish, then try again."),
         (&["Please tell me who you are", "empty ident name", "unable to auto-detect email"], "Git doesn't know your name and email yet."),
         (&["would be overwritten by checkout", "untracked working tree files would be"], "You have uncommitted changes in files that are different there. Commit them first."),
+        (&["would be overwritten by merge"], "You have uncommitted changes in files that the remote also changed. Commit them first, then pull again."),
+        (&["could not read Username", "could not read Password", "Authentication failed", "HTTP Basic: Access denied", "Invalid username or"], "The server wants a login, and git has none saved for it. Sign in once in a terminal, for example with `gh auth login` for GitHub."),
+        (&["Permission denied (publickey", "Too many authentication failures"], "The server didn't accept your SSH key. Check that the key is added to your account there, and that it is unlocked (`ssh-add`)."),
+        (&["Host key verification failed"], "This computer hasn't connected to that server before, or its identity changed. Connect once with ssh in a terminal to check it."),
+        (&["Could not resolve host", "Could not resolve hostname", "Failed to connect", "Network is unreachable", "Connection timed out", "Connection refused"], "Couldn't reach the server. Check your internet connection and try again; your commits are safe on this computer."),
+        (&["Repository not found", "does not appear to be a git repository", "repository not found"], "There is no repository at the remote's address, or you don't have access to it."),
+        (&["returned error: 403", "denied to"], "You don't have permission to change that repository."),
+        (&["[remote rejected]"], "The server refused the push. It may protect this branch; see the details."),
         (&["not fully merged"], "This branch has commits that aren't in any other branch, so it was kept."),
         (&["gpg failed to sign", "failed to write commit object"], "The commit couldn't be signed. Check your signing key, or turn off commit signing in git's settings."),
     ];
@@ -355,6 +363,11 @@ impl Repo {
                 continue; // Hooks are listed by name below.
             }
             programs.push(format!("{} = {}", s.key, s.value));
+        }
+        for s in settings.iter().filter(|s| s.local && s.key.starts_with("remote.")) {
+            if (s.key.ends_with(".url") || s.key.ends_with(".pushurl")) && super::remote::comes_along(&top, &s.value) {
+                programs.push(format!("hooks of the remote folder {}, when you push", s.value));
+            }
         }
         let own_hooks_path = |s: &&Setting| !s.local && s.key == "core.hookspath";
         let project_hooks = settings.iter().any(|s| s.local && s.key == "core.hookspath")

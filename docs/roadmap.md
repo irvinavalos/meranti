@@ -29,7 +29,7 @@ Not built: creating/renaming/deleting files in the UI (`create_file` exists in R
 - [x] Diff: click a changed file. Changed words are marked inside the line.
 - [x] Stage by hunk: a tick beside each change in the diff
 - [x] Branches: switch, start, delete if nothing is lost. Merging one into another waits for step 5.
-- [ ] Fetch, pull, push
+- [x] Fetch, pull, push. Pulling merges if both sides have commits; if that would conflict it changes nothing and says so, until step 5.
 - [ ] History
 
 - Use the system `git` with machine-readable output (`--porcelain=v2 -z`), so SSH keys, credential helpers and hooks work.

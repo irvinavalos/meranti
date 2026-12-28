@@ -116,6 +116,9 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .git-note { margin: 0; padding: 8px 10px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .git-note.error { color: var(--error); }
 .git-note pre { margin: 6px 0; max-height: 160px; overflow: auto; font: 11px/1.4 var(--mono); white-space: pre-wrap; user-select: text; }
+.git-note.bar { height: 34px; padding: 0 10px; }
+.git-note.bar button { margin: 0; }
+.git-note input { margin-top: 6px; }
 .git-note button { border-color: var(--border); margin: 4px 4px 0 0; }
 .changes { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; }
 .row-line { display: flex; align-items: center; padding-left: 10px; }
@@ -128,6 +131,7 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .branches .row { padding: 4px 10px; }
 .branches .row-line { padding: 0; }
 .branches .row:disabled { color: inherit; }
+.panel-foot { flex: none; padding: 7px 10px; border-top: 1px solid var(--border); color: var(--faint); }
 .commit { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
 .commit textarea { height: 76px; resize: vertical; }
 .git input:not([type="checkbox"]), .commit textarea { width: 100%; min-width: 0; padding: 5px 7px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; }

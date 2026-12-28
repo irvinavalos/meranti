@@ -24,6 +24,8 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
   /** What git is doing for the user right now, like "Pushing". */
   const [busy, setBusy] = useState<string | null>(null);
 
+  /** Good news worth a word, like "Up to date". */
+  const [note, setNote] = useState<string | null>(null);
   /** Kept here so that it survives closing the Git tab. */
   const [draft, setDraft] = useState("");
 
@@ -43,6 +45,7 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
     asked.current++;
     setStatus(undefined);
     setError(null);
+    setNote(null);
     setDraft("");
     void refresh();
     // Commits made in a terminal don't touch the project's files.
@@ -54,21 +57,24 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
   const running = useRef(false);
   /**
    * Save open files, then do something the user asked for. With `files`, the
-   * job may change the project's files, so saves wait for it. Resolves to
-   * whether it worked; errors end up in `error`.
+   * job may change the project's files: saves wait for it, unless it uses
+   * `queued` itself. Resolves to whether it worked; errors end up in `error`.
    */
   const run = useCallback(
-    async (label: string, job: () => Promise<unknown>, files = false): Promise<boolean> => {
+    async (label: string, job: () => Promise<unknown>, files = false, queue = files): Promise<boolean> => {
       if (running.current) return false;
       running.current = true;
       setBusy(label);
       setError(null);
+      setNote(null);
       try {
         if (!(await saveAll())) return false;
-        await (files ? queued(job) : job());
+        await (queue ? queued(job) : job());
         return true;
       } catch (e) {
-        setError(asError(e));
+        const error = asError(e);
+        if (error.message === "Stopped.") setNote("Stopped");
+        else setError(error);
         return false;
       } finally {
         if (files) await reload();
@@ -80,7 +86,33 @@ export function useGit({ project, saveAll, queued, reload }: Editor) {
     [queued, refresh, saveAll, reload],
   );
 
-  return { status, error, setError, busy, draft, setDraft, refresh, run };
+  /** The network part doesn't hold up saving; edits made meanwhile are saved before merging. */
+  const pull = useCallback(
+    () =>
+      run(
+        "Pulling",
+        async () => {
+          await api.gitFetch();
+          if (!(await saveAll())) return;
+          const result = await queued(api.gitMergeUpstream);
+          setNote(result === "nothing" ? "Up to date" : "Pulled");
+        },
+        true,
+        false,
+      ),
+    [queued, run, saveAll],
+  );
+
+  const push = useCallback(
+    () =>
+      run("Pushing", async () => {
+        await api.gitPush();
+        setNote("Pushed");
+      }),
+    [run],
+  );
+
+  return { status, error, setError, note, busy, pull, push, draft, setDraft, refresh, run };
 }
 
 export type Git = ReturnType<typeof useGit>;

@@ -20,7 +20,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src-tauri/src/lsp.rs` | Runs texlab; typed questions that carry the file's current text |
 | `src-tauri/src/synctex.rs` | Source line to PDF place and back, from the `.synctex.gz` next to the PDF |
 | `src-tauri/src/git/run.rs` | Finds the repository, runs `git`, switches off the project's own programs |
-| `src-tauri/src/git/` | `mod.rs` commands, `status.rs` parsing, `commit.rs` staging and committing, `diff.rs` both versions of a changed file, `branch.rs` |
+| `src-tauri/src/git/` | `mod.rs` commands, `status.rs` parsing, `commit.rs` staging and committing, `diff.rs` both versions of a changed file, `branch.rs`, `remote.rs` fetch, pull and push |
 | `src/git/` | `useGit.ts` state and running of git actions; `GitPanel.tsx` the Git tab; `DiffView.tsx` changes of one file, over the editor |
 | `src-tauri/binaries/` | Bundled tools; git-ignored, from `scripts/fetch-tools.sh` |
 | `samples/` | Projects used by the ignored Rust tests; `errors/` is broken on purpose |
