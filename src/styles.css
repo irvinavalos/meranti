@@ -506,3 +506,6 @@ kbd.waiting { color: var(--accent); border-color: var(--accent); }
 /* Off unless chosen in the settings. */
 :root:not([data-animations="on"]) *, :root:not([data-animations="on"]) *::before { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* WebKit's own line around an empty box doesn't follow the theme. */
+input[type="checkbox"]:not(:checked, :indeterminate, :focus-visible) { outline: 1px solid color-mix(in srgb, var(--faint) 70%, transparent); outline-offset: -1px; border-radius: 3px; }
