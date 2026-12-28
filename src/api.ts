@@ -122,6 +122,12 @@ export interface Hit {
   new: string | null;
 }
 
+export interface Unsaved {
+  text: string;
+  /** What was on disk when it was last read or written. */
+  saved: string;
+}
+
 export interface FileHits {
   path: string;
   hits: Hit[];
@@ -330,6 +336,10 @@ export const api = {
   /** Saves a picture in the project, without replacing any, and gives its path. `beside` is the folder of the main file. */
   addImage: (beside: string, name: string, data: ArrayBuffer) =>
     invoke<string>("add_image", data, { headers: { beside: encodeURIComponent(beside), name: encodeURIComponent(name) } }),
+  /** Text that was never saved, as the app crashed, of the project that is open. */
+  lostText: () => invoke<Record<string, Unsaved>>("lost_text"),
+  /** Replaces what is kept for after a crash. */
+  keepText: (root: string, files: Record<string, Unsaved>) => invoke<void>("keep_text", { root, files }),
   /** Files dropped on the window from elsewhere: where, and their names. `readDropped` reads them by their number. */
   onDropped: (run: (at: { x: number; y: number }, names: string[]) => void) =>
     listen<{ x: number; y: number; names: string[] }>("dropped", ({ payload: { x, y, names } }) => run({ x, y }, names)),

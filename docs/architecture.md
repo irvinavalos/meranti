@@ -43,6 +43,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/editor/count.ts`, `src/CountDialog.tsx` | Counting words, also of all files the main file includes |
 | `src/editor/snippets.ts`, `src/SnippetList.tsx` | The user's snippets, expanded with Tab, and putting commands and environments around text |
 | `src/editor/environment.ts` | Which `\begin` and `\end` belong together, and changing both names at once |
+| `src-tauri/src/unsaved.rs` | Copies of unsaved text in the app's data folder, for after a crash; put back in the editor as an unsaved change (`openProject` in `App.tsx`) |
 | `src/Picture.tsx` | Viewing a picture, in place of the editor or in the palette |
 | `src/editor/figure.ts`, `src-tauri/src/images.rs`, `src-tauri/src/dropped.rs` | Pictures pasted or dropped in: the figure to write, saving the file without replacing any, and reading what was dropped. The page gets no paths of files outside the project |
 | `src-tauri/src/keys.rs`, `src/editor/keyAt.ts`, `src/RenameKeyDialog.tsx` | Where labels and citation keys are used, and renaming them |

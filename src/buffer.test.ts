@@ -1,6 +1,6 @@
 import { EditorState } from "@codemirror/state";
 import { expect, test } from "vitest";
-import { isChanged, makeBuffer, setSaved } from "./buffer";
+import { isChanged, makeBuffer, replaceText, setSaved } from "./buffer";
 import { docText, lineSeparatorOf } from "./editor/setup";
 
 const open = (text: string) =>
@@ -23,4 +23,10 @@ test("a save counts for the text that was written, not for what was typed meanwh
   setSaved(buffer, "one", written);
   expect(isChanged(now, buffer)).toBe(true);
   expect(isChanged(written, buffer)).toBe(false);
+});
+
+test("puts other text in place, as one change", () => {
+  for (const [from, to] of [["", "a"], ["a\r\nb\r\n", "a\r\nxx\r\nb\r\n"], ["aaa", "aa"], ["same", "same"], ["a😀b", "a😁b"]]) {
+    expect(docText(replaceText(open(from), to))).toBe(to);
+  }
 });

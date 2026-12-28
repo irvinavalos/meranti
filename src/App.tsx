@@ -5,7 +5,7 @@ import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, type CompileResult, type Diagnostic, type Entry, type FileChange, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
-import { isChanged, makeBuffer, setSaved, type Buffer } from "./buffer";
+import { isChanged, makeBuffer, replaceText, setSaved, type Buffer } from "./buffer";
 import { CountDialog } from "./CountDialog";
 import { Crumbs } from "./Crumbs";
 import { Divider } from "./Divider";
@@ -64,6 +64,8 @@ const SLOW_BUILD = 3000;
 /** The same, before saving by itself. */
 const SAVE_DELAY = 1000;
 const OUTLINE_DELAY = 400;
+/** How often unsaved text is copied for after a crash. */
+const KEEP_DELAY = 2000;
 const NO_SNIPPETS: Snippet[] = [];
 
 /** Files that make sense in the editor or the PDF pane; all others are only in the file list. */
@@ -251,6 +253,28 @@ export default function App() {
     );
   }, [isDirty]);
 
+  const keepTimer = useRef(0);
+  /** The project whose unsaved text is kept; null while one is being opened or closed. */
+  const keepFor = useRef<string | null>(null);
+  const keepSoon = useCallback(() => {
+    if (keepTimer.current) return;
+    keepTimer.current = window.setTimeout(() => {
+      keepTimer.current = 0;
+      const root = keepFor.current;
+      if (!root) return;
+      const unsaved = [...buffers.current].filter(([path]) => isDirty(path));
+      const files = Object.fromEntries(unsaved.map(([path, { saved }]) => [path, { text: docText(stateOf(path)!), saved }]));
+      api.keepText(root, files).catch(console.error);
+    }, KEEP_DELAY);
+  }, [isDirty, stateOf]);
+  useEffect(keepSoon, [dirty, keepSoon]);
+  /** The user is done with the project, and has saved or given up everything. */
+  const keepNothing = async () => {
+    const root = keepFor.current;
+    keepFor.current = null;
+    if (root) await api.keepText(root, {}).catch(console.error);
+  };
+
   const diskQueue = useRef<Promise<unknown>>(Promise.resolve());
   /** Run saves and reloads one at a time, so neither acts on a stale read. */
   const queued = useCallback(<T,>(job: () => Promise<T>): Promise<T> => {
@@ -277,6 +301,7 @@ export default function App() {
 
   const onEdit = useCallback(() => {
     refreshDirty();
+    keepSoon();
     refreshOutline(OUTLINE_DELAY);
     if (!liveRef.current) {
       clearTimeout(saveTimer.current);
@@ -285,7 +310,7 @@ export default function App() {
     }
     clearTimeout(liveTimer.current);
     liveTimer.current = window.setTimeout(() => void liveCompile.current(), LIVE_DELAY);
-  }, [refreshDirty, refreshOutline]);
+  }, [keepSoon, refreshDirty, refreshOutline]);
 
   const trackCursor = useCallback((state: EditorState | null) => {
     cursorPlace.set(state && placeOf(state));
@@ -877,6 +902,7 @@ export default function App() {
           problems.current = [];
           return opened;
         });
+        await keepNothing();
         // Before anything is shown, as that is remembered in its place.
         const last = openedProject(info.root, info.name);
         setTabs([]);
@@ -909,8 +935,24 @@ export default function App() {
           const anchor = Math.min(at, state.doc.length);
           buffers.current.set(path, makeBuffer(state.update({ selection: { anchor } }).state, text));
         }
+        const lost = await api.lostText().catch((e) => (console.error(e), {}));
+        const back: string[] = [];
+        for (const [path, { text, saved }] of Object.entries(lost)) {
+          // It may have been saved just before.
+          if (text === saved || (await api.readText(path).catch(() => null)) === text) continue;
+          // As a change to what was there, so it can be undone, and saving asks if the file is different now.
+          const buffer = makeBuffer(makeState(path, saved), saved);
+          buffer.state = replaceText(buffer.state, text);
+          buffers.current.set(path, buffer);
+          back.push(path);
+        }
+        keepFor.current = info.root;
+        keepSoon();
+        refreshDirty();
+        if (back.length > 0) setDone({ text: `Underleaf didn't close properly the last time. Your unsaved text is back in ${back.join(", ")}, but not saved yet.` });
         setTabs([...buffers.current.keys()]);
-        const first = last.active && buffers.current.has(last.active) ? last.active : [...buffers.current.keys()][0] ?? main;
+        const shown = last.active && buffers.current.has(last.active) ? last.active : [...buffers.current.keys()][0];
+        const first = back[0] ?? shown ?? main;
         if (first) {
           await loadFile(first);
           const v = view.current;
@@ -1043,7 +1085,8 @@ export default function App() {
 
   useEffect(() => {
     const un = getCurrentWindow().onCloseRequested(async (e) => {
-      if (!(await confirmDiscardAll())) e.preventDefault();
+      if (!(await confirmDiscardAll())) return e.preventDefault();
+      await keepNothing();
     });
     return () => void un.then((f) => f());
   }, [confirmDiscardAll]);

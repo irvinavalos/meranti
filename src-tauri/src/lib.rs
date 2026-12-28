@@ -9,6 +9,7 @@ mod lsp;
 mod project;
 mod search;
 mod spell;
+mod unsaved;
 mod synctex;
 
 use std::path::{Path, PathBuf};
@@ -54,6 +55,7 @@ pub fn run() {
         .plugin(stay_in_app())
         .on_window_event(dropped::on_window_event)
         .manage(dropped::Dropped::default())
+        .manage(unsaved::UnsavedState::default())
         .manage(project::ProjectState::default())
         .manage(compile::CompileState::default())
         .manage(compile::packages::PackagesState::default())
@@ -114,6 +116,8 @@ pub fn run() {
             keys::rename_key,
             images::add_image,
             dropped::read_dropped,
+            unsaved::lost_text,
+            unsaved::keep_text,
             format::format_text,
             spell::spell_languages,
             spell::spell_check,

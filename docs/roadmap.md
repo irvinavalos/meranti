@@ -99,7 +99,7 @@ Agreed on (Dec 2026), after those:
 - [x] Word count, of the selection, the file and the document (in the palette).
 - [x] Reopening closed tabs (Ctrl+Shift+T).
 - [x] Snippets of the user's own; wrapping the selection in a command or environment.
-- [ ] Getting back unsaved text after a crash.
+- [x] Getting back unsaved text after a crash.
 - [ ] Marking references to nothing and labels never used.
 - [ ] A look at the formula at the cursor.
 - [x] Renaming \begin and \end together (off at first).
