@@ -1,0 +1,29 @@
+# Underleaf
+
+An offline desktop editor for LaTeX projects, with the LaTeX engine built in.
+
+## Run it
+
+    pnpm install
+    pnpm fetch-tools     # downloads the bundled LaTeX engine (once)
+    pnpm tauri dev       # or: pnpm tauri build --debug --no-bundle
+
+Pass a folder to open it straight away: `src-tauri/target/debug/underleaf samples/article`.
+
+Ctrl+S saves and compiles, Ctrl+O opens a folder, Ctrl+W closes a tab.
+
+## LaTeX engines
+
+- **Built-in** (Tectonic): downloads each package the first time it is used, then works offline.
+- **TeX Live**: uses your installed `latexmk`. Put `% !TEX program = lualatex` (or `xelatex`)
+  at the top of the main file to change program. Project `.latexmkrc` files are ignored,
+  because they can run arbitrary code.
+
+The choice is stored per project in `underleaf.toml`. Build output goes to `.underleaf/`,
+which git ignores automatically.
+
+## Tests
+
+    cd src-tauri
+    cargo test                        # quick
+    cargo test -- --include-ignored   # also compiles samples with both engines
