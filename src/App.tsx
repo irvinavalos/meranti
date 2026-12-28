@@ -8,10 +8,12 @@ import { Divider } from "./Divider";
 import { showProblems as markProblems } from "./editor/problems";
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
+import { GitPanel } from "./git/GitPanel";
+import { useGit } from "./git/useGit";
 import { DEFAULT_SIZES, MIN_SIDE, fitPanes, isSizes } from "./layout";
 import { Outline } from "./Outline";
 import { PdfPane } from "./pdf/PdfPane";
-import { isBoolean, isSide, usePref, type Side } from "./prefs";
+import { isBoolean, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
 import { ProblemsPanel } from "./ProblemsPanel";
 
 /** How long typing must pause before a live compile. */
@@ -40,6 +42,7 @@ export default function App() {
   /** Null while a newly shown file is being read. */
   const [outline, setOutline] = useState<OutlineItem[] | null>(null);
   const [showOutline, setShowOutline] = usePref("outline", true, isBoolean);
+  const [sideTab, setSideTab] = usePref<SideTab>("side.tab", "files", isSideTab);
   const [showProblems, setShowProblems] = useState(false);
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
@@ -441,6 +444,8 @@ export default function App() {
     }
   }, [fail, makeState, queued, refreshDirty, refreshOutline, stateOf]);
 
+  const git = useGit({ project: project?.root ?? null, saveAll, queued, syncFromDisk });
+
   useEffect(() => {
     const v = new EditorView({ parent: host.current! });
     view.current = v;
@@ -458,9 +463,12 @@ export default function App() {
   }, [fail, openProject]);
 
   useEffect(() => {
-    const un = api.onFilesChanged(() => void syncFromDisk());
+    const un = api.onFilesChanged(() => {
+      void syncFromDisk();
+      void git.refresh();
+    });
     return () => void un.then((f) => f());
-  }, [syncFromDisk]);
+  }, [git.refresh, syncFromDisk]);
 
   useEffect(() => {
     const un = getCurrentWindow().onCloseRequested(async (e) => {
@@ -510,14 +518,31 @@ export default function App() {
           <strong className="grow">{project?.name ?? "Underleaf"}</strong>
           <button onClick={pickProject}>Open…</button>
         </div>
-        <FileTree entries={tree} active={active} dirty={dirty} onOpen={openFile} />
-        {active && (
-          <Outline
-            items={outline}
-            open={showOutline}
-            onToggle={() => setShowOutline(!showOutline)}
-            onJump={(line) => void jumpTo({ file: active, line })}
-          />
+        {project && (
+          <div className="bar side-tabs" role="tablist">
+            <button role="tab" aria-selected={sideTab === "files"} onClick={() => setSideTab("files")}>
+              Files
+            </button>
+            <button role="tab" aria-selected={sideTab === "git"} onClick={() => setSideTab("git")}>
+              Git
+              {git.status && git.status.files.length > 0 && <span className="badge">{git.status.files.length}</span>}
+            </button>
+          </div>
+        )}
+        {project && sideTab === "git" ? (
+          <GitPanel git={git} active={active} onOpen={openFile} />
+        ) : (
+          <>
+            <FileTree entries={tree} active={active} dirty={dirty} onOpen={openFile} />
+            {active && (
+              <Outline
+                items={outline}
+                open={showOutline}
+                onToggle={() => setShowOutline(!showOutline)}
+                onJump={(line) => void jumpTo({ file: active, line })}
+              />
+            )}
+          </>
         )}
       </nav>
       <main className="center">

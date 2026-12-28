@@ -98,6 +98,25 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .twisty { width: 14px; flex: none; color: var(--faint); }
 .dot { width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); display: inline-block; }
 
+.side-tabs { height: 34px; background: none; }
+.side-tabs button { flex: 1; color: var(--faint); }
+.side-tabs button[aria-selected="true"] { background: var(--selection); color: var(--text); }
+.badge { margin-left: 6px; padding: 0 6px; border-radius: 8px; background: var(--border); font-size: 11px; }
+
+.git { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.git .bar { height: 34px; background: none; }
+.git-note { margin: 0; padding: 8px 10px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.git-note.error { color: var(--error); }
+.git-note pre { margin: 6px 0; max-height: 160px; overflow: auto; font: 11px/1.4 var(--mono); white-space: pre-wrap; user-select: text; }
+.git-note button { border-color: var(--border); margin: 4px 4px 0 0; }
+.changes { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; }
+.changes .row { gap: 6px; padding: 3px 10px; }
+.letter { flex: none; width: 12px; text-align: center; font: 600 11px var(--mono); }
+.letter.added { color: var(--accent); }
+.letter.modified, .letter.renamed { color: var(--syn-command); }
+.letter.deleted { color: var(--faint); }
+.letter.conflict { color: var(--error); }
+
 .tabs { overflow-x: auto; padding: 0 4px; }
 .tab { display: flex; flex: none; border-radius: 5px; color: var(--faint); }
 .tab.active { background: var(--bg); color: var(--text); }

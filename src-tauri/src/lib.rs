@@ -1,4 +1,5 @@
 mod compile;
+mod git;
 mod lsp;
 mod project;
 mod synctex;
@@ -10,6 +11,7 @@ pub fn run() {
         .manage(project::ProjectState::default())
         .manage(compile::CompileState::default())
         .manage(lsp::LspState::default())
+        .manage(git::GitState::default())
         .invoke_handler(tauri::generate_handler![
             project::startup_project,
             project::open_project,
@@ -22,6 +24,8 @@ pub fn run() {
             compile::cancel_compile,
             compile::get_settings,
             compile::set_settings,
+            git::git_status,
+            git::git_allow_programs,
             lsp::complete,
             lsp::outline,
             lsp::release_text,

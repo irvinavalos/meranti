@@ -11,6 +11,13 @@
 | `latexmk -norc` | `.latexmkrc` is Perl, so opening someone's project would run code. `% !TEX program =` covers engine choice |
 | Similar apps: PaperForge, FreeLeaf, Syrax | From search summaries, none clearly has both a bundled engine and a 3-way merge |
 
+## git
+- Plain `git status` can run a repository's own programs: `core.fsmonitor`, `filter.*`, the `post-index-change` hook and `hook.*.command` settings (all confirmed by test). `git clone` never brings these, but a copied or unzipped folder does.
+- So settings from the project's config that name programs are overridden through `GIT_CONFIG_COUNT`, unless the user allows them; the permission lapses when a program changes. The user's own global settings are trusted. A new git feature that runs programs needs a line in `harmless` (`run.rs`).
+- An empty merge driver silently drops their side, so drivers are replaced by `git merge-file`.
+- Submodules are run without our overrides, so we never look inside them.
+- Git starts without a terminal (`setsid`), so ssh and gpg fail or use a graphical prompt instead of waiting unseen.
+
 ## Tectonic
 - Downloads each package on first use, then works offline from its cache.
 - Stops at the first error unless given `-Z continue-on-errors`; with it, the exit code is 0 despite errors.

@@ -24,7 +24,14 @@ Not built: creating/renaming/deleting files in the UI (`create_file` exists in R
 - [x] Source/PDF jumping both ways. Parse `.synctex.gz` in Rust (`src-tauri/src/synctex.rs`), no `synctex` command. Both engines already write it.
 
 ## 4. Everyday git (`src-tauri/src/git/`, `src/git/`)
-- Status, stage by file and hunk, commit, diff, fetch/pull/push, branches, history.
+- [x] Status: a Git tab beside the file list. A project's own hooks, filters and helpers stay off until allowed.
+- [ ] Stage by file, commit
+- [ ] Diff
+- [ ] Stage by hunk
+- [ ] Branches
+- [ ] Fetch, pull, push
+- [ ] History
+
 - Use the system `git` with machine-readable output (`--porcelain=v2 -z`), so SSH keys, credential helpers and hooks work.
 - Readable auth errors; never hang on a hidden password prompt.
 - Word-level diffs: LaTeX paragraphs are often one long line.

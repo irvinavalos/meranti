@@ -1,0 +1,113 @@
+//! Everyday git, through the system's `git`.
+
+mod run;
+mod status;
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use tauri::{AppHandle, Manager, State};
+
+use crate::project::ProjectState;
+use run::{Repo, Result};
+use status::GitStatus;
+
+/// Held while changing the repository, so two changes never overlap.
+#[derive(Default)]
+pub struct GitState {
+    writing: Mutex<()>,
+}
+
+fn allowed_file(app: &AppHandle) -> Result<PathBuf> {
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    Ok(dir.join("allowed-git-programs.json"))
+}
+
+fn open(app: &AppHandle, project: &ProjectState) -> Result<Option<Repo>> {
+    Repo::open(&project.root()?, &allowed_file(app)?)
+}
+
+fn repo(app: &AppHandle, project: &ProjectState) -> Result<Repo> {
+    open(app, project)?.ok_or("This project isn't a git repository.".into())
+}
+
+/// Null if the project isn't in a git repository.
+#[tauri::command(async)]
+pub fn git_status(app: AppHandle, project: State<'_, ProjectState>) -> Result<Option<GitStatus>> {
+    open(&app, &project)?.map(|r| status::status(&r)).transpose()
+}
+
+/// Let git run the hooks and other programs that came with this project, or stop it.
+#[tauri::command(async)]
+pub fn git_allow_programs(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, allow: bool) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    repo(&app, &project)?.allow(&allowed_file(&app)?, allow)
+}
+
+#[cfg(test)]
+mod testing {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    use super::run::{GLOBAL_CONFIG, Repo};
+
+    /// A temporary repository, with its own stand-in for the user's settings.
+    pub struct TestRepo {
+        pub dir: tempfile::TempDir,
+        pub root: PathBuf,
+    }
+
+    impl TestRepo {
+        pub fn new() -> TestRepo {
+            let dir = tempfile::tempdir().unwrap();
+            let base = dir.path().canonicalize().unwrap();
+            let global = base.join("global");
+            fs::write(&global, "[user]\nname = Ada\nemail = ada@example.org\n[init]\ndefaultBranch = main\n").unwrap();
+            GLOBAL_CONFIG.set(global);
+            let root = base.join("project");
+            fs::create_dir(&root).unwrap();
+            let t = TestRepo { dir, root };
+            t.git(&["init", "-q"]);
+            t
+        }
+
+        pub fn allowed(&self) -> PathBuf {
+            self.dir.path().join("config/allowed.json")
+        }
+
+        pub fn repo(&self) -> Repo {
+            Repo::open(&self.root, &self.allowed()).unwrap().unwrap()
+        }
+
+        /// Plain git, as in a terminal.
+        pub fn try_git(&self, args: &[&str]) -> (bool, String) {
+            let out = Command::new("git")
+                .args(args)
+                .current_dir(&self.root)
+                .env("GIT_CONFIG_SYSTEM", "/dev/null")
+                .env("GIT_CONFIG_GLOBAL", GLOBAL_CONFIG.with_borrow(|p| p.clone()))
+                .output()
+                .unwrap();
+            (out.status.success(), String::from_utf8_lossy(&out.stdout).into_owned())
+        }
+
+        pub fn git(&self, args: &[&str]) -> String {
+            let (ok, text) = self.try_git(args);
+            assert!(ok, "git {args:?} failed");
+            text
+        }
+
+        pub fn write(&self, path: &str, content: &str) {
+            let full = self.root.join(path);
+            fs::create_dir_all(full.parent().unwrap()).unwrap();
+            fs::write(full, content).unwrap();
+        }
+
+        pub fn commit(&self, path: &str, content: &str) {
+            self.write(path, content);
+            self.git(&["add", "--", path]);
+            self.git(&["commit", "-qm", path]);
+        }
+    }
+}

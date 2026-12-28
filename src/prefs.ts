@@ -31,3 +31,6 @@ export const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 
 export type Side = "left" | "right";
 export const isSide = (v: unknown): v is Side => v === "left" || v === "right";
+
+export type SideTab = "files" | "git";
+export const isSideTab = (v: unknown): v is SideTab => v === "files" || v === "git";

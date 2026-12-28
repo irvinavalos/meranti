@@ -1,5 +1,5 @@
 # Architecture
-Rust owns files, processes and (later) git. The UI holds editor state and calls typed commands.
+Rust owns files, processes and git. The UI holds editor state and calls typed commands.
 
 ## Map
 | Path | Role |
@@ -19,6 +19,9 @@ Rust owns files, processes and (later) git. The UI holds editor state and calls 
 | `src-tauri/src/compile/log.rs` | Engine output to `Diagnostic`s; samples in `testdata/` |
 | `src-tauri/src/lsp.rs` | Runs texlab; typed questions that carry the file's current text |
 | `src-tauri/src/synctex.rs` | Source line to PDF place and back, from the `.synctex.gz` next to the PDF |
+| `src-tauri/src/git/run.rs` | Finds the repository, runs `git`, switches off the project's own programs |
+| `src-tauri/src/git/` | `mod.rs` commands, `status.rs` parsing |
+| `src/git/` | `useGit.ts` state and running of git actions; `GitPanel.tsx` the Git tab |
 | `src-tauri/binaries/` | Bundled tools; git-ignored, from `scripts/fetch-tools.sh` |
 | `samples/` | Projects used by the ignored Rust tests; `errors/` is broken on purpose |
 
@@ -31,6 +34,11 @@ New command: write it in Rust, register it in `lib.rs`, wrap it in `api.ts`.
 
 ## Saving
 `write_text(path, content, expected)` returns `false` and writes nothing if the disk no longer matches `expected`; the UI then asks. Outside edits reload clean buffers only. Saves, reloads and project switches go through `queued`, one at a time, so none acts on a stale read.
+
+## Git
+- All calls go through `Repo::read` (anything automatic: no hooks, no locks, no network) or `Repo::write` (the user asked). Both run in the repository's top folder, which may be above the project; paths sent to the UI are relative to the project.
+- UI actions go through `run` in `useGit.ts`, which saves open files first. Pass `files` if the action may change files: it then runs in `queued` and reloads afterwards. Network calls must not run in `queued`, or saving would wait for them.
+- Status is read again after file changes, after actions, and when the window gets focus, since `.git` isn't watched.
 
 ## Compiling
 1. Ctrl+S, Ctrl+Enter or the button saves everything, then calls `compile`.

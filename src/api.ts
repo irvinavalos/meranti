@@ -68,6 +68,47 @@ export interface OutlineItem {
   children: OutlineItem[];
 }
 
+/** Git commands fail with this instead of plain text. */
+export interface GitError {
+  message: string;
+  /** What git itself said. */
+  detail: string | null;
+}
+
+export type Change = "added" | "modified" | "deleted" | "renamed";
+
+export interface FileStatus {
+  path: string;
+  /** Earlier path of a renamed file. */
+  from: string | null;
+  /** Change that the next commit will contain. */
+  staged: Change | null;
+  /** Change that it won't. */
+  unstaged: Change | null;
+  conflict: boolean;
+}
+
+export interface GitStatus {
+  /** Null when no branch is checked out. */
+  branch: string | null;
+  /** Short id of the last commit; null before the first one. */
+  head: string | null;
+  upstream: string | null;
+  /** Null if the upstream branch isn't known on this computer. */
+  ahead: number | null;
+  behind: number | null;
+  /** A merge, rebase… that was started elsewhere and not finished. */
+  unfinished: string | null;
+  files: FileStatus[];
+  /** Staged files elsewhere in the repository, outside the open project. */
+  stagedOutside: number;
+  /** Whether git knows the user's name and email. */
+  identity: boolean;
+  /** Programs the project itself wants git to run, and whether they may. */
+  programs: string[];
+  allowed: boolean;
+}
+
 export const api = {
   compile: () => invoke<CompileResult>("compile"),
   cancelCompile: () => invoke<void>("cancel_compile"),
@@ -93,5 +134,8 @@ export const api = {
   writeText: (path: string, content: string, expected: string | null) =>
     invoke<boolean>("write_text", { path, content, expected }),
   createFile: (path: string) => invoke<void>("create_file", { path }),
+  /** Null if the project isn't in a git repository. */
+  gitStatus: () => invoke<GitStatus | null>("git_status"),
+  gitAllowPrograms: (allow: boolean) => invoke<void>("git_allow_programs", { allow }),
   onFilesChanged: (cb: () => void) => listen("files-changed", cb),
 };
