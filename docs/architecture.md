@@ -13,6 +13,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/editor/changes.ts` | Marks for lines changed since the last commit |
 | `src/editor/problems.ts` | Compile problems as marks on editor lines |
 | `src/pdf/PdfPane.tsx` | PDF.js viewer: lazy pages, fit width, zoom |
+| `src/pdf/find.ts`, `src/pdf/FindBar.tsx` | Searching in the PDF: the text of a page and where matches are; the field above the pages |
 | `src/ProblemsPanel.tsx`, `src/Outline.tsx` | Presentational |
 | `src/FileTree.tsx` | The file list, its menu and typing names; `App.tsx` does the work |
 | `src/layout.ts`, `src/Divider.tsx` | Pane sizes that fit the window; the draggable line between panes |

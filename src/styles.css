@@ -311,6 +311,14 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .dark .pdf-images { display: block !important; }
 .dark .pdf-mark { background: #62cba655; }
 /* Otherwise on white paper, so it uses the light accent in both themes. */
+.pdf-hit { position: absolute; border-radius: 2px; background: #f5c54273; mix-blend-mode: multiply; pointer-events: none; }
+.pdf-hit.current { background: #f39a2b; }
+.dark .pdf-hit { background: #f5c54259; mix-blend-mode: normal; }
+.dark .pdf-hit.current { background: #f39a2b99; }
+.pdf-scroll:focus-visible { outline: none; }
+.find-bar { display: flex; align-items: center; gap: 4px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--border); }
+.find-bar input { flex: 1; min-width: 0; }
+.find-bar .note { min-width: 72px; text-align: right; white-space: nowrap; }
 .pdf-mark { position: absolute; border-radius: 3px; background: var(--pdf-mark); animation: fade 1.6s ease-in forwards; pointer-events: none; }
 @keyframes fade { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
 .zoom { min-width: 40px; text-align: center; color: var(--faint); }

@@ -92,7 +92,7 @@ Wanted by the user, in this order:
 - [x] A minimap, off at first.
 
 Agreed on (Dec 2026), after those:
-- [ ] Searching inside the PDF.
+- [x] Searching inside the PDF, also words divided over two lines.
 - [ ] Renaming a label or citation key everywhere it is used.
 - [ ] Replacing in all files, with a preview.
 - [ ] Viewing images; pasting or dropping one in as a figure.

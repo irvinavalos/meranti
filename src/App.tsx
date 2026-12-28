@@ -75,6 +75,8 @@ export default function App() {
   const [pdf, setPdf] = useState<{ path: string; data: ArrayBuffer } | null>(null);
   /** Place in the PDF to scroll to; a new object each time. */
   const [spot, setSpot] = useState<PdfSpot | null>(null);
+  /** A new object each time the user wants to search in the PDF. */
+  const [findInPdf, setFindInPdf] = useState<object | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [compiling, setCompiling] = useState(false);
@@ -925,6 +927,11 @@ export default function App() {
   const editedTexts = () =>
     Object.fromEntries([...buffers.current.keys()].filter(isDirty).map((path) => [path, docText(stateOf(path)!)]));
 
+  const searchPdf = useCallback(() => {
+    setPdfShown(true);
+    setFindInPdf({});
+  }, [setPdfShown]);
+
   const resizeText = useRef<(step: 1 | -1 | 0) => void>(() => {});
   const switchTab = useCallback(
     (step: 1 | -1) => {
@@ -950,6 +957,7 @@ export default function App() {
       else if (matches(e, "toggleSide")) setSideShown(!sideShown);
       else if (matches(e, "compile")) void saveAllAndCompile();
       else if (matches(e, "spelling") && activeRef.current && !diffRef.current) askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head));
+      else if (matches(e, "findInPdf") && pdfPath.current) searchPdf();
       else if (matches(e, "format")) formatShown();
       else if (matches(e, "findCursor")) void showInPdf();
       else if (matches(e, "open")) void pickProject();
@@ -967,7 +975,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, formatShown, pickProject, saveAllAndCompile, searchFiles, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
+  }, [closeTab, formatShown, pickProject, saveAllAndCompile, searchFiles, searchPdf, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
 
   /** One size up or down, or 0 for the usual size. */
   resizeText.current = (step) => {
@@ -1046,6 +1054,7 @@ export default function App() {
                     : []),
                 ]
               : []),
+            ...(pdf ? [command("findInPdf", searchPdf)] : []),
             command("toggleSide", () => setSideShown(!sideShown), "View: Side panel"),
             { label: "View: PDF", on: pdfShown, run: () => setPdfShown(!pdfShown) },
             { label: "View: Problems", on: showProblems, run: () => setShowProblems(!showProblems) },
@@ -1256,6 +1265,7 @@ export default function App() {
           data={pdf?.data ?? null}
           hidden={!showPdf}
           spot={spot}
+          find={findInPdf}
           onFindCursor={active ? showInPdf : null}
           onPick={showSource}
         />

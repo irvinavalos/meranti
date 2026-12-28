@@ -3,10 +3,11 @@ import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { PdfSpot } from "../api";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import { tip } from "../shortcuts";
+import { matches, tip } from "../shortcuts";
 import { Icon } from "../Icon";
 import { isBoolean, usePref } from "../prefs";
 import { imageLayer, outlines } from "./images";
+import { FindBar, useFind, type Hit } from "./FindBar";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -17,6 +18,8 @@ interface Props {
   hidden: boolean;
   /** Scrolled to and briefly highlighted whenever it is replaced. */
   spot: PdfSpot | null;
+  /** Opens the search field whenever it is replaced. */
+  find: object | null;
   /** Null when no file is open. */
   onFindCursor: (() => void) | null;
   /** A place was double-clicked or Ctrl+clicked, in points from the top left. */
@@ -29,12 +32,15 @@ interface PageProps {
   doc: PDFDocumentProxy;
   index: number;
   scale: number;
+  hits: Hit[];
+  /** The one gone to last. */
+  current: Hit | null;
   mark: PdfSpot | null;
   onMarkEnd: () => void;
   onPick: Props["onPick"];
 }
 
-function Page({ doc, index, scale, mark, onMarkEnd, onPick }: PageProps) {
+function Page({ doc, index, scale, hits, current, mark, onMarkEnd, onPick }: PageProps) {
   const holder = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 612, height: 792 });
 
@@ -98,6 +104,15 @@ function Page({ doc, index, scale, mark, onMarkEnd, onPick }: PageProps) {
       onDoubleClick={(e) => !(e.ctrlKey || e.metaKey) && pick(e)}
     >
       <div ref={holder} />
+      {hits.map((hit) =>
+        hit.boxes.map((b, i) => (
+          <div
+            key={`${hit.id} ${i}`}
+            className={"pdf-hit" + (hit === current ? " current" : "")}
+            style={{ left: b.x * scale - 1, top: b.y * scale - 1, width: b.width * scale + 2, height: b.height * scale + 2 }}
+          />
+        )),
+      )}
       {mark && (
         <div
           key={`${mark.x} ${mark.y}`}
@@ -116,7 +131,7 @@ function Page({ doc, index, scale, mark, onMarkEnd, onPick }: PageProps) {
 }
 
 /** Memoised so dragging a divider doesn't re-render every page. */
-export const PdfPane = memo(function PdfPane({ data, hidden, spot, onFindCursor, onPick }: Props) {
+export const PdfPane = memo(function PdfPane({ data, hidden, spot, find, onFindCursor, onPick }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   /** null fits the page to the pane. */
   const [fixed, setFixed] = useState<number | null>(null);
@@ -126,19 +141,32 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, onFindCursor,
   const zoom = fixed ?? fit;
   const [error, setError] = useState<string | null>(null);
   const [mark, setMark] = useState<PdfSpot | null>(null);
+  const goTo = useCallback((number: number, y: number) => {
+    const el = scroller.current;
+    const page = el?.children[number - 1];
+    if (!el || !page) return;
+    const top = page.getBoundingClientRect().top - el.getBoundingClientRect().top + y * zoomRef.current;
+    // Leave the view alone if the place is already comfortably visible.
+    if (top < 40 || top > el.clientHeight - 80) el.scrollBy({ top: top - el.clientHeight / 3 });
+  }, []);
   const clearMark = useCallback(() => setMark(null), []);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
 
   useEffect(() => {
-    const el = scroller.current;
-    const page = spot && el?.children[spot.page - 1];
-    if (!spot || !el || !page) return;
-    const top = page.getBoundingClientRect().top - el.getBoundingClientRect().top + spot.y * zoomRef.current;
-    // Leave the view alone if the place is already comfortably visible.
-    if (top < 40 || top > el.clientHeight - 80) el.scrollBy({ top: top - el.clientHeight / 3 });
+    if (!spot) return;
+    goTo(spot.page, spot.y);
     setMark(spot);
-  }, [spot]);
+  }, [goTo, spot]);
+
+  const search = useFind(doc);
+  const { current, target, open } = search;
+  useEffect(() => {
+    if (target) goTo(target.page, target.boxes[0].y);
+  }, [goTo, target]);
+  useEffect(() => {
+    if (find) open();
+  }, [find, open]);
 
   useEffect(() => {
     if (!data) {
@@ -192,9 +220,23 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, onFindCursor,
   };
 
   return (
-    <section className="pdf" hidden={hidden} aria-label="PDF preview">
+    <section
+      className="pdf"
+      hidden={hidden}
+      aria-label="PDF preview"
+      onKeyDown={(e) => {
+        if (!doc || !matches(e, "find")) return;
+        e.preventDefault();
+        open();
+      }}
+    >
       <div className="bar">
         <span className="grow">{doc ? `${doc.numPages} page${doc.numPages === 1 ? "" : "s"}` : "PDF"}</span>
+        {doc && (
+          <button className="tool" aria-label="Search in the PDF" aria-pressed={search.shown} title={tip("Search in the PDF", "findInPdf")} onClick={search.shown ? search.close : open}>
+            <Icon name="search" />
+          </button>
+        )}
         {doc && onFindCursor && (
           <button className="tool" aria-label="Show the cursor's line in the PDF" title={tip("Show the cursor's line in the PDF", "findCursor")} onClick={onFindCursor}>
             <Icon name="locate" />
@@ -214,8 +256,9 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, onFindCursor,
         <span className="zoom">{Math.round(zoom * 100)}%</span>
         <button className="tool" onClick={() => step(1)} aria-label="Zoom in"><Icon name="plus" size={14} /></button>
       </div>
+      {doc && search.shown && <FindBar find={search} onClose={() => scroller.current?.focus()} />}
       {error && <p className="notice error">Can't show this PDF: {error}</p>}
-      <div className={"pdf-scroll" + (dark ? " dark" : "")} ref={scroller}>
+      <div className={"pdf-scroll" + (dark ? " dark" : "")} ref={scroller} tabIndex={0} aria-label="Pages">
         {doc ? (
           Array.from({ length: doc.numPages }, (_, i) => (
             <Page
@@ -223,6 +266,8 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, onFindCursor,
               doc={doc}
               index={i}
               scale={zoom}
+              hits={search.onPage(i + 1)}
+              current={current}
               mark={mark?.page === i + 1 ? mark : null}
               onMarkEnd={clearMark}
               onPick={onPick}

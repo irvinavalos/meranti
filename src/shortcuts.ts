@@ -30,6 +30,7 @@ export const SHORTCUTS = {
   fileMenu: { keys: ["Shift+F10", "ContextMenu"], what: "More actions", group: "File list", where: "list" },
 
   findCursor: { keys: ["Ctrl+J"], what: "Show the cursor's line in the PDF", group: "Editor" },
+  findInPdf: { keys: ["Ctrl+Alt+F"], what: "Search in the PDF", group: "Editor" },
   definition: { keys: ["F12"], what: "Go to the label, reference or file at the cursor (or Ctrl+click)", group: "Editor", where: "text" },
   back: { keys: ["Alt+Left"], what: "Go back to where the cursor was", group: "Editor" },
   forward: { keys: ["Alt+Right"], what: "Go forward again", group: "Editor" },
