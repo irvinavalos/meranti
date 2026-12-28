@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { goToNextChunk, goToPreviousChunk } from "@codemirror/merge";
+import { goToNextChunk, goToPreviousChunk, type Chunk } from "@codemirror/merge";
 import { EditorView } from "@codemirror/view";
 import { api, type FileDiff } from "../api";
 import { diffState, plainState } from "./diffState";
+import { withChange, withoutChange } from "./hunks";
 import type { Git } from "./useGit";
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
   onEdit: () => void;
 }
 
-const same = (a: FileDiff | null | undefined, b: FileDiff | null) =>
+const same = (a: FileDiff | null, b: FileDiff | null) =>
   a === b || (!!a && !!b && a.old === b.old && a.new === b.new && a.binary === b.binary);
 
 /** What changed in one file since the last commit. */
@@ -20,8 +21,9 @@ export function DiffView({ path, git, onEdit }: Props) {
   const [wanted, setWanted] = useState<"unstaged" | "staged">("unstaged");
   const side = file?.staged && file.unstaged ? wanted : file?.staged ? "staged" : "unstaged";
   const from = (side === "staged" && file?.from) || null;
-  /** Undefined while loading. */
-  const [diff, setDiff] = useState<FileDiff | null | undefined>(undefined);
+  /** Null while loading. Keeps its side, which may differ from `side` until the other one is read. */
+  const [loaded, setLoaded] = useState<{ diff: FileDiff | null; side: "unstaged" | "staged" } | null>(null);
+  const diff = loaded?.diff;
   const [error, setError] = useState<string | null>(null);
 
   const host = useRef<HTMLDivElement>(null);
@@ -29,13 +31,13 @@ export function DiffView({ path, git, onEdit }: Props) {
 
   useEffect(() => {
     let current = true;
-    if (!file) return setDiff(null);
+    if (!file) return setLoaded({ diff: null, side });
     api.gitDiff({ kind: side }, path, from).then(
       (next) => {
         if (!current) return;
         setError(null);
         // Status is read often; only a real change may redraw the text.
-        setDiff((prev) => (same(prev, next) ? prev : next));
+        setLoaded((prev) => (prev?.side === side && same(prev.diff, next) ? prev : { diff: next, side }));
       },
       (e) => current && setError(e?.message ?? String(e)),
     );
@@ -54,18 +56,36 @@ export function DiffView({ path, git, onEdit }: Props) {
     };
   }, []);
 
+  const tick = useRef<(chunk: Chunk) => void>(() => {});
+  tick.current = (chunk) => {
+    if (diff?.old == null || diff.new == null) return;
+    const { old, new: now } = diff;
+    const { side } = loaded!;
+    // What is staged is the new side of one comparison and the old side of the other.
+    const [staged, next] =
+      side === "staged" ? [now, withoutChange(old, now, chunk)] : [old, withChange(old, now, chunk)];
+    void git.run("Staging", async () => {
+      if (!(await api.gitStageText(path, staged, next))) throw "The staged changes were different by now. Try again.";
+    });
+  };
+
   const hasText = !!diff && !diff.binary;
   useEffect(() => {
     const v = view.current;
-    if (!v || !diff || diff.binary) return;
+    if (!v || !loaded?.diff || loaded.diff.binary) return;
+    const { diff, side } = loaded;
     const top = v.scrollDOM.scrollTop;
     v.setState(
       diff.old !== null && diff.new !== null
-        ? diffState(path, diff.old, diff.new)
+        ? diffState(path, diff.old, diff.new, {
+            checked: side === "staged",
+            label: side === "staged" ? "Leave this change out of the commit" : "Include this change in the commit",
+            onTick: (chunk) => tick.current(chunk),
+          })
         : plainState(path, diff.new ?? diff.old ?? ""),
     );
     v.scrollDOM.scrollTop = top;
-  }, [diff, path]);
+  }, [loaded, path]);
 
   const jump = (to: typeof goToNextChunk) => {
     const v = view.current;

@@ -27,7 +27,7 @@ Not built: creating/renaming/deleting files in the UI (`create_file` exists in R
 - [x] Status: a Git tab beside the file list. A project's own hooks, filters and helpers stay off until allowed.
 - [x] Stage by file (a tick per file), commit, start a repository, ask for name and email
 - [x] Diff: click a changed file. Changed words are marked inside the line.
-- [ ] Stage by hunk
+- [x] Stage by hunk: a tick beside each change in the diff
 - [ ] Branches
 - [ ] Fetch, pull, push
 - [ ] History

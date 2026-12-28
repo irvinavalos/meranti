@@ -24,6 +24,22 @@ pub fn unstage(repo: &Repo, paths: &[String]) -> Result<()> {
     Ok(())
 }
 
+/// Stage `content` as the whole text of a file, whatever is on disk. If the
+/// staged text is no longer `expected`, does nothing and returns `false`.
+pub fn stage_text(repo: &Repo, path: &str, expected: &str, content: &str) -> Result<bool> {
+    let entry = repo.read(&["ls-files", "-s", "-z", "--", path])?.check()?.text();
+    let mut fields = entry.split([' ', '\t']);
+    let (Some(mode), Some(id), Some("0")) = (fields.next(), fields.next(), fields.next()) else {
+        return Ok(false);
+    };
+    if repo.read(&["cat-file", "blob", id])?.check()?.stdout != expected.as_bytes() {
+        return Ok(false);
+    }
+    let new = repo.write(&["hash-object", "-w", "--stdin"], Some(content.as_bytes()))?.check()?.text();
+    repo.write(&["update-index", "--cacheinfo", &format!("{mode},{},{path}", new.trim())], None)?.check()?;
+    Ok(true)
+}
+
 pub fn commit(repo: &Repo, message: &str) -> Result<()> {
     if message.trim().is_empty() {
         return Err("Describe the change before committing.".into());
@@ -70,6 +86,23 @@ mod tests {
         commit(&t.repo(), "Second").unwrap();
         assert_eq!(t.git(&["ls-files"]), "c.tex\n");
         assert!(commit(&t.repo(), " \n").is_err());
+    }
+
+    #[test]
+    fn stages_part_of_a_file() {
+        let t = TestRepo::new();
+        t.write("tool.sh", "one\ntwo\n");
+        t.git(&["add", "."]);
+        t.git(&["update-index", "--chmod=+x", "tool.sh"]);
+        t.git(&["commit", "-qm", "x"]);
+        t.write("tool.sh", "ONE\nTWO\n");
+        assert!(!stage_text(&t.repo(), "tool.sh", "something else", "x").unwrap());
+        assert!(stage_text(&t.repo(), "tool.sh", "one\ntwo\n", "ONE\ntwo\n").unwrap());
+        assert_eq!(t.git(&["show", ":tool.sh"]), "ONE\ntwo\n");
+        assert!(t.git(&["ls-files", "-s"]).starts_with("100755"));
+        assert_eq!(std::fs::read_to_string(t.root.join("tool.sh")).unwrap(), "ONE\nTWO\n");
+        t.write("unknown.tex", "x");
+        assert!(!stage_text(&t.repo(), "unknown.tex", "", "x").unwrap());
     }
 
     #[test]

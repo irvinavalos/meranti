@@ -157,6 +157,9 @@ export const api = {
   /** For a renamed file, pass both its paths. */
   gitStage: (paths: string[]) => invoke<void>("git_stage", { paths }),
   gitUnstage: (paths: string[]) => invoke<void>("git_unstage", { paths }),
+  /** Stage this text for a file. False, changing nothing, if its staged text is no longer `expected`. */
+  gitStageText: (path: string, expected: string, content: string) =>
+    invoke<boolean>("git_stage_text", { path, expected, content }),
   gitCommit: (message: string) => invoke<void>("git_commit", { message }),
   gitSetIdentity: (name: string, email: string) => invoke<void>("git_set_identity", { name, email }),
   /** Null if there is no change in the text. `from` is a renamed file's earlier path. */

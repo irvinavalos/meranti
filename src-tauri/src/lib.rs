@@ -29,6 +29,7 @@ pub fn run() {
             git::git_init,
             git::git_stage,
             git::git_unstage,
+            git::git_stage_text,
             git::git_commit,
             git::git_diff,
             git::git_set_identity,

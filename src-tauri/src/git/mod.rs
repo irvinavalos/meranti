@@ -78,6 +78,22 @@ pub fn git_unstage(app: AppHandle, project: State<'_, ProjectState>, state: Stat
     commit::unstage(&repo, &in_repo(&repo, &project, &paths)?)
 }
 
+/// Stage `content` for a file, for including only some of its changes. False,
+/// changing nothing, if its staged text is no longer `expected`.
+#[tauri::command(async)]
+pub fn git_stage_text(
+    app: AppHandle,
+    project: State<'_, ProjectState>,
+    state: State<'_, GitState>,
+    path: String,
+    expected: String,
+    content: String,
+) -> Result<bool> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    let repo = repo(&app, &project)?;
+    commit::stage_text(&repo, &in_repo(&repo, &project, &[path])?[0], &expected, &content)
+}
+
 #[tauri::command(async)]
 pub fn git_commit(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, message: String) -> Result<()> {
     let _writing = state.writing.lock().map_err(|e| e.to_string())?;
