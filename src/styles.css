@@ -354,6 +354,18 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 .palette.wide .palette-body { height: min(400px, 52vh); }
 .palette-body { display: flex; }
 .palette-body > .note { flex: 1; }
+.sets { width: 100%; margin: 8px 0; border-collapse: collapse; }
+.sets tr { border-top: 1px solid var(--border); }
+.sets thead tr { border: 0; }
+.sets th { text-align: left; font-weight: 400; }
+.sets thead th { padding: 4px 0; font-size: 12px; color: var(--faint); }
+.sets thead th + th, .sets th + td, .sets td + td { width: 92px; text-align: center; }
+.sets th button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 34px; padding: 0; text-align: left; }
+.sets .set { padding: 4px 0 14px 18px; }
+.sets dl { margin: 0 0 8px; font: 12px/1.6 var(--mono); }
+.sets dl > div { display: flex; gap: 12px; padding: 2px 0; }
+.sets dt { flex: 0 0 72px; color: var(--strong); }
+.sets dd { margin: 0; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; color: var(--faint); }
 .snippets { padding: 0; margin: 12px 0; }
 .snippets li { padding: 12px 0; border-top: 1px solid var(--border); }
 .snippets li > div { display: flex; align-items: center; gap: 6px; }

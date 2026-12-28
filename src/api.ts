@@ -55,6 +55,8 @@ export interface Settings {
   main: string | null;
   /** For checking spelling, like "en-GB"; null leaves it to the app's settings. */
   language: string | null;
+  /** Sets of snippets that are on, by their ids; null leaves it to the app's settings. */
+  snippets: string[] | null;
 }
 
 /** Counted like CodeMirror does. */

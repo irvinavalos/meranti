@@ -46,6 +46,8 @@ export const CHOICES = {
   formula: [false, true],
   /** Marks references to nothing, and labels that aren't used. */
   references: [false, true],
+  /** What happens if a snippet needs something that the preamble doesn't have. */
+  needs: ["add", "ask"],
   /** Saving without being asked, and without compiling; a pause includes leaving. */
   autosave: ["off", "pause", "leave"],
   /** These happen when the user saves, not when Underleaf does it by itself. */

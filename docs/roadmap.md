@@ -107,6 +107,12 @@ Agreed on (Dec 2026), after those:
 
 Put off: two files side by side (the app is built around one editor), headings that stay at the top while scrolling, a focus mode, searching the settings, reordering tabs. Left out for now: pinning tabs, exporting settings.
 
+## 10. Starting quickly: snippet sets and templates
+A project folder is the workspace: what is chosen for it is in its `underleaf.toml`, so there is no second thing to manage.
+- [x] Snippets in sets, turned on per project or by default; six come with Underleaf (logic, everyday maths, proofs, algebra, combinatorics, probability). Of two snippets with the same name, that of the set that comes first is used, and the settings say so.
+- [x] What a snippet needs from the preamble is added, or offered, with a way back; where that could collide, Underleaf says what to do instead.
+- [ ] New projects from templates: some built in, others the user's own, each with its sets of snippets.
+
 Later, not started; ask before beginning:
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1, KaTeX and its fonts MIT, spellbook MPL-2.0, ureq MIT or Apache-2.0, tex-fmt MIT, and the dictionaries, each with its licence beside it (German is GPL-2.0 or 3.0, Italian GPL-3.0; the others are freer). Check what is packed inside the binaries before any public release.
 - Arch package and AppImage. Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.

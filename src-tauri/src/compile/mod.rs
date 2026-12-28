@@ -37,6 +37,9 @@ pub struct Settings {
     /// Language for checking spelling, like `en-GB`; `None` leaves it to the app's settings.
     #[serde(default)]
     pub language: Option<String>,
+    /// Sets of snippets that are on; `None` means those the user has on by default.
+    #[serde(default)]
+    pub snippets: Option<Vec<String>>,
 }
 
 #[derive(Serialize)]
@@ -226,7 +229,9 @@ fn load_settings(root: &Path) -> Result<Settings, String> {
             };
             let main = doc.get("main").and_then(|v| v.as_str()).map(String::from);
             let language = doc.get("language").and_then(|v| v.as_str()).map(String::from);
-            Ok(Settings { engine, main, language })
+            let snippets = doc.get("snippets").and_then(|v| v.as_array());
+            let snippets = snippets.map(|all| all.iter().filter_map(|v| v.as_str()).map(String::from).collect());
+            Ok(Settings { engine, main, language, snippets })
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
         Err(e) => Err(format!("{CONFIG_FILE}: {e}")),
@@ -246,6 +251,18 @@ fn store_settings(root: &Path, settings: &Settings) -> Result<(), String> {
         Some(language) => doc["language"] = toml_edit::value(language),
         None => {
             doc.remove("language");
+        }
+    }
+    match &settings.snippets {
+        // Written on one line, so only if it isn't there already.
+        Some(ids) => {
+            let there = doc.get("snippets").and_then(|v| v.as_array());
+            if !there.is_some_and(|all| all.iter().map(|v| v.as_str()).eq(ids.iter().map(|id| Some(id.as_str())))) {
+                doc["snippets"] = toml_edit::value(ids.iter().collect::<toml_edit::Array>());
+            }
+        }
+        None => {
+            doc.remove("snippets");
         }
     }
     match &settings.main {
@@ -676,7 +693,7 @@ mod tests {
     fn settings_keep_comments() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(CONFIG_FILE), "# mine\nengine = \"tectonic\"\n").unwrap();
-        let s = Settings { engine: EngineKind::Texlive, main: Some("a.tex".into()), language: Some("de".into()) };
+        let s = Settings { engine: EngineKind::Texlive, main: Some("a.tex".into()), language: Some("de".into()), snippets: Some(vec!["logic".into(), "mine".into()]) };
         store_settings(dir.path(), &s).unwrap();
         assert_eq!(load_settings(dir.path()).unwrap(), s);
         assert!(fs::read_to_string(dir.path().join(CONFIG_FILE)).unwrap().contains("# mine"));

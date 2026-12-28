@@ -1,7 +1,7 @@
 // The user's own snippets, and putting commands and environments around text.
 import { snippet } from "@codemirror/autocomplete";
 import { EditorSelection } from "@codemirror/state";
-import type { Command } from "@codemirror/view";
+import type { Command, EditorView } from "@codemirror/view";
 
 export interface Snippet {
   /** Typed before Tab. */
@@ -46,19 +46,40 @@ export function snippetBefore(before: string, all: readonly Snippet[]): Snippet 
   return fits.sort((a, b) => b.name.length - a.name.length)[0] ?? null;
 }
 
-export const expandSnippet: Command = (view) => {
+let inserted: (which: Snippet) => void = () => {};
+/** `run` hears of every snippet the user puts in. */
+export const whenInserted = (run: typeof inserted) => void (inserted = run);
+
+const atCursor = (view: EditorView): Snippet | null => {
   const { main, ranges } = view.state.selection;
-  if (!main.empty || ranges.length > 1 || own.length === 0) return false;
-  const found = snippetBefore(view.state.doc.lineAt(main.head).text.slice(0, main.head - view.state.doc.lineAt(main.head).from), own);
-  if (!found) return false;
-  snippet(template(found.text))(view, null, main.head - found.name.length, main.head);
+  if (!main.empty || ranges.length > 1 || own.length === 0) return null;
+  const line = view.state.doc.lineAt(main.head);
+  return snippetBefore(line.text.slice(0, main.head - line.from), own);
+};
+
+const put = (view: EditorView, which: Snippet, from: number, to: number) => {
+  if (/\$\{\d/.test(which.text)) snippet(template(which.text))(view, null, from, to);
+  // Like typing it, which leaves the places of a snippet around it.
+  else view.dispatch({ changes: { from, to, insert: view.state.toText(which.text) }, selection: { anchor: from + view.state.toText(which.text).length }, userEvent: "input.snippet", scrollIntoView: true });
+  inserted(which);
   return true;
 };
 
-export const insertSnippet = ({ text }: Snippet): Command => (view) => {
+export const expandSnippet: Command = (view) => {
+  const found = atCursor(view);
+  const { head } = view.state.selection.main;
+  return !!found && put(view, found, head - found.name.length, head);
+};
+
+/** Only those without places to fill in, such as symbols: they also work in the places of another one. */
+export const expandSymbol: Command = (view) => {
+  const found = atCursor(view);
+  return !!found && !/\$\{\d/.test(found.text) && expandSnippet(view);
+};
+
+export const insertSnippet = (which: Snippet): Command => (view) => {
   const { from, to } = view.state.selection.main;
-  snippet(template(text))(view, null, from, to);
-  return true;
+  return put(view, which, from, to);
 };
 
 /** Puts a command around what is selected, or takes it away if it is already there. */

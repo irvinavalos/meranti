@@ -2,15 +2,15 @@ import { useEffect, type ReactNode } from "react";
 import type { Engine, Settings } from "./api";
 import { Dialog } from "./Dialog";
 import { CHOICES, type EditorOptions } from "./editor/options";
-import type { Snippet } from "./editor/snippets";
 import { Icon } from "./Icon";
 import { FontPicker } from "./FontPicker";
 import { EDITOR_SIZES, isCorners, isLineSpacing, isRowSpacing, isSide, isTheme, type Side } from "./prefs";
-import { SnippetList } from "./SnippetList";
+import { SnippetSettings } from "./SnippetSettings";
 import { keyOf, tip } from "./shortcuts";
 import { colourOf } from "./themes";
 import type { Appearance } from "./useAppearance";
 import type { Packages } from "./usePackages";
+import type { Snippets } from "./useSnippets";
 import { languageName, type Spelling } from "./useSpelling";
 
 interface Props {
@@ -33,8 +33,7 @@ interface Props {
   /** Files that could be the main file. */
   texFiles: string[];
   projectName: string | null;
-  snippets: Snippet[];
-  onSnippets: (next: Snippet[]) => void;
+  snippets: Snippets;
   onShortcuts: () => void;
   onClose: () => void;
 }
@@ -270,7 +269,7 @@ export function SettingsDialog(p: Props) {
       <Toggle label="Outlined status bar" note="A line around each button along the bottom" on={look.pills} onClick={() => look.setPills(!look.pills)} />
       </>}
       {section === "editor" && <EditorSettings options={p.options} onOption={p.onOption} spell={p.spell} look={look} vim={p.vim} onVim={p.onVim} />}
-      {section === "snippets" && <SnippetList snippets={p.snippets} onChange={p.onSnippets} />}
+      {section === "snippets" && <SnippetSettings of={p.snippets} project={settings && p.projectName} needs={p.options.needs} onNeeds={(needs) => p.onOption({ needs })} />}
       {section === "pdf" && <>
       <Setting label="PDF position">
         <PdfPlace value={p.pdf} onChange={p.onPdf} />

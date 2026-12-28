@@ -3,7 +3,8 @@ import { useRef } from "react";
 import { isUsable, type Snippet } from "./editor/snippets";
 import { Icon } from "./Icon";
 
-export function SnippetList({ snippets, onChange }: { snippets: Snippet[]; onChange: (next: Snippet[]) => void }) {
+/** The snippets of one set, to change. */
+export function SnippetList({ snippets, onChange, onDelete }: { snippets: Snippet[]; onChange: (next: Snippet[]) => void; onDelete: () => void }) {
   const list = useRef<HTMLUListElement>(null);
   const change = (at: number, part: Partial<Snippet>) => onChange(snippets.map((s, i) => (i === at ? { ...s, ...part } : s)));
   const add = () => {
@@ -18,7 +19,7 @@ export function SnippetList({ snippets, onChange }: { snippets: Snippet[]; onCha
   return (
     <>
       <p className="note">
-        In a .tex file, type the name and press Tab. <code>{"${1}"}</code> and <code>{"${2:text}"}</code> are places to fill in; Tab goes to the next. <code>{"${0}"}</code> is where the cursor ends up.
+        <code>{"${1}"}</code> and <code>{"${2:text}"}</code> are places to fill in; Tab goes to the next. <code>{"${0}"}</code> is where the cursor ends up.
       </p>
       <ul className="snippets" ref={list}>
         {snippets.map((s, i) => (
@@ -33,7 +34,10 @@ export function SnippetList({ snippets, onChange }: { snippets: Snippet[]; onCha
           </li>
         ))}
       </ul>
-      <button className="outlined" onClick={add}>Add a snippet</button>
+      <div className="actions">
+        <button className="outlined" onClick={add}>Add a snippet</button>
+        <button className="outlined" onClick={onDelete}>Delete this set</button>
+      </div>
     </>
   );
 }

@@ -12,7 +12,7 @@ import {
 } from "@codemirror/language";
 import { lintGutter } from "@codemirror/lint";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
-import { Compartment, EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import {
   EditorView,
   drawSelection,
@@ -26,7 +26,7 @@ import { completeFrom } from "./complete";
 import { editorKeys, others } from "./keys";
 import { latex, latexTags } from "./latex";
 import { suggests, userOptions } from "./options";
-import { expandSnippet } from "./snippets";
+import { expandSnippet, expandSymbol } from "./snippets";
 import { structureOf } from "./structure";
 import { vimKeys } from "./vim";
 
@@ -242,6 +242,8 @@ export function createEditorState(path: string, text: string, extra: Extension, 
     extensions: [
       vimKeys(),
       editorKeys,
+      // Before the Tab that goes to the next place of a snippet.
+      isTex ? Prec.highest(keymap.of([{ key: "Tab", run: expandSymbol }])) : [],
       EditorState.lineSeparator.of(lineSeparatorOf(text)),
       lintGutter(),
       userOptions(),

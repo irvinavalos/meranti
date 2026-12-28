@@ -66,6 +66,12 @@ in Underleaf at once. The file lists the colours, and any other CSS works too. I
 The moon above the PDF shows its pages dark, in the theme's colours. Pictures keep their own colours, and the PDF
 file itself doesn't change.
 
+## Snippets
+
+Type a snippet's name in a `.tex` file and press Tab: `cd` becomes a commutative diagram, `EE` an expected value.
+They come in sets. Under **Settings > Snippets**, choose which are on in this project and which by default, and make
+your own. If a snippet needs a package that the preamble doesn't load, Underleaf adds it and tells you; it can ask first.
+
 ## Vim mode
 
 Switch it on in the settings. `:w` saves and compiles, `:q` closes the tab (asking first about unsaved changes, also

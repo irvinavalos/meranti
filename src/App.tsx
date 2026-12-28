@@ -25,7 +25,7 @@ import { references, setReferences } from "./editor/references";
 import { misspelledAt, spelling, type Misspelled } from "./editor/spelling";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
-import { insertSnippet, isSnippets, isUsable, setSnippets, type Snippet } from "./editor/snippets";
+import { insertSnippet, whenInserted, type Snippet } from "./editor/snippets";
 import { FileTree } from "./FileTree";
 import type { Shown } from "./git/DiffView";
 import { GitPanel } from "./git/GitPanel";
@@ -39,6 +39,7 @@ import { Palette, type Command } from "./Palette";
 import { isWithin, movedPath } from "./paths";
 import { DEFAULT_EDITOR_SIZE, EDITOR_SIZES, isBoolean, isRecord, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
 import { IS_PICTURE, Picture } from "./Picture";
+import { insertions, missing, needsOf, readPreamble } from "./preamble";
 import { ProblemsPanel } from "./ProblemsPanel";
 import { keepSession, openedProject, recentProjects } from "./session";
 import { Welcome } from "./Welcome";
@@ -51,6 +52,7 @@ import { SHORTCUTS, keyOf, matches, readChanges, setShortcuts, tip, type Shortcu
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useAppearance } from "./useAppearance";
 import { usePackages } from "./usePackages";
+import { useSnippets } from "./useSnippets";
 import { useSpelling } from "./useSpelling";
 
 // Loaded after the window has drawn; together they are most of the program.
@@ -69,7 +71,6 @@ const SAVE_DELAY = 1000;
 const OUTLINE_DELAY = 400;
 /** How often unsaved text is copied for after a crash. */
 const KEEP_DELAY = 2000;
-const NO_SNIPPETS: Snippet[] = [];
 
 /** Files that make sense in the editor or the PDF pane; all others are only in the file list. */
 const OPENABLE = /(\.(tex|ltx|bib|sty|cls|bst|bbx|cbx|def|cfg|clo|tikz|pgf|txt|md|csv|dat|toml|pdf|png|jpe?g|gif|webp|bmp|svg)|(^|\/)[^.]+|(^|\/)\.git(ignore|attributes))$/i;
@@ -92,7 +93,7 @@ export default function App() {
   const [findInPdf, setFindInPdf] = useState<object | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   /** Something that worked, in a few words, and how to take it back. */
-  const [done, setDone] = useState<{ text: string; undo?: () => Promise<void> } | null>(null);
+  const [done, setDone] = useState<{ text: string; undo?: () => Promise<void>; act?: { label: string; run: () => Promise<void> } } | null>(null);
   /** Being renamed. */
   const [renaming, setRenaming] = useState<Key | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -124,8 +125,6 @@ export default function App() {
   optionsRef.current = options;
   const setOption = (change: Partial<EditorOptions>) => storeOptions({ ...options, ...change });
   const [vim, setVimOn] = usePref("editor.vim", false, isBoolean);
-  const [snippets, storeSnippets] = usePref("snippets", NO_SNIPPETS, isSnippets);
-  useMemo(() => setSnippets(snippets), [snippets]);
   const [storedKeys, storeKeys] = usePref<Record<string, unknown>>("shortcuts", {}, isRecord);
   /** Before anything below is drawn with them. */
   const keys = useMemo(() => {
@@ -568,9 +567,9 @@ export default function App() {
   // Whatever is unsaved when it is switched on.
   useEffect(() => void (options.autosave === "pause" && autosave.current()), [options.autosave]);
 
-  /** Changes several files: in the editor if they are open, else on disk. All can be taken back together. */
+  /** Changes several files: in the editor if they are open, else on disk. All can be taken back together, or by `takeBack`. */
   const changeFiles = useCallback(
-    async (changes: FileChange[], what: string) => {
+    async (changes: FileChange[], what: string, takeBack?: () => Promise<void>) => {
       const undo: (() => Promise<boolean>)[] = [];
       const left: string[] = [];
       const edit = (path: string, changes: ChangeSet, doc: Text) => {
@@ -602,7 +601,7 @@ export default function App() {
       if (undo.length === 0) return;
       setDone({
         text: what,
-        undo: async () => {
+        undo: takeBack ?? (async () => {
           setDone(null);
           let all = true;
           await queued(async () => {
@@ -610,7 +609,7 @@ export default function App() {
           });
           refreshDirty();
           if (!all) setMessage("Not everything could be undone: some of the files have changed since.");
-        },
+        }),
       });
     },
     [queued, refreshDirty, stateOf],
@@ -675,6 +674,8 @@ export default function App() {
     },
     [fail, saveAllAndCompile, settings],
   );
+
+  const snippets = useSnippets(settings, (next) => void changeSettings(next));
 
   /** Git compares files on disk, so unsaved edits go there first. */
   const openDiff = useCallback(
@@ -1168,6 +1169,60 @@ export default function App() {
     }
   };
 
+  /** What the user was told about and didn't want, or has to settle: once is enough. */
+  const told = useRef(new Set<string>());
+  /** One at a time, or the same line could be added twice. */
+  const providing = useRef<Promise<void>>(Promise.resolve());
+  /** Sees to it that the preamble has what a snippet needs, and says so. */
+  const provideFor = async ({ name, text }: Snippet) => {
+    const needs = needsOf(text);
+    const root = project?.root;
+    const own = activeRef.current;
+    if (needs.length === 0 || !root || !own || !IS_LATEX.test(own)) return;
+    // Homework is often a folder of documents that have nothing to do with each other.
+    const main = /^[ \t]*\\documentclass/m.test(await textOf(own)) ? own : (settings?.main ?? project.mainFile);
+    if (!main) return;
+    const isNew = (what: string) => !told.current.has(`${root}\n${main}\n${what}`);
+    const tell = (what: string) => void told.current.add(`${root}\n${main}\n${what}`);
+    const found = missing(needs, await readPreamble(main, pathsIn(tree), textOf));
+    const problems = found.problems.filter(isNew);
+    const add = found.add.filter((n) => isNew(n.line));
+    problems.forEach(tell);
+    const lines = add.map((n) => n.line).join(" ");
+    const what = add.map((n) => `the ${n.kind} ${n.name}`).join(" and ");
+    const change = async (places: (lf: string) => { from: number; to: number; insert: string }[] | null, note: string, takeBack?: () => Promise<void>) => {
+      const old = await textOf(main);
+      const lf = old.replace(/\r\n/g, "\n");
+      const edits = places(lf);
+      if (!edits || projectRef.current?.root !== root) return false;
+      if (edits.length === 0) return true;
+      const after = ChangeSet.of(edits, lf.length).apply(Text.of(lf.split("\n"))).sliceString(0, undefined, old.includes("\r\n") ? "\r\n" : "\n");
+      await changeFiles([{ path: main, old, new: after, edits }], note, takeBack);
+      return true;
+    };
+    const takeBack = async () => {
+      setDone(null);
+      add.forEach((n) => tell(n.line));
+      // The user may have typed on, so by what the lines say, not by where they were.
+      await change((lf) => add.flatMap(({ line }) => {
+        const at = `\n${lf}`.indexOf(`\n${line}\n`);
+        return at < 0 ? [] : [{ from: at, to: at + line.length + 1, insert: "" }];
+      }).sort((a, b) => a.from - b.from), `Took ${what} out of ${main} again. Underleaf won't add this again until you reopen it.`);
+    };
+    const addAll = async () => {
+      setDone(null);
+      const put = await change((lf) => insertions(lf, add)?.map(({ at, insert }) => ({ from: at, to: at, insert })) ?? null, [`Added ${what} to ${main}, for the snippet ${name}.`, ...problems].join(" "), takeBack);
+      if (!put && projectRef.current?.root === root) setDone({ text: `The snippet ${name} needs this before \\begin{document}, but ${main} has no place for it: ${lines}` });
+    };
+    if (add.length > 0 && optionsRef.current.needs === "add") return addAll();
+    add.forEach((n) => tell(n.line));
+    if (add.length > 0) setDone({ text: [`The snippet ${name} needs ${what}, which ${main} doesn't have.`, ...problems].join(" "), act: { label: "Add it", run: addAll } });
+    else if (problems.length > 0) setDone({ text: `The snippet ${name}: ${problems.join(" ")}` });
+  };
+  whenInserted((which) => {
+    providing.current = providing.current.then(() => provideFor(which)).catch(fail);
+  });
+
   /** Of the document, as it is in the editor. */
   const countAll = async () => {
     const main = settings?.main ?? project?.mainFile;
@@ -1314,8 +1369,8 @@ export default function App() {
             inEditor("emphasise"),
             inEditor("wrapCommand"),
             inEditor("wrapEnvironment"),
-            ...snippets.filter(isUsable).map((s) => ({
-              label: `Snippet: ${s.name}`,
+            ...snippets.active.map((s) => ({
+              label: `Snippet: ${s.name} (${s.set})`,
               run: () => {
                 view.current?.focus();
                 if (view.current) insertSnippet(s)(view.current);
@@ -1528,6 +1583,7 @@ export default function App() {
           <p className="notice" role="status">
             <span className="grow">{done.text}</span>
             {done.undo && <button onClick={() => void done.undo!()}>Undo</button>}
+            {done.act && <button onClick={() => void done.act!.run()}>{done.act.label}</button>}
             <button onClick={() => setDone(null)}>Dismiss</button>
           </p>
         )}
@@ -1730,7 +1786,6 @@ export default function App() {
           texFiles={texFiles}
           projectName={project?.name ?? null}
           snippets={snippets}
-          onSnippets={storeSnippets}
           onShortcuts={() => setPanel("shortcuts")}
           onClose={() => setPanel((p) => (p === "settings" ? null : p))}
         />
