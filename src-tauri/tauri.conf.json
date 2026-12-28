@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "underleaf",
+  "productName": "Underleaf",
   "version": "0.1.0",
   "identifier": "io.github.underleaf.app",
   "build": {
@@ -12,13 +12,15 @@
   "app": {
     "windows": [
       {
-        "title": "underleaf",
-        "width": 800,
-        "height": 600
+        "title": "Underleaf",
+        "width": 1400,
+        "height": 900,
+        "minWidth": 800,
+        "minHeight": 500
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'"
     }
   },
   "bundle": {
