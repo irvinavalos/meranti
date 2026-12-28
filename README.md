@@ -36,7 +36,9 @@ settings.
 | Ctrl+P | Go to a file, with a preview; then `>` for commands, `@` for headings, `:` for a line |
 | Ctrl+Shift+P | Find any command |
 | Ctrl+= / Ctrl+- / Ctrl+0 | Bigger, smaller or usual text |
-| Ctrl+Shift+F | Search in all files |
+| Ctrl+Shift+F, Ctrl+Shift+H | Search or replace in all files |
+| Ctrl+Alt+F | Search in the PDF |
+| F2 | Rename the label or citation key at the cursor everywhere |
 | F12 or Ctrl+click | Go to a label, reference or included file; Alt+Left goes back |
 | Ctrl+J | Show the cursor's line in the PDF |
 | Double-click or Ctrl+click the PDF | Go to its source |

@@ -97,6 +97,16 @@ export interface SearchQuery {
   matchCase: boolean;
   wholeWord: boolean;
   regex: boolean;
+  /** Asks what each match would become. Null only searches. */
+  replacement: string | null;
+}
+
+/** What a change of several files does to one of them. */
+export interface FileChange {
+  path: string;
+  old: string;
+  new: string;
+  edits: TextEdit[];
 }
 
 export interface Hit {
@@ -108,6 +118,8 @@ export interface Hit {
   before: string;
   text: string;
   after: string;
+  /** What would replace it. */
+  new: string | null;
 }
 
 export interface FileHits {
@@ -294,6 +306,11 @@ export const api = {
   /** These two resolve to the lists as they are afterwards. */
   spellAdd: (word: string, ofProject: boolean) => invoke<SpellWords>("spell_add", { word, ofProject }),
   spellRemove: (word: string, ofProject: boolean) => invoke<SpellWords>("spell_remove", { word, ofProject }),
+  /** These two only say what would change. `skip` has matches to leave alone. */
+  replaceAll: (query: SearchQuery, skip: { path: string; line: number; column: number }[], edited: Record<string, string>) =>
+    invoke<FileChange[]>("replace_all", { query, skip, edited }),
+  renameKey: (kind: "label" | "cite", from: string, to: string, edited: Record<string, string>) =>
+    invoke<FileChange[]>("rename_key", { kind, from, to, edited }),
   /** `line` and `column` count from 0. `text` is the file as edited, saved or not. */
   complete: (path: string, text: string, line: number, column: number) =>
     invoke<Completion[]>("complete", { path, text, line, column }),

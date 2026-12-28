@@ -93,8 +93,8 @@ Wanted by the user, in this order:
 
 Agreed on (Dec 2026), after those:
 - [x] Searching inside the PDF, also words divided over two lines.
-- [ ] Renaming a label or citation key everywhere it is used.
-- [ ] Replacing in all files, with a preview.
+- [x] Renaming a label or citation key everywhere it is used (F2).
+- [x] Replacing in all files, with a preview; both can be undone together, also in files that aren't open.
 - [ ] Viewing images; pasting or dropping one in as a figure.
 - [ ] Word count, of the file and the document.
 - [ ] Reopening closed tabs.

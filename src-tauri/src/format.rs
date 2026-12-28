@@ -26,9 +26,9 @@ const ROUNDS: usize = 4;
 #[derive(Serialize, Debug, PartialEq, Clone)]
 pub struct Edit {
     /// In UTF-16 units, with every line break counted as one.
-    from: usize,
-    to: usize,
-    insert: String,
+    pub from: usize,
+    pub to: usize,
+    pub insert: String,
 }
 
 /// Environments whose spaces are printed, or whose text isn't LaTeX. A name too many only leaves a part as it is.

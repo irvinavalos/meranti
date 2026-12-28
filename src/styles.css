@@ -160,11 +160,15 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 
 /* Search */
 .search { flex: 1; min-height: 0; padding: 8px 8px 0; display: flex; flex-direction: column; }
-.search-field { flex: none; position: relative; padding: 2px 1px 0; }
+.search-field { flex: none; position: relative; padding: 2px 1px 0 20px; }
+.search-field button.more { left: -4px; right: auto; width: 22px; }
+.replace-field { flex: none; display: flex; gap: 6px; padding: 6px 1px 0 20px; }
+.replace-field input { flex: 1; min-width: 0; }
+.replace-field button:disabled { color: var(--faint); }
 .search-field input:not([type="checkbox"]) { width: 100%; padding-right: 88px; }
 .search-field button { position: absolute; top: 7px; right: 6px; width: 25px; height: 25px; padding: 0; font: 550 11px var(--sans); color: var(--faint); }
-.search-field button:nth-of-type(1) { right: 58px; }
-.search-field button:nth-of-type(2) { right: 32px; text-decoration: underline; text-underline-offset: 2px; }
+.search-field button:nth-of-type(2) { right: 58px; }
+.search-field button:nth-of-type(3) { right: 32px; text-decoration: underline; text-underline-offset: 2px; }
 .search-field button[aria-pressed="true"] { background: var(--selection); color: var(--strong); }
 .search .note { margin: 0; padding: 8px 10px 4px; font-size: 12px; }
 .hits { flex: 1; min-height: 0; overflow: auto; padding: 4px 0 8px; }
@@ -173,6 +177,12 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .hits .row .where { font-size: 12px; }
 .hits .hit { padding-left: 28px; color: var(--faint); }
 .hits .hit.active, .hits .hit:hover { color: var(--text); }
+.hits li.replacing { display: flex; align-items: center; }
+.hits li.replacing .hit { flex: 1; min-width: 0; }
+.hits li.replacing .tool { width: 22px; height: 22px; opacity: 0; }
+.hits li.replacing:hover .tool, .hits li.replacing .tool:focus-visible { opacity: 1; }
+.hits del { color: var(--strong); background: var(--diff-old); border-radius: 3px; }
+.hits ins { color: var(--strong); background: var(--diff-new); border-radius: 3px; text-decoration: none; }
 .hits mark { padding: 1px 0; border-radius: 3px; background: var(--selection); color: var(--strong); }
 
 /* Git */
@@ -259,6 +269,7 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .keys dd { margin: 0; }
 .notice { display: flex; align-items: center; margin: 8px; padding: 6px 6px 6px 14px; border-radius: var(--r-m); background: var(--hover); }
 .notice .grow { white-space: normal; }
+.notice button { flex: none; }
 .notice.error { color: var(--error); background: var(--diff-old-line); }
 
 .welcome { width: 420px; max-width: 100%; text-align: left; }
@@ -425,6 +436,7 @@ dialog.wide { width: min(760px, calc(100vw - 40px)); }
 .swatch { display: block; height: 58px; padding: 6px 0 0 6px; border-radius: var(--r-s); border: 1px solid; overflow: hidden; }
 .swatch > span { display: grid; align-content: center; gap: 4px; height: 100%; padding: 0 8px; border: 1px solid; border-width: 1px 0 0 1px; border-top-left-radius: var(--r-s); }
 .swatch i { height: 4px; border-radius: 2px; }
+.dialog .actions.end { justify-content: flex-end; padding: 16px 0 0; }
 .dialog .actions { display: flex; gap: 8px; padding: 4px 0 8px; }
 .words { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-height: 120px; overflow: auto; }
 .words li { display: flex; align-items: center; padding-left: 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--r-s); -webkit-user-select: text; user-select: text; }

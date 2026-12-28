@@ -1,14 +1,15 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isolateHistory } from "@codemirror/commands";
-import { Text, type EditorState, type StateEffect } from "@codemirror/state";
+import { ChangeSet, Text, type EditorState, type StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
-import { api, type CompileResult, type Diagnostic, type Entry, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
+import { api, type CompileResult, type Diagnostic, type Entry, type FileChange, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { isChanged, makeBuffer, setSaved, type Buffer } from "./buffer";
 import { Crumbs } from "./Crumbs";
 import { Divider } from "./Divider";
 import { EDITOR_COMMANDS } from "./editor/keys";
+import { keyAt, type Key } from "./editor/keyAt";
 import { links } from "./editor/links";
 import { headingsAt, structureOf, type Heading } from "./editor/structure";
 import { changeMarks, compareWith } from "./editor/changes";
@@ -33,6 +34,7 @@ import { DEFAULT_EDITOR_SIZE, EDITOR_SIZES, isBoolean, isRecord, isSide, isSideT
 import { ProblemsPanel } from "./ProblemsPanel";
 import { keepSession, openedProject, recentProjects } from "./session";
 import { Welcome } from "./Welcome";
+import { RenameKeyDialog, extent } from "./RenameKeyDialog";
 import { SearchPanel, type SearchFor } from "./SearchPanel";
 import { TopBar } from "./TopBar";
 import { CursorButton, VimMode } from "./StatusCursor";
@@ -78,6 +80,10 @@ export default function App() {
   /** A new object each time the user wants to search in the PDF. */
   const [findInPdf, setFindInPdf] = useState<object | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  /** Something that worked, in a few words, and how to take it back. */
+  const [done, setDone] = useState<{ text: string; undo: () => Promise<void> } | null>(null);
+  /** Being renamed. */
+  const [renaming, setRenaming] = useState<Key | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [compiling, setCompiling] = useState(false);
   /** Files were saved since the last build started. */
@@ -464,6 +470,54 @@ export default function App() {
   // Whatever is unsaved when it is switched on.
   useEffect(() => void (options.autosave === "pause" && autosave.current()), [options.autosave]);
 
+  /** Changes several files: in the editor if they are open, else on disk. All can be taken back together. */
+  const changeFiles = useCallback(
+    async (changes: FileChange[], what: string) => {
+      const undo: (() => Promise<boolean>)[] = [];
+      const left: string[] = [];
+      const edit = (path: string, changes: ChangeSet, doc: Text) => {
+        const state = stateOf(path);
+        const buf = buffers.current.get(path);
+        if (!state || !buf || !state.doc.eq(doc)) return false;
+        const change = { changes, annotations: isolateHistory.of("full"), userEvent: "input.replace" };
+        if (path === activeRef.current && view.current) view.current.dispatch(change);
+        else buf.state = state.update(change).state;
+        return true;
+      };
+      await queued(async () => {
+        for (const c of changes) {
+          const state = stateOf(c.path);
+          if (state) {
+            const set = ChangeSet.of(c.edits.map(({ from, to, insert }) => ({ from, to, insert: Text.of(insert.split("\n")) })), state.doc.length);
+            const back = set.invert(state.doc);
+            const after = set.apply(state.doc);
+            if (docText(state) === c.old && edit(c.path, set, state.doc)) undo.push(async () => edit(c.path, back, after));
+            else left.push(c.path);
+          } else if (await api.writeText(c.path, c.new, c.old).catch(() => false)) {
+            setUnbuilt(true);
+            undo.push(() => api.writeText(c.path, c.old, c.new));
+          } else left.push(c.path);
+        }
+      });
+      refreshDirty();
+      if (left.length > 0) setMessage(`These files changed meanwhile or can't be written, and were left alone: ${left.join(", ")}`);
+      if (undo.length === 0) return;
+      setDone({
+        text: what,
+        undo: async () => {
+          setDone(null);
+          let all = true;
+          await queued(async () => {
+            for (const back of undo) all = (await back().catch(() => false)) && all;
+          });
+          refreshDirty();
+          if (!all) setMessage("Not everything could be undone: some of the files have changed since.");
+        },
+      });
+    },
+    [queued, refreshDirty, stateOf],
+  );
+
   const buildId = useRef(0);
   /** Whether the last full build took long. */
   const slow = useRef(false);
@@ -743,6 +797,7 @@ export default function App() {
         setPdf(null);
         setSpot(null);
         setSearchFor(null);
+        setDone(null);
         setMessage(null);
         setConflict(null);
         clearTimeout(liveTimer.current);
@@ -927,6 +982,25 @@ export default function App() {
   const editedTexts = () =>
     Object.fromEntries([...buffers.current.keys()].filter(isDirty).map((path) => [path, docText(stateOf(path)!)]));
 
+  const replaceFiles = useCallback(() => {
+    openSide("search");
+    setSearchFor({ text: "", replace: true });
+  }, [openSide]);
+  const replaceFound = async (changes: FileChange[]) => {
+    const what = extent(changes);
+    const yes = await ask(`Replace ${what}? Files that aren't open are changed on disk.`, { title: "Replace in all files", kind: "warning", okLabel: "Replace", cancelLabel: "Cancel" });
+    if (yes) await changeFiles(changes, `Replaced ${what}.`);
+  };
+  const renameKey = useCallback(() => {
+    const state = view.current?.state;
+    const path = activeRef.current;
+    if (!state || !path || diffRef.current) return;
+    const line = state.doc.lineAt(state.selection.main.head);
+    const key = keyAt(line.text, state.selection.main.head - line.from, /\.bib$/i.test(path));
+    if (key) setRenaming(key);
+    else setMessage("There is no label or citation key at the cursor.");
+  }, []);
+
   const searchPdf = useCallback(() => {
     setPdfShown(true);
     setFindInPdf({});
@@ -947,6 +1021,8 @@ export default function App() {
       if (matches(e, "commit") && (e.target as Element).closest?.(".commit")) return; // Before compiling, which has the same keys.
       if (matches(e, "commitBox") && projectRef.current) writeCommit();
       else if (matches(e, "search") && projectRef.current) searchFiles();
+      else if (matches(e, "replaceAll") && projectRef.current) replaceFiles();
+      else if (matches(e, "renameKey") && (e.target as Element).closest?.(".editor .cm-content")) renameKey();
       else if (matches(e, "goToFile")) setPalette(projectRef.current ? "" : ">");
       else if (matches(e, "commands")) setPalette(">");
       else if (matches(e, "goToHeading")) setPalette("@");
@@ -975,7 +1051,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, formatShown, pickProject, saveAllAndCompile, searchFiles, searchPdf, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
+  }, [closeTab, formatShown, pickProject, renameKey, replaceFiles, saveAllAndCompile, searchFiles, searchPdf, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
 
   /** One size up or down, or 0 for the usual size. */
   resizeText.current = (step) => {
@@ -1031,6 +1107,7 @@ export default function App() {
             command("back", () => void travel("back")),
             command("forward", () => void travel("forward")),
             command("format", formatShown),
+            command("renameKey", renameKey),
             command("spelling", () => askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head))),
             inEditor("find"),
             inEditor("foldAll"),
@@ -1041,6 +1118,7 @@ export default function App() {
         ? [
             command("goToFile", () => setPalette("")),
             command("search", searchFiles),
+            command("replaceAll", replaceFiles),
             command("commitBox", writeCommit, "Git: Write a commit message"),
             ...(git.status
               ? [
@@ -1125,6 +1203,7 @@ export default function App() {
             wanted={searchFor}
             version={tree}
             edited={editedTexts}
+            onReplace={replaceFound}
             onOpen={(file, { line, column, length }) => void jumpTo({ file, line, column, length })}
           />
         )}
@@ -1219,6 +1298,13 @@ export default function App() {
           <p className="notice error" role="alert">
             <span className="grow">{message}</span>
             <button onClick={() => setMessage(null)}>Dismiss</button>
+          </p>
+        )}
+        {done && (
+          <p className="notice" role="status">
+            <span className="grow">{done.text}</span>
+            <button onClick={() => void done.undo()}>Undo</button>
+            <button onClick={() => setDone(null)}>Dismiss</button>
           </p>
         )}
         {active && !diff && (
@@ -1378,6 +1464,14 @@ export default function App() {
             { label: "Add to my words", apart: true, run: () => spell.add(asked.word.text, false) },
             { label: "Add to this project's words", run: () => spell.add(asked.word.text, true) },
           ]}
+        />
+      )}
+      {renaming && (
+        <RenameKeyDialog
+          of={renaming}
+          find={(to) => api.renameKey(renaming.kind, renaming.name, to, editedTexts())}
+          onRename={(changes, to) => void changeFiles(changes, `Renamed ${renaming.name} to ${to}, ${extent(changes)}.`)}
+          onClose={() => (setRenaming(null), view.current?.focus())}
         />
       )}
       {panel === "shortcuts" && <ShortcutsDialog changes={keys} vim={vim} onChange={storeKeys} onClose={() => setPanel(null)} />}
