@@ -23,9 +23,9 @@ export function isSizes(v: unknown): v is Sizes {
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
 /** Sizes in whole pixels that fit the window, whatever was asked for. */
-export function fitPanes(sizes: Sizes, windowWidth: number, pdfShown: boolean) {
+export function fitPanes(sizes: Sizes, windowWidth: number, pdfShown: boolean, sideShown = true) {
   const maxSide = Math.max(MIN_SIDE, windowWidth - MIN_PANE * (pdfShown ? 2 : 1));
-  const side = Math.round(clamp(sizes.side, MIN_SIDE, maxSide));
+  const side = sideShown ? Math.round(clamp(sizes.side, MIN_SIDE, maxSide)) : 0;
   const rest = windowWidth - side;
   const minPdf = Math.min(MIN_PANE, rest / 2);
   const maxPdf = rest - minPdf;

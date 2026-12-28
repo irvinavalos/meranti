@@ -102,6 +102,8 @@ const colours = EditorView.theme({
     fontStyle: "normal",
     color: "var(--faint)",
   },
+  ".cm-about": { maxWidth: "460px", padding: "8px 12px", font: "13px/1.5 var(--sans)" },
+  ".cm-about small": { display: "block", marginTop: "2px", color: "var(--faint)", fontSize: "11px" },
   ".cm-tooltip": {
     backgroundColor: "var(--panel)",
     color: "var(--text)",

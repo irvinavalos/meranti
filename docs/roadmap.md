@@ -65,6 +65,9 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 ## 7. Modernising, after VS Code, Helix and IntelliJ
 - [x] Typing costs the same however long the open files are, and the window draws before PDF.js and the merge view have loaded.
 - [x] Folding of sections and environments, several cursors, and marks beside lines changed since the last commit; a click on one shows the changes.
+- [x] One palette for files (Ctrl+P), commands (Ctrl+Shift+P), headings and lines. Breadcrumbs above the editor, and the current heading marked in the outline.
+- [x] Go to a label, citation or included file (F12 or Ctrl+click), go back and forward (Alt+Left and Right), and a short description on hover.
+- [x] Hide the side panel (Ctrl+B); switch tabs from the keyboard.
 
 Later, not started; ask before beginning:
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1. Check what is packed inside the binaries before any public release.

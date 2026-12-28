@@ -1,11 +1,17 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { startCompletion } from "@codemirror/autocomplete";
+import { foldAll, unfoldAll } from "@codemirror/language";
+import { openSearchPanel } from "@codemirror/search";
 import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, type CompileResult, type Diagnostic, type Entry, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { isChanged, makeBuffer, setSaved, type Buffer } from "./buffer";
+import { Crumbs } from "./Crumbs";
 import { Divider } from "./Divider";
+import { links } from "./editor/links";
+import { headingsAt, structureOf, type Heading } from "./editor/structure";
 import { changeMarks, compareWith } from "./editor/changes";
 import { showProblems as markProblems } from "./editor/problems";
 import { setVim, vimActions, vimWants } from "./editor/vim";
@@ -16,12 +22,14 @@ import { GitPanel } from "./git/GitPanel";
 import { useGit } from "./git/useGit";
 import { Icon } from "./Icon";
 import { DEFAULT_SIZES, MIN_SIDE, RAIL, fitPanes, isSizes } from "./layout";
+import { Jumps, type Place } from "./jumps";
 import { Outline } from "./Outline";
+import { Palette, type Command } from "./Palette";
 import { isWithin, movedPath } from "./paths";
 import { isBoolean, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
 import { ProblemsPanel } from "./ProblemsPanel";
 import { SettingsDialog } from "./SettingsDialog";
-import { SHORTCUTS, matches, tip } from "./shortcuts";
+import { SHORTCUTS, matches, tip, type ShortcutId } from "./shortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useAppearance } from "./useAppearance";
 import { usePackages } from "./usePackages";
@@ -36,6 +44,11 @@ const LIVE_DELAY = 800;
 /** Live compile does quick builds once a full one takes longer than this. */
 const SLOW_BUILD = 3000;
 const OUTLINE_DELAY = 400;
+
+/** Files that make sense in the editor or the PDF pane; all others are only in the file list. */
+const OPENABLE = /(\.(tex|ltx|bib|sty|cls|bst|bbx|cbx|def|cfg|clo|tikz|pgf|txt|md|csv|dat|toml|pdf)|(^|\/)[^.]+|(^|\/)\.git(ignore|attributes))$/i;
+
+const EDITOR_COMMANDS = { find: openSearchPanel, foldAll, unfoldAll, suggest: startCompletion };
 
 const pathsIn = (entries: Entry[]): Set<string> =>
   new Set(entries.flatMap((e) => (e.children ? [...pathsIn(e.children)] : [e.path])));
@@ -57,6 +70,11 @@ export default function App() {
   const [outline, setOutline] = useState<OutlineItem[] | null>(null);
   const [showOutline, setShowOutline] = usePref("outline", true, isBoolean);
   const [sideTab, setSideTab] = usePref<SideTab>("side.tab", "files", isSideTab);
+  const [sideShown, setSideShown] = usePref("side.shown", true, isBoolean);
+  /** Headings that the cursor is under. */
+  const [crumbs, setCrumbs] = useState<Heading[]>([]);
+  /** What the palette starts with; null while it is closed. */
+  const [palette, setPalette] = useState<string | null>(null);
   /** Changes shown in place of the editor. */
   const [diff, setDiff] = useState<Shown | null>(null);
   const [showProblems, setShowProblems] = useState(false);
@@ -146,16 +164,42 @@ export default function App() {
     liveTimer.current = window.setTimeout(() => void liveCompile.current(), LIVE_DELAY);
   }, [refreshDirty, refreshOutline]);
 
+  const trackCursor = useCallback((state: EditorState | null) => {
+    const next = state ? headingsAt(structureOf(state.doc).headings, state.doc.lineAt(state.selection.main.head).number) : [];
+    setCrumbs((prev) =>
+      prev.length === next.length && next.every((h, i) => h.line === prev[i].line && h.title === prev[i].title) ? prev : next,
+    );
+  }, []);
+
+  const jumps = useRef(new Jumps());
+  const here = useCallback((): Place | null => {
+    const path = activeRef.current;
+    return path && view.current ? { path, at: view.current.state.selection.main.head } : null;
+  }, []);
+  /** Before the cursor goes somewhere far. */
+  const leave = useCallback(() => {
+    const place = here();
+    if (place) jumps.current.leave(place);
+  }, [here]);
+
   /** Open files as they are in the last commit. */
   const committed = useRef(new Map<string, string | null>());
   const showChanges = useRef<(change: Shown) => Promise<void>>(async () => {});
+  const goTo = useRef<(to: { file: string | null; line: number | null }) => Promise<void>>(async () => {});
   const makeState = useCallback(
     (path: string, text: string, from?: EditorState) => {
       const state = createEditorState(
         path,
         text,
         [
-          EditorView.updateListener.of((u) => u.docChanged && onEdit()),
+          EditorView.updateListener.of((u) => {
+            if (u.docChanged) onEdit();
+            if (u.docChanged || u.selectionSet) trackCursor(u.state);
+          }),
+          links(
+            () => activeRef.current,
+            (to) => (to ? void goTo.current(to) : setMessage("There is nothing to go to from here.")),
+          ),
           changeMarks(() => activeRef.current && void showChanges.current({ path: activeRef.current })),
         ],
         from,
@@ -163,7 +207,7 @@ export default function App() {
       const marked = state.update(markProblems(state, path, problems.current)).state;
       return marked.update({ effects: compareWith(committed.current.get(path) ?? null) }).state;
     },
-    [onEdit],
+    [onEdit, trackCursor],
   );
 
   const setProblems = useCallback((next: readonly Diagnostic[]) => {
@@ -198,9 +242,10 @@ export default function App() {
       v.setState(next.state);
       v.focus();
     }
-  }, [refreshOutline]);
+    trackCursor(next ? next.state : null);
+  }, [refreshOutline, trackCursor]);
 
-  const openFile = useCallback(
+  const loadFile = useCallback(
     async (path: string) => {
       setMessage(null);
       try {
@@ -223,6 +268,28 @@ export default function App() {
       }
     },
     [fail, makeState, refreshDirty, setPdfShown, show],
+  );
+
+  /** The same, for when the user goes there; they can go back. */
+  const openFile = useCallback(
+    async (path: string) => {
+      if (path !== activeRef.current) leave();
+      await loadFile(path);
+    },
+    [leave, loadFile],
+  );
+
+  const travel = useCallback(
+    async (way: "back" | "forward") => {
+      const place = jumps.current[way](here());
+      if (!place) return;
+      await loadFile(place.path);
+      const v = view.current;
+      if (!v || activeRef.current !== place.path) return;
+      const at = Math.min(place.at, v.state.doc.length);
+      v.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
+    },
+    [here, loadFile],
   );
 
   /** With `quiet`, a file that also changed on disk is left alone and reported in the status bar. */
@@ -345,7 +412,8 @@ export default function App() {
   const jumpTo = useCallback(
     async (d: { file: string | null; line: number | null }) => {
       if (!d.file) return;
-      await openFile(d.file);
+      leave();
+      await loadFile(d.file);
       const v = view.current;
       if (!v || !d.line || activeRef.current !== d.file) return;
       const line = v.state.doc.line(Math.min(d.line, v.state.doc.lines));
@@ -353,9 +421,11 @@ export default function App() {
         selection: { anchor: line.from },
         effects: EditorView.scrollIntoView(line.from, { y: "center" }),
       });
+      v.focus();
     },
-    [openFile],
+    [leave, loadFile],
   );
+  goTo.current = jumpTo;
 
   const showInPdf = useCallback(async () => {
     const [v, file, pdf] = [view.current, activeRef.current, pdfPath.current];
@@ -463,6 +533,7 @@ export default function App() {
           v.dispatch({ effects: scroll });
           setActive(activeRef.current);
         }
+        jumps.current.follow(moved);
         setTabs((t) => t.map(moved));
         setConflict((c) => c && moved(c));
         setPdf((p) => p && { ...p, path: moved(p.path) });
@@ -493,6 +564,7 @@ export default function App() {
         return fail(e);
       }
       if (diffRef.current && isWithin(diffRef.current.path, path)) setDiff(null);
+      jumps.current.follow((p) => (isWithin(p, path) ? null : p));
       for (const p of inside()) await closeTab(p);
       setPdf((p) => (p && isWithin(p.path, path) ? null : p));
       await followMain(path, null);
@@ -525,6 +597,7 @@ export default function App() {
           show(null);
           buffers.current.clear();
           committed.current.clear();
+          jumps.current.clear();
           problems.current = [];
           return opened;
         });
@@ -545,14 +618,14 @@ export default function App() {
         setSettings(loaded);
         const main = loaded?.main ?? info.mainFile;
         if (main) {
-          await openFile(main);
+          await loadFile(main);
           if (loaded) void compile();
         }
       } catch (e) {
         fail(e);
       }
     },
-    [compile, confirmDiscardAll, fail, openFile, queued, show],
+    [compile, confirmDiscardAll, fail, loadFile, queued, show],
   );
 
   const pickProject = useCallback(async () => {
@@ -579,6 +652,7 @@ export default function App() {
           void api.releaseText(path).catch(console.error);
           if (path === activeRef.current) {
             view.current?.setState(buf.state);
+            trackCursor(buf.state);
             refreshOutline();
           }
         });
@@ -593,7 +667,7 @@ export default function App() {
     } catch (e) {
       fail(e);
     }
-  }, [fail, makeState, queued, refreshDirty, refreshOutline, stateOf]);
+  }, [fail, makeState, queued, refreshDirty, refreshOutline, stateOf, trackCursor]);
 
   /** Another branch may lack files that are open, or use other settings. */
   const reload = useCallback(async () => {
@@ -607,10 +681,18 @@ export default function App() {
     }
   }, [closeTab, fail, isDirty, syncFromDisk]);
 
+  const openSide = useCallback(
+    (tab: SideTab) => {
+      setSideTab(tab);
+      setSideShown(true);
+    },
+    [setSideShown, setSideTab],
+  );
+
   const showConflict = useCallback((path: string | null) => {
-    setSideTab("git");
+    openSide("git");
     setDiff(path === null ? null : { path });
-  }, [setSideTab]);
+  }, [openSide]);
 
   const git = useGit({ project: project?.root ?? null, saveAll, queued, reload, showConflict });
 
@@ -668,14 +750,33 @@ export default function App() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  const writeCommit = useCallback(() => {
+    openSide("git");
+    git.setView("changes");
+    setTimeout(() => document.querySelector<HTMLElement>(".commit textarea")?.focus());
+  }, [git.setView, openSide]);
+
+  const switchTab = useCallback(
+    (step: 1 | -1) => {
+      const at = activeRef.current ? tabs.indexOf(activeRef.current) : -1;
+      if (tabs.length > 0) show(tabs[(at + step + tabs.length) % tabs.length]);
+    },
+    [show, tabs],
+  );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector("dialog[open]") || vimWants(e)) return;
-      if (matches(e, "commitBox") && projectRef.current) {
-        setSideTab("git");
-        git.setView("changes");
-        setTimeout(() => document.querySelector<HTMLElement>(".commit textarea")?.focus());
-      } else if (matches(e, "commit") && (e.target as Element).closest?.(".commit")) return; // Same keys as compiling.
+      if (matches(e, "commitBox") && projectRef.current) writeCommit();
+      else if (matches(e, "goToFile")) setPalette(projectRef.current ? "" : ">");
+      else if (matches(e, "commands")) setPalette(">");
+      else if (matches(e, "goToHeading")) setPalette("@");
+      else if (matches(e, "back")) void travel("back");
+      else if (matches(e, "forward")) void travel("forward");
+      else if (matches(e, "nextTab")) switchTab(1);
+      else if (matches(e, "previousTab")) switchTab(-1);
+      else if (matches(e, "toggleSide")) setSideShown(!sideShown);
+      else if (matches(e, "commit") && (e.target as Element).closest?.(".commit")) return; // Same keys as compiling.
       else if (matches(e, "compile")) void saveAllAndCompile();
       else if (matches(e, "findCursor")) void showInPdf();
       else if (matches(e, "open")) void pickProject();
@@ -690,7 +791,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, git.setView, pickProject, saveAllAndCompile, setSideTab, show, showInPdf]);
+  }, [closeTab, pickProject, saveAllAndCompile, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
 
   vimActions.save = async () => {
     const saved = await saveAll();
@@ -713,11 +814,82 @@ export default function App() {
     setPdfShown(place !== "hidden");
   };
 
+  /** Choosing the panel that is open closes it. */
+  const pickSide = (tab: SideTab) => (sideShown && sideTab === tab ? setSideShown(false) : openSide(tab));
+
   const merging = !!diff && !diff.commit && !!git.status?.files.find((f) => f.path === diff.path)?.conflict;
   // Three texts side by side need the room.
   const showPdf = pdfShown && !merging;
   const room = windowWidth - RAIL;
-  const panes = fitPanes(sizes, room, showPdf);
+  const showSide = sideShown;
+  const panes = fitPanes(sizes, room, showPdf, showSide);
+
+  const commands = (): Command[] => {
+    const command = (id: ShortcutId, run: () => void, label: string = SHORTCUTS[id].what): Command => ({ label, keys: SHORTCUTS[id].keys[0], run });
+    const inEditor = (id: "find" | "foldAll" | "unfoldAll" | "suggest") => command(id, () => {
+      const v = view.current;
+      v?.focus();
+      if (v) EDITOR_COMMANDS[id](v);
+    });
+    const withFile = active !== null && !diff;
+    return [
+      ...(project ? [command("compile", () => void saveAllAndCompile())] : []),
+      ...(withFile
+        ? [
+            command("findCursor", () => void showInPdf()),
+            command("goToHeading", () => setPalette("@")),
+            { label: "Go to a line", run: () => setPalette(":") },
+            command("back", () => void travel("back")),
+            command("forward", () => void travel("forward")),
+            inEditor("find"),
+            inEditor("foldAll"),
+            inEditor("unfoldAll"),
+          ]
+        : []),
+      ...(project
+        ? [
+            command("goToFile", () => setPalette("")),
+            command("commitBox", writeCommit, "Git: Write a commit message"),
+            ...(git.status
+              ? [
+                  { label: "Git: Switch, create or merge a branch", run: () => (openSide("git"), git.setView("branches")) },
+                  { label: "Git: Show the history", run: () => (openSide("git"), git.setView("history")) },
+                  ...(git.status.remote
+                    ? [
+                        { label: "Git: Pull", run: () => (openSide("git"), void git.pull()) },
+                        { label: "Git: Push", run: () => (openSide("git"), void git.push()) },
+                      ]
+                    : []),
+                ]
+              : []),
+            command("toggleSide", () => setSideShown(!sideShown), "View: Side panel"),
+            { label: "View: PDF", on: pdfShown, run: () => setPdfShown(!pdfShown) },
+            { label: "View: Problems", on: showProblems, run: () => setShowProblems(!showProblems) },
+            { label: "Live compile", on: live, run: toggleLive },
+          ]
+        : []),
+      { label: "Vim mode", on: vim, run: () => setVimOn(!vim) },
+      ...(["system", "light", "dark"] as const).map((mode) => ({
+        label: `Appearance: ${{ system: "Like the system", light: "Light", dark: "Dark" }[mode]}`,
+        on: appearance.mode === mode,
+        run: () => appearance.setMode(mode),
+      })),
+      ...appearance.themes.map((t) => ({
+        label: `Theme: ${t.name}`,
+        on: appearance.theme.id === t.id,
+        run: () => appearance.setThemeId(t.id),
+      })),
+      command("open", () => void pickProject()),
+      command("settings", () => setPanel("settings")),
+      command("shortcuts", () => setPanel("shortcuts")),
+    ];
+  };
+  /** Those with a tab first, but not the one in front of the user. */
+  const filesToOpen = () => {
+    const recent = [...tabs].reverse().filter((p) => p !== active);
+    const open = new Set(tabs);
+    return [...recent, ...[...pathsIn(tree)].filter((p) => !open.has(p) && OPENABLE.test(p)), ...(active ? [active] : [])];
+  };
   const columns = !showPdf
     ? `${RAIL}px ${panes.side}px minmax(0, 1fr)`
     : pdfSide === "left"
@@ -729,15 +901,15 @@ export default function App() {
       <div className="rail">
         {project && (
           <div role="tablist" aria-label="Side panel" aria-orientation="vertical">
-            <button role="tab" aria-label="Files" title="Files" aria-selected={sideTab === "files"} onClick={() => setSideTab("files")}>
+            <button role="tab" aria-label="Files" title="Files" aria-selected={showSide && sideTab === "files"} onClick={() => pickSide("files")}>
               <Icon name="files" size={20} />
             </button>
             <button
               role="tab"
               aria-label={changed ? `Git, ${count(changed, "changed file")}` : "Git"}
               title="Git"
-              aria-selected={sideTab === "git"}
-              onClick={() => setSideTab("git")}
+              aria-selected={showSide && sideTab === "git"}
+              onClick={() => pickSide("git")}
             >
               <Icon name="branch" size={20} />
               {changed > 0 && <span className="badge">{changed > 99 ? "99+" : changed}</span>}
@@ -752,7 +924,7 @@ export default function App() {
           <Icon name="settings" size={20} />
         </button>
       </div>
-      <nav className="side" aria-label="Project files">
+      <nav className="side" aria-label="Project files" hidden={!showSide}>
         <div className="bar">
           <strong className="grow">{project?.name ?? "Underleaf"}</strong>
           <button className="tool" aria-label="Open a folder" title={tip("Open a folder", "open")} onClick={pickProject}>
@@ -779,6 +951,7 @@ export default function App() {
               <Outline
                 items={outline}
                 open={showOutline}
+                current={crumbs.at(-1)?.line}
                 onToggle={() => setShowOutline(!showOutline)}
                 onJump={(line) => void jumpTo({ file: active, line })}
               />
@@ -791,7 +964,7 @@ export default function App() {
           <div className="tabs">
             {tabs.map((p) => (
               <span key={p} className={"tab" + (p === active && !diff ? " active" : "")}>
-                <button onClick={() => show(p)} title={p}>
+                <button onClick={() => (leave(), show(p))} title={p} onAuxClick={(e) => e.button === 1 && void closeTab(p)}>
                   {p.split("/").pop()}
                   {dirty.has(p) && <span className="dot" title="Unsaved changes" />}
                 </button>
@@ -837,6 +1010,9 @@ export default function App() {
             <button onClick={() => setMessage(null)}>Dismiss</button>
           </p>
         )}
+        {active && !diff && (
+          <Crumbs path={active} headings={crumbs} onHeadings={() => setPalette("@")} onJump={(line) => void jumpTo({ file: active, line })} />
+        )}
         <div className="editor" ref={host} hidden={!active || diff !== null} />
         <Suspense fallback={<div className="diff" />}>
           {merging && (
@@ -859,7 +1035,7 @@ export default function App() {
               <>
                 <p>Choose a file on the left to start editing.</p>
                 <dl className="keys">
-                  {(["compile", "commitBox", "settings", "shortcuts"] as const).map((id) => (
+                  {(["goToFile", "commands", "compile", "commitBox", "shortcuts"] as const).map((id) => (
                     <div key={id}>
                       <dt>{SHORTCUTS[id].what}</dt>
                       <dd><kbd>{SHORTCUTS[id].keys[0]}</kbd></dd>
@@ -886,15 +1062,17 @@ export default function App() {
           onPick={showSource}
         />
       </Suspense>
-      <Divider
-        label="Resize file list"
-        at={RAIL + panes.side}
-        size={panes.side}
-        min={MIN_SIDE}
-        max={panes.maxSide}
-        onMove={(x) => setSizes({ ...sizes, side: fitPanes({ ...sizes, side: x - RAIL }, room, showPdf).side })}
-        onReset={() => setSizes({ ...sizes, side: DEFAULT_SIZES.side })}
-      />
+      {showSide && (
+        <Divider
+          label="Resize file list"
+          at={RAIL + panes.side}
+          size={panes.side}
+          min={MIN_SIDE}
+          max={panes.maxSide}
+          onMove={(x) => setSizes({ ...sizes, side: fitPanes({ ...sizes, side: x - RAIL }, room, showPdf).side })}
+          onReset={() => setSizes({ ...sizes, side: DEFAULT_SIZES.side })}
+        />
+      )}
       {showPdf && (
         <Divider
           label="Resize PDF"
@@ -904,7 +1082,7 @@ export default function App() {
           max={panes.maxPdf}
           onMove={(x) => {
             const width = pdfSide === "left" ? x - RAIL - panes.side : windowWidth - x;
-            const { pdf, rest } = fitPanes({ side: panes.side, pdf: width / panes.rest }, room, true);
+            const { pdf, rest } = fitPanes({ side: panes.side, pdf: width / panes.rest }, room, true, showSide);
             setSizes({ ...sizes, pdf: pdf / rest });
           }}
           onReset={() => setSizes({ ...sizes, pdf: DEFAULT_SIZES.pdf })}
@@ -913,7 +1091,7 @@ export default function App() {
       {project && (
         <footer className="bar status">
           {git.status && (
-            <button title="Show the Git panel" onClick={() => setSideTab("git")}>
+            <button title="Show the Git panel" onClick={() => openSide("git")}>
               <Icon name="branch" size={13} /> {git.status.branch ?? git.status.head}
             </button>
           )}
@@ -961,6 +1139,19 @@ export default function App() {
             Live
           </button>
         </footer>
+      )}
+      {palette !== null && (
+        <Palette
+          key={palette}
+          start={palette}
+          files={filesToOpen()}
+          commands={commands()}
+          headings={active && view.current ? structureOf(view.current.state.doc).headings : []}
+          lines={active && view.current ? view.current.state.doc.lines : 0}
+          onFile={(path) => void openFile(path)}
+          onLine={(line) => void jumpTo({ file: active, line })}
+          onClose={() => setPalette(null)}
+        />
       )}
       {panel === "shortcuts" && <ShortcutsDialog onClose={() => setPanel(null)} />}
       {panel === "settings" && (

@@ -17,6 +17,9 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/layout.ts`, `src/Divider.tsx` | Pane sizes that fit the window; the draggable line between panes |
 | `src/Dialog.tsx`, `src/SettingsDialog.tsx`, `src/ShortcutsDialog.tsx` | Panels over the app; app shortcuts are off while one is open |
 | `src/paths.ts` | Following paths through renames |
+| `src/Palette.tsx`, `src/fuzzy.ts` | The palette; `App.tsx` lists its commands |
+| `src/jumps.ts` | Going back and forward. `openFile` and `jumpTo` remember the place they leave; `loadFile` doesn't |
+| `src/editor/links.ts` | What references, citations and includes point to |
 | `src/shortcuts.ts` | Every shortcut; handlers, tooltips and the F1 list read it |
 | `src/prefs.ts` | Layout and appearance choices kept per computer in `localStorage`, not in the project |
 | `src-tauri/src/lib.rs` | Command registration and managed state |

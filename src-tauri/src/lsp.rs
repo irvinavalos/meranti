@@ -299,6 +299,32 @@ fn outline_items(symbols: &Value) -> Vec<OutlineItem> {
     out
 }
 
+/// Where something is in the project. Lines count from 1.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Target {
+    pub file: String,
+    pub line: u32,
+}
+
+/// Leaves out anything outside the project.
+fn target(root: &Path, answer: &Value) -> Option<Target> {
+    let first = answer.get(0).unwrap_or(answer);
+    let path = Url::parse(first["uri"].as_str()?).ok()?.to_file_path().ok()?;
+    let file = path.strip_prefix(root).ok()?.to_str()?.to_string();
+    project::resolve(root, &file).ok()?;
+    Some(Target { file, line: first["range"]["start"]["line"].as_u64()? as u32 + 1 })
+}
+
+fn hover_text(answer: &Value) -> Option<String> {
+    let contents = &answer["contents"];
+    let mut text = contents["value"].as_str()?.to_string();
+    if contents["kind"] == "markdown" {
+        text = text.replace(['*', '`'], "").replace("\\", "");
+    }
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
 fn program(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app.path().resource_dir().map_err(|e| e.to_string())?.join("binaries/texlab"))
 }
@@ -329,6 +355,37 @@ pub fn outline(
 ) -> Result<Vec<OutlineItem>, String> {
     let symbols = lsp.ask(&program(&app)?, &project.root()?, &path, &text, "textDocument/documentSymbol", json!({}))?;
     Ok(outline_items(&symbols))
+}
+
+/// Where the label, citation or file at a place is defined. Counts like `complete`.
+#[tauri::command(async)]
+pub fn definition(
+    app: AppHandle,
+    project: State<'_, ProjectState>,
+    lsp: State<'_, LspState>,
+    path: String,
+    text: String,
+    line: u32,
+    column: u32,
+) -> Result<Option<Target>, String> {
+    let at = json!({"position": {"line": line, "character": column}});
+    let root = project.root()?;
+    Ok(target(&root, &lsp.ask(&program(&app)?, &root, &path, &text, "textDocument/definition", at)?))
+}
+
+/// A few words about the label or citation at a place.
+#[tauri::command(async)]
+pub fn hover(
+    app: AppHandle,
+    project: State<'_, ProjectState>,
+    lsp: State<'_, LspState>,
+    path: String,
+    text: String,
+    line: u32,
+    column: u32,
+) -> Result<Option<String>, String> {
+    let at = json!({"position": {"line": line, "character": column}});
+    Ok(hover_text(&lsp.ask(&program(&app)?, &project.root()?, &path, &text, "textDocument/hover", at)?))
 }
 
 #[tauri::command(async)]
@@ -399,6 +456,39 @@ mod tests {
         assert!(has(&refs, "sec:first") && !has(&refs, "sec:unsaved"));
 
         assert!(lsp.ask(&texlab(), &root, "../x.tex", "", "textDocument/completion", json!({})).is_err());
+    }
+
+    #[test]
+    #[ignore]
+    fn finds_and_describes_what_a_command_points_to() {
+        let (_d, root) = project(&[
+            ("main.tex", MAIN),
+            ("one.tex", "Text\n\\section{First}\\label{sec:first}\n"),
+            ("two.tex", ""),
+            ("refs.bib", "\n@book{knuth84, author={Donald Knuth}, title={The TeXbook}, year=1984}\n"),
+        ]);
+        let lsp = LspState::default();
+        let ask = |method: &str, path: &str, text: &str| {
+            let at = json!({"position": {"line": 0, "character": text.len() - 2}});
+            lsp.ask(&texlab(), &root, path, text, method, at).unwrap()
+        };
+        let goes = |text: &str| target(&root, &ask("textDocument/definition", "two.tex", text)).map(|t| (t.file, t.line));
+        assert_eq!(goes("\\ref{sec:first}"), Some(("one.tex".into(), 2)));
+        assert_eq!(goes("\\cite{knuth84}"), Some(("refs.bib".into(), 2)));
+        assert_eq!(goes("\\ref{missing}"), None);
+        let about = hover_text(&ask("textDocument/hover", "two.tex", "\\cite{knuth84}")).unwrap();
+        assert!(about.contains("Knuth") && about.contains("The TeXbook"), "{about}");
+    }
+
+    #[test]
+    fn never_points_outside_the_project() {
+        let (_d, root) = project(&[("main.tex", MAIN)]);
+        let at = |uri: String| target(&root, &json!([{"uri": uri, "range": {"start": {"line": 0}}}]));
+        assert_eq!(at("file:///etc/passwd".into()), None);
+        let inside = Url::from_file_path(root.join("main.tex")).unwrap().to_string();
+        assert_eq!(at(inside), Some(Target { file: "main.tex".into(), line: 1 }));
+        assert_eq!(target(&root, &json!([])), None);
+        assert_eq!(target(&root, &Value::Null), None);
     }
 
     #[test]

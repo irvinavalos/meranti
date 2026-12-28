@@ -90,6 +90,8 @@ pub fn run() {
             git::git_set_identity,
             lsp::complete,
             lsp::outline,
+            lsp::definition,
+            lsp::hover,
             lsp::release_text,
             synctex::source_to_pdf,
             synctex::pdf_to_source,

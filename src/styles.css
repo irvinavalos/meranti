@@ -255,6 +255,30 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 @keyframes fade { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
 .zoom { min-width: 40px; text-align: center; color: var(--faint); }
 
+/* Where the cursor is */
+.crumbs { flex: none; display: flex; align-items: center; gap: 4px; height: 28px; padding: 4px 16px 0 10px; overflow: hidden; color: var(--faint); font-size: 12px; white-space: nowrap; }
+.crumbs > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.crumbs .icon { flex: none; opacity: 0.7; }
+.crumbs span, .crumbs button { padding: 0 4px; }
+.crumbs button { border: 0; border-radius: 5px; }
+.crumbs button:hover { color: var(--text); }
+.crumbs button:last-child { color: var(--text); }
+
+/* The palette opens near the top, so that its field stays put while the list below it changes. */
+dialog.palette { width: min(620px, calc(100vw - 40px)); max-height: none; margin-top: 12vh; background: var(--raised); }
+dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
+.palette > input:not([type="checkbox"]) { width: 100%; padding: 15px 20px; font-size: 15px; background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+.palette > input:not([type="checkbox"]):focus-visible { outline: none; }
+.palette ul { max-height: min(400px, 52vh); padding: 6px; overflow: auto; }
+.palette .row { gap: 8px; min-height: 32px; padding: 0 12px; cursor: pointer; }
+.palette .row[aria-selected="true"] { background: var(--active); color: var(--strong); }
+.palette .row > .icon { color: var(--faint); }
+.palette mark { background: none; color: var(--accent); font-weight: 600; }
+.palette .where { font-size: 12px; }
+.palette .note { margin: 0; padding: 10px 20px 14px; }
+.palette .tips { display: flex; gap: 2px; margin: 0; padding: 6px 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--faint); }
+.palette .tips button { padding: 2px 8px; }
+
 /* Problems */
 .problems { flex: none; height: 210px; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
 .problems .bar { height: 40px; border: 0; }

@@ -246,6 +246,12 @@ export const api = {
   complete: (path: string, text: string, line: number, column: number) =>
     invoke<Completion[]>("complete", { path, text, line, column }),
   outline: (path: string, text: string) => invoke<OutlineItem[]>("outline", { path, text }),
+  /** Where the label, citation or file at a place is defined, if it is in the project. */
+  definition: (path: string, text: string, line: number, column: number) =>
+    invoke<SourceSpot | null>("definition", { path, text, line, column }),
+  /** A few words about the label or citation at a place. */
+  hover: (path: string, text: string, line: number, column: number) =>
+    invoke<string | null>("hover", { path, text, line, column }),
   /** Forget edited text passed to `complete` or `outline`; the file on disk counts again. */
   releaseText: (path: string) => invoke<void>("release_text", { path }),
   startupProject: () => invoke<string | null>("startup_project"),

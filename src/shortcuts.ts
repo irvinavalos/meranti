@@ -9,6 +9,11 @@ interface Shortcut {
 
 export const SHORTCUTS = {
   compile: { keys: ["Ctrl+S", "Ctrl+Enter"], what: "Save and compile", group: "Project" },
+  goToFile: { keys: ["Ctrl+P"], what: "Go to a file", group: "Project" },
+  commands: { keys: ["Ctrl+Shift+P"], what: "Find any command", group: "Project" },
+  nextTab: { keys: ["Ctrl+Tab", "Ctrl+PageDown"], what: "Next tab", group: "Project" },
+  previousTab: { keys: ["Ctrl+Shift+Tab", "Ctrl+PageUp"], what: "Previous tab", group: "Project" },
+  toggleSide: { keys: ["Ctrl+B"], what: "Show or hide the side panel", group: "Project" },
   open: { keys: ["Ctrl+O"], what: "Open a folder", group: "Project" },
   closeTab: { keys: ["Ctrl+W"], what: "Close the tab", group: "Project" },
   settings: { keys: ["Ctrl+,"], what: "Settings", group: "Project" },
@@ -19,6 +24,10 @@ export const SHORTCUTS = {
   fileMenu: { keys: ["Shift+F10", "ContextMenu"], what: "More actions", group: "File list" },
 
   findCursor: { keys: ["Ctrl+J"], what: "Show the cursor's line in the PDF", group: "Editor" },
+  definition: { keys: ["F12"], what: "Go to the label, reference or file at the cursor (or Ctrl+click)", group: "Editor" },
+  back: { keys: ["Alt+Left"], what: "Go back to where the cursor was", group: "Editor" },
+  forward: { keys: ["Alt+Right"], what: "Go forward again", group: "Editor" },
+  goToHeading: { keys: ["Ctrl+Shift+O"], what: "Go to a heading", group: "Editor" },
   nextProblem: { keys: ["F8"], what: "Next problem", group: "Editor" },
   previousProblem: { keys: ["Shift+F8"], what: "Previous problem", group: "Editor" },
   // From here to the next group, CodeMirror's own keys.
@@ -52,12 +61,16 @@ export type ShortcutId = keyof typeof SHORTCUTS;
 
 type Pressed = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">;
 
+/** What the browser calls them. Some systems call Shift+Tab by its own name. */
+const KEY_NAMES: Record<string, string> = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Up", ArrowDown: "Down", ISO_Left_Tab: "Tab" };
+
 export function matches(e: Pressed, id: ShortcutId): boolean {
+  const pressed = (KEY_NAMES[e.key] ?? e.key).toLowerCase();
   return SHORTCUTS[id].keys.some((combo) => {
     const parts = combo.split("+");
     const key = parts.pop()!;
     return (
-      e.key.toLowerCase() === key.toLowerCase() &&
+      pressed === key.toLowerCase() &&
       (e.ctrlKey || e.metaKey) === parts.includes("Ctrl") &&
       e.shiftKey === parts.includes("Shift") &&
       e.altKey === parts.includes("Alt")

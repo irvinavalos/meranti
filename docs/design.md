@@ -10,13 +10,13 @@
 ## Interface
 - The document is the focus: quiet chrome, neutral greys, one accent colour (from the theme), no decoration.
 - Modern and minimal: the editor and PDF are rounded panels on a quiet background. Separate things with space first, a line only where text would run together.
-- An icon bar at the left edge switches the side panel; Compile is at the right end of the tabs; the status bar has only the branch, problems and live compile. Choices made once belong in the settings.
+- An icon bar at the left edge switches the side panel; Compile is at the right end of the tabs; breadcrumbs below them say where the cursor is; the status bar has only the branch, problems and live compile. Choices made once belong in the settings.
 - The default fonts are bundled: Inter for the interface, JetBrains Mono for text, without joined letters. The few sizes, corners and spaces are listed at the top of `src/styles.css`; use those.
 - Files on the left, editor and PDF sharing the rest.
 - Icons are drawn in `src/Icon.tsx`, never text symbols. Hover and selection in lists are grey; the accent marks what is current or the main action.
 - Keep the last good result visible (PDF, scroll position, zoom); never flash or blank on rebuild.
 - Never interrupt typing with a dialog. Dialogs are for possible data loss, and their buttons name the action ("Discard changes", not "OK").
 - Errors say what happened and what to do next, in plain words, with raw output one click away.
-- Every action is reachable by keyboard; icon-only buttons need an `aria-label`.
+- Every action is reachable by keyboard, and every one without a row or button of its own by the palette; icon-only buttons need an `aria-label`.
 - Follows the system light/dark setting, unless the user chose one.
 - Looks are the user's choice: themes, fonts and sizes. A theme sets the variables in `src/themes.ts`; anything else gets its colour from those, never a fixed one. Built-in themes work in light and dark, and a test keeps their text readable (contrast of 4.5).
