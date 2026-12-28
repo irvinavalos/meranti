@@ -26,7 +26,7 @@ Not built: creating/renaming/deleting files in the UI (`create_file` exists in R
 ## 4. Everyday git (`src-tauri/src/git/`, `src/git/`)
 - [x] Status: a Git tab beside the file list. A project's own hooks, filters and helpers stay off until allowed.
 - [x] Stage by file (a tick per file), commit, start a repository, ask for name and email
-- [ ] Diff
+- [x] Diff: click a changed file. Changed words are marked inside the line.
 - [ ] Stage by hunk
 - [ ] Branches
 - [ ] Fetch, pull, push

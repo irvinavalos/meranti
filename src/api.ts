@@ -109,6 +109,22 @@ export interface GitStatus {
   allowed: boolean;
 }
 
+/** Which two versions of a file to compare. */
+export type DiffSource =
+  /** From what is staged to the file on disk. */
+  | { kind: "unstaged" }
+  /** From the last commit to what is staged. */
+  | { kind: "staged" };
+
+export interface FileDiff {
+  /** Null if the file is new. */
+  old: string | null;
+  /** Null if the file was deleted. */
+  new: string | null;
+  /** Not text, or too large to show; both versions are null. */
+  binary: boolean;
+}
+
 export const api = {
   compile: () => invoke<CompileResult>("compile"),
   cancelCompile: () => invoke<void>("cancel_compile"),
@@ -143,5 +159,8 @@ export const api = {
   gitUnstage: (paths: string[]) => invoke<void>("git_unstage", { paths }),
   gitCommit: (message: string) => invoke<void>("git_commit", { message }),
   gitSetIdentity: (name: string, email: string) => invoke<void>("git_set_identity", { name, email }),
+  /** Null if there is no change in the text. `from` is a renamed file's earlier path. */
+  gitDiff: (source: DiffSource, path: string, from: string | null) =>
+    invoke<FileDiff | null>("git_diff", { source, path, from }),
   onFilesChanged: (cb: () => void) => listen("files-changed", cb),
 };

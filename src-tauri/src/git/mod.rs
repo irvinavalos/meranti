@@ -1,6 +1,7 @@
 //! Everyday git, through the system's `git`.
 
 mod commit;
+mod diff;
 mod run;
 mod status;
 
@@ -10,6 +11,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 
 use crate::project::{self, ProjectState};
+use diff::{FileDiff, Source};
 use run::{Repo, Result};
 use status::GitStatus;
 
@@ -87,6 +89,15 @@ pub fn git_commit(app: AppHandle, project: State<'_, ProjectState>, state: State
 pub fn git_set_identity(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, name: String, email: String) -> Result<()> {
     let _writing = state.writing.lock().map_err(|e| e.to_string())?;
     commit::set_identity(&repo(&app, &project)?, &name, &email)
+}
+
+/// Null if there is no change in the text. `from` is a renamed file's earlier path.
+#[tauri::command(async)]
+pub fn git_diff(app: AppHandle, project: State<'_, ProjectState>, source: Source, path: String, from: Option<String>) -> Result<Option<FileDiff>> {
+    let repo = repo(&app, &project)?;
+    let file = project::resolve(&project.root()?, &path)?;
+    let from = from.map(|f| in_repo(&repo, &project, &[f])).transpose()?.map(|mut f| f.remove(0));
+    diff::diff(&repo, &source, &format!("{}{path}", repo.prefix), from.as_deref(), &file)
 }
 
 #[cfg(test)]

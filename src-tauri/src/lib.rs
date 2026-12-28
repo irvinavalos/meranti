@@ -30,6 +30,7 @@ pub fn run() {
             git::git_stage,
             git::git_unstage,
             git::git_commit,
+            git::git_diff,
             git::git_set_identity,
             lsp::complete,
             lsp::outline,

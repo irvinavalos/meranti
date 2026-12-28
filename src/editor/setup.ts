@@ -89,8 +89,26 @@ export function docText(state: EditorState): string {
   return state.sliceDoc();
 }
 
+const isTexFile = (path: string) => /\.(tex|sty|cls|ltx|bib)$/i.test(path);
+
+/** Looks like the editor, for text that is only read. */
+export function readOnlySetup(path: string): Extension {
+  return [
+    // Lines end at \n alone, so a \r stays part of its line and offsets match the file.
+    EditorState.lineSeparator.of("\n"),
+    EditorState.readOnly.of(true),
+    lineNumbers(),
+    drawSelection(),
+    EditorView.lineWrapping,
+    isTexFile(path) ? StreamLanguage.define(stex) : [],
+    syntaxHighlighting(highlight),
+    keymap.of([...defaultKeymap, ...searchKeymap]),
+    theme,
+  ];
+}
+
 export function createEditorState(path: string, text: string, extra: Extension): EditorState {
-  const isTex = /\.(tex|sty|cls|ltx|bib)$/i.test(path);
+  const isTex = isTexFile(path);
   return EditorState.create({
     doc: text,
     extensions: [

@@ -8,6 +8,7 @@ import { Divider } from "./Divider";
 import { showProblems as markProblems } from "./editor/problems";
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
+import { DiffView } from "./git/DiffView";
 import { GitPanel } from "./git/GitPanel";
 import { useGit } from "./git/useGit";
 import { DEFAULT_SIZES, MIN_SIDE, fitPanes, isSizes } from "./layout";
@@ -43,6 +44,8 @@ export default function App() {
   const [outline, setOutline] = useState<OutlineItem[] | null>(null);
   const [showOutline, setShowOutline] = usePref("outline", true, isBoolean);
   const [sideTab, setSideTab] = usePref<SideTab>("side.tab", "files", isSideTab);
+  /** Changed file whose changes are shown in place of the editor. */
+  const [diff, setDiff] = useState<string | null>(null);
   const [showProblems, setShowProblems] = useState(false);
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
@@ -62,6 +65,8 @@ export default function App() {
   const problems = useRef<readonly Diagnostic[]>([]);
   const liveRef = useRef(live);
   liveRef.current = live;
+  const diffRef = useRef(diff);
+  diffRef.current = diff;
   const projectRef = useRef(project);
   projectRef.current = project;
   const liveTimer = useRef(0);
@@ -146,6 +151,7 @@ export default function App() {
   const show = useCallback((path: string | null) => {
     const v = view.current;
     if (!v) return;
+    setDiff(null);
     const prev = activeRef.current && buffers.current.get(activeRef.current);
     if (prev) prev.state = v.state;
     if (path !== activeRef.current) setOutline(null);
@@ -285,6 +291,14 @@ export default function App() {
       }
     },
     [fail, saveAllAndCompile],
+  );
+
+  /** Git compares files on disk, so unsaved edits go there first. */
+  const openDiff = useCallback(
+    async (path: string) => {
+      if (await saveAll()) setDiff(path);
+    },
+    [saveAll],
   );
 
   const jumpTo = useCallback(
@@ -497,6 +511,7 @@ export default function App() {
       } else if (key === "s" || key === "enter") void saveAllAndCompile();
       else if (key === "j") void showInPdf();
       else if (key === "o") void pickProject();
+      else if (key === "w" && diffRef.current) show(activeRef.current);
       else if (key === "w" && activeRef.current) void closeTab(activeRef.current);
       else return;
       e.preventDefault();
@@ -505,7 +520,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, pickProject, saveAllAndCompile, setSideTab, showInPdf]);
+  }, [closeTab, pickProject, saveAllAndCompile, setSideTab, show, showInPdf]);
 
   const errors = result?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
   const warnings = result?.diagnostics.filter((d) => d.severity === "warning").length ?? 0;
@@ -537,7 +552,7 @@ export default function App() {
           </div>
         )}
         {project && sideTab === "git" ? (
-          <GitPanel git={git} active={active} onOpen={openFile} />
+          <GitPanel git={git} active={diff} onOpen={(p) => void openDiff(p)} />
         ) : (
           <>
             <FileTree entries={tree} active={active} dirty={dirty} onOpen={openFile} />
@@ -555,7 +570,7 @@ export default function App() {
       <main className="center">
         <div className="bar tabs">
           {tabs.map((p) => (
-            <span key={p} className={"tab" + (p === active ? " active" : "")}>
+            <span key={p} className={"tab" + (p === active && !diff ? " active" : "")}>
               <button onClick={() => show(p)} title={p}>
                 {p.split("/").pop()}
                 {dirty.has(p) && <span className="dot" title="Unsaved changes" />}
@@ -563,6 +578,12 @@ export default function App() {
               <button aria-label={`Close ${p}`} onClick={() => void closeTab(p)}>×</button>
             </span>
           ))}
+          {diff && (
+            <span className="tab active">
+              <button title={diff}>Changes in {diff.split("/").pop()}</button>
+              <button aria-label="Close changes" onClick={() => show(activeRef.current)}>×</button>
+            </span>
+          )}
         </div>
         {message && (
           <p className="notice error" role="alert">
@@ -570,11 +591,12 @@ export default function App() {
             <button onClick={() => setMessage(null)}>Dismiss</button>
           </p>
         )}
-        <div className="editor" ref={host} hidden={!active} />
+        <div className="editor" ref={host} hidden={!active || diff !== null} />
+        {diff && <DiffView key={diff} path={diff} git={git} onEdit={() => void openFile(diff)} />}
         {showProblems && result && (
           <ProblemsPanel result={result} onJump={(d) => void jumpTo(d)} onClose={() => setShowProblems(false)} />
         )}
-        {!active && (
+        {!active && !diff && (
           <div className="empty">
             {project ? (
               <p>Choose a file on the left to start editing.</p>
