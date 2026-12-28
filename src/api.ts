@@ -31,6 +31,8 @@ export interface CompileResult {
   hint: string | null;
   /** Whether having downloaded common packages might have helped. */
   offerPackages: boolean;
+  /** False if a quick build changed numbering that this PDF doesn't show yet. */
+  settled: boolean;
 }
 
 export interface PackagesProgress {
@@ -212,7 +214,8 @@ export type Resolution =
   | { kind: "disk" };
 
 export const api = {
-  compile: () => invoke<CompileResult>("compile"),
+  /** `quick` does a single pass after an earlier build; numbering can be a step behind. */
+  compile: (quick: boolean) => invoke<CompileResult>("compile", { quick }),
   cancelCompile: () => invoke<void>("cancel_compile"),
   /** Takes minutes. `failed` names what couldn't be downloaded. */
   downloadPackages: () => invoke<{ cancelled: boolean; failed: string[] }>("download_packages"),

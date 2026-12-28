@@ -3,6 +3,7 @@
 mod log;
 pub mod packages;
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -48,6 +49,8 @@ pub struct CompileResult {
     pub hint: Option<String>,
     /// Whether having downloaded common packages might have helped.
     pub offer_packages: bool,
+    /// False if a quick build changed numbering that this PDF doesn't show yet.
+    pub settled: bool,
 }
 
 /// One build at a time; starting a build cancels the previous one.
@@ -63,6 +66,11 @@ struct Job<'a> {
     out: &'a Path,
     tools: &'a Path,
     source: &'a str,
+    /// Files in the project that an earlier build elsewhere made, and that
+    /// would be read in place of the ones in `out`.
+    leftovers: &'a [PathBuf],
+    /// Do a single pass with the files an earlier build left in `out`.
+    quick: bool,
 }
 
 trait Engine {
@@ -108,10 +116,22 @@ struct TexLive;
 impl Engine for Tectonic {
     fn command(&self, job: &Job) -> Command {
         let mut cmd = tectonic(job.tools);
-        cmd.args(["-X", "compile", "--untrusted", "--synctex", "--keep-logs"])
+        cmd.args(["-X", "compile", "--synctex", "--keep-logs", "--keep-intermediates"])
             .args(["-Z", "continue-on-errors", "--outdir"])
-            .arg(job.out)
-            .arg(job.file);
+            .arg(job.out);
+        if job.quick {
+            // `--untrusted` would ignore the search path. Without it, running
+            // commands stays off unless asked for; a test covers that.
+            let mut search = std::ffi::OsString::from("search-path=");
+            search.push(job.out);
+            cmd.args(["--reruns", "0", "-Z"]).arg(search);
+            for file in job.leftovers {
+                cmd.arg("--hide").arg(file);
+            }
+        } else {
+            cmd.arg("--untrusted");
+        }
+        cmd.arg(job.file);
         cmd
     }
 
@@ -265,6 +285,29 @@ fn prepare_out_dir(root: &Path, engine: EngineKind) -> std::io::Result<PathBuf> 
     Ok(out)
 }
 
+/// What LaTeX writes in one pass and reads in the next.
+const CARRIED: &[&str] =
+    &["aux", "bbl", "bcf", "toc", "lof", "lot", "loa", "lol", "out", "brf", "nav", "snm", "ind", "gls", "acr"];
+
+/// The carried files below `out`, by path relative to it.
+fn carried(out: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    fn walk(dir: &Path, out: &Path, found: &mut BTreeMap<PathBuf, Vec<u8>>) {
+        for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = e.path();
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
+                walk(&path, out, found);
+            } else if path.extension().and_then(|x| x.to_str()).is_some_and(|x| CARRIED.contains(&x))
+                && let (Ok(name), Ok(text)) = (path.strip_prefix(out), fs::read(&path))
+            {
+                found.insert(name.to_path_buf(), text);
+            }
+        }
+    }
+    let mut found = BTreeMap::new();
+    walk(out, out, &mut found);
+    found
+}
+
 fn kill_tree(child: &mut Child) {
     // latexmk and tectonic start helpers, so signal the whole group.
     #[cfg(unix)]
@@ -324,7 +367,9 @@ fn project_path(root: &Path, dir: &Path, file: &str) -> Option<String> {
     Some(path.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/"))
 }
 
-fn build(root: &Path, tools: &Path, cancel: &AtomicBool) -> Result<CompileResult, String> {
+/// A quick build does one pass, if an earlier build left something to go on.
+/// Its numbering can be one step behind; a full build starts from nothing.
+fn build(root: &Path, tools: &Path, cancel: &AtomicBool, quick: bool) -> Result<CompileResult, String> {
     let settings = load_settings(root)?;
     let main = match settings.main {
         Some(m) => m,
@@ -346,8 +391,13 @@ fn build(root: &Path, tools: &Path, cancel: &AtomicBool) -> Result<CompileResult
         EngineKind::Tectonic => &Tectonic,
         EngineKind::Texlive => &TexLive,
     };
+    let quick = quick && settings.engine == EngineKind::Tectonic && out.join(format!("{stem}.aux")).exists();
+    let before = if quick { carried(&out) } else { BTreeMap::new() };
+    let leftovers: Vec<PathBuf> = before.keys().filter(|f| dir.join(f).exists()).cloned().collect();
     let mut cmd = engine.command(&Job {
         file,
+        leftovers: &leftovers,
+        quick,
         out: &out,
         tools,
         source: &String::from_utf8_lossy(&source),
@@ -370,8 +420,11 @@ fn build(root: &Path, tools: &Path, cancel: &AtomicBool) -> Result<CompileResult
             millis,
             hint: None,
             offer_packages: false,
+            settled: true,
         });
     };
+
+    let settled = !quick || carried(&out) == before;
 
     let modified = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();
     // A log older than this run describes a previous one. latexmk skips
@@ -387,6 +440,10 @@ fn build(root: &Path, tools: &Path, cancel: &AtomicBool) -> Result<CompileResult
     let mut diagnostics = engine.diagnostics(&output, &tex_log);
     for d in &mut diagnostics {
         d.file = d.file.as_deref().and_then(|f| project_path(root, dir, f));
+    }
+    if quick {
+        // `settled` says so already.
+        diagnostics.retain(|d| !d.message.contains("Rerun to get"));
     }
     diagnostics.sort_by_key(|d| match d.severity {
         Severity::Error => 0,
@@ -416,6 +473,7 @@ fn build(root: &Path, tools: &Path, cancel: &AtomicBool) -> Result<CompileResult
         millis,
         hint,
         offer_packages,
+        settled,
     })
 }
 
@@ -428,6 +486,7 @@ pub fn compile(
     app: AppHandle,
     project: State<'_, ProjectState>,
     state: State<'_, CompileState>,
+    quick: bool,
 ) -> Result<CompileResult, String> {
     let root = project.root()?;
     let tools = tools(&app)?;
@@ -438,7 +497,7 @@ pub fn compile(
         *current = mine.clone();
     }
     let _turn = state.running.lock().unwrap_or_else(|e| e.into_inner());
-    build(&root, &tools, &mine)
+    build(&root, &tools, &mine, quick)
 }
 
 #[tauri::command]
@@ -475,7 +534,7 @@ mod tests {
         let (dir, root) = sample(name);
         store_settings(&root, &Settings { engine, main: None }).unwrap();
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
-        build(&root, &tools, &AtomicBool::new(false)).unwrap();
+        build(&root, &tools, &AtomicBool::new(false), false).unwrap();
         (dir, root)
     }
 
@@ -497,7 +556,7 @@ mod tests {
         let (_d, root) = sample(name);
         store_settings(&root, &Settings { engine, main: None }).unwrap();
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
-        build(&root, &tools, &AtomicBool::new(false)).unwrap()
+        build(&root, &tools, &AtomicBool::new(false), false).unwrap()
     }
 
     // The engine tests need the real tools (and, the first time, a network):
@@ -537,6 +596,53 @@ mod tests {
                 "{engine:?}"
             );
             assert!(at(Severity::Warning).contains(&("main.tex".into(), Some(5))), "{engine:?}: {:?}", r.diagnostics);
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn quick_builds_continue_from_the_last_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
+        let go = |quick| build(&root, &tools, &AtomicBool::new(false), quick).unwrap();
+        let write = |body: &str| {
+            let text = format!("\\documentclass{{article}}\\begin{{document}}{body}\\end{{document}}");
+            fs::write(root.join("main.tex"), text).unwrap();
+        };
+        let undefined = |r: &CompileResult| r.diagnostics.iter().any(|d| d.message.contains("undefined"));
+        // Left by another program, and wrong.
+        fs::write(root.join("main.aux"), "\\relax\n").unwrap();
+        write("\\section{A}\\label{a} \\ref{a}");
+        assert!(go(true).settled, "without an earlier build it is a full one");
+
+        write("\\section{A}\\label{a} \\ref{a} more");
+        let r = go(true);
+        assert!(r.pdf.is_some() && r.settled && !undefined(&r), "{:?}", r.diagnostics);
+
+        write("\\section{A}\\label{a} \\ref{a} \\section{B}\\label{b} \\ref{b}");
+        let r = go(true);
+        assert!(!r.settled && undefined(&r), "{:?}", r.diagnostics);
+        let r = go(true);
+        assert!(r.settled && !undefined(&r), "{:?}", r.diagnostics);
+    }
+
+    #[test]
+    #[ignore]
+    fn no_build_runs_commands() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
+        let trap = root.join("ran");
+        let (a, b) = (trap.display(), trap.display());
+        let text = format!(
+            "\\documentclass{{article}}\\begin{{document}}\\immediate\\write18{{touch {a}}}\\openin5=\"|touch {b}\" x\\end{{document}}"
+        );
+        fs::write(root.join("main.tex"), text).unwrap();
+        for quick in [false, true] {
+            let r = build(&root, &tools, &AtomicBool::new(false), quick).unwrap();
+            assert!(r.pdf.is_some(), "{}", r.log);
+            assert!(!trap.exists(), "quick: {quick}");
         }
     }
 

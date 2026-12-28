@@ -31,7 +31,8 @@
 - Can't include some EPS images (no Ghostscript), and lacks the line-breaking data that Korean and similar packages ask for. `beyond_tectonic` explains both.
 - When XeTeX or xdvipdfmx gives up, the reason is on the `caused by:` line after the error.
 - A warning may have its text on the next line. Font sizes are reported as warnings; `is_chatter` drops them.
-- Always runs BibTeX and reruns TeX, even with `--keep-intermediates` and the old files on its search path, so that alone saves no time.
+- Quick builds keep the `.aux`, `.bbl` and similar files (`--keep-intermediates`) and read them back through `-Z search-path` with `--reruns 0`. `--untrusted` silently ignores the search path, so quick builds leave it out; shell escape is off by default, and `no_build_runs_commands` checks that.
+- Files beside the source win over the search path, so leftovers of other programs, such as `main.bbl`, are passed to `--hide`.
 - With no cache and no network it panics with "this bundle isn't cached".
 
 ## biber

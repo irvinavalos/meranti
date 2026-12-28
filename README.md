@@ -59,7 +59,9 @@ Hooks, filters and other programs that came with a project stay switched off unt
   because they can run arbitrary code.
 
 The built-in engine can't include some EPS images or typeset languages such as Korean with their usual packages;
-use TeX Live for those. A document of hundreds of pages takes it about a minute each time.
+use TeX Live for those. A document of hundreds of pages takes it
+about a minute. Live compile is quicker, as it continues from the last build; the status bar says when references
+may be out of date, and Compile brings them up to date.
 
 The choice is stored per project in `underleaf.toml`. Build output goes to `.underleaf/`,
 which git ignores automatically.

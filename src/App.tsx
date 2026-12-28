@@ -26,6 +26,8 @@ import { usePackages } from "./usePackages";
 
 /** How long typing must pause before a live compile. */
 const LIVE_DELAY = 800;
+/** Live compile does quick builds once a full one takes longer than this. */
+const SLOW_BUILD = 3000;
 const OUTLINE_DELAY = 400;
 
 interface Buffer {
@@ -258,12 +260,17 @@ export default function App() {
   );
 
   const buildId = useRef(0);
+  /** Whether the last full build took long. */
+  const slow = useRef(false);
+  /** `quiet` is for builds the user didn't ask for. */
   const compile = useCallback(async (quiet = false) => {
     const id = ++buildId.current;
     setCompiling(true);
     try {
-      const r = await api.compile();
+      const quick = quiet && slow.current;
+      const r = await api.compile(quick);
       if (id !== buildId.current || r.cancelled) return;
+      if (!quick) slow.current = r.millis > SLOW_BUILD;
       setResult(r);
       setProblems(r.diagnostics);
       // Half-typed commands are often errors; don't open a panel over them.
@@ -882,6 +889,11 @@ export default function App() {
                     {result.pdf ? `${(result.millis / 1000).toFixed(1)} s` : "No PDF made"}
                   </button>
                 )
+              )}
+              {!compiling && result && !result.settled && (
+                <button title={tip("Compile fully to update them", "compile")} onClick={() => void saveAllAndCompile()}>
+                  References and page numbers may be out of date
+                </button>
               )}
             </span>
           )}
