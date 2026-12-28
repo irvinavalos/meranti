@@ -13,7 +13,7 @@ Offline desktop LaTeX IDE (Tauri 2: Rust + React/TS) with a built-in engine and,
 - UI unit tests: `pnpm test`
 - Debug app: `pnpm tauri build --debug --no-bundle`, then `src-tauri/target/debug/underleaf <folder>`
 - Fresh clone: `pnpm install && pnpm fetch-tools`
-- See and drive the real app: `tools/ui-test/ui` (start / do / shot / log / stop). Never launch it on the user's screen.
+- See and drive the real app: `tools/ui-test/ui` (start / restart / do / shot / log / stop). Never launch it on the user's screen.
 
 ## Rules
 - UI calls Rust only through `src/api.ts`. Every path from the UI goes through `project::resolve`.

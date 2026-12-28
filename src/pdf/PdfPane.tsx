@@ -8,6 +8,8 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 interface Props {
   /** Replaced with a new buffer whenever the PDF changes. */
   data: ArrayBuffer | null;
+  /** Stays mounted while hidden, so zoom and scroll position survive. */
+  hidden: boolean;
 }
 
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 3];
@@ -70,7 +72,7 @@ function Page({ doc, index, scale }: { doc: PDFDocumentProxy; index: number; sca
   );
 }
 
-export function PdfPane({ data }: Props) {
+export function PdfPane({ data, hidden }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   /** null fits the page to the pane. */
   const [fixed, setFixed] = useState<number | null>(null);
@@ -113,7 +115,8 @@ export function PdfPane({ data }: Props) {
       timer = window.setTimeout(async () => {
         const width = (await doc.getPage(1)).getViewport({ scale: 1 }).width;
         // offsetWidth ignores the scrollbar, so its appearance can't cause a loop.
-        if (!stale) setFit(Math.max(0.2, (el.offsetWidth - 40) / width));
+        // A hidden pane has no width; keep the last fit.
+        if (!stale && el.offsetWidth > 0) setFit(Math.max(0.2, (el.offsetWidth - 40) / width));
       }, 60);
     });
     observer.observe(el);
@@ -130,7 +133,7 @@ export function PdfPane({ data }: Props) {
   };
 
   return (
-    <section className="pdf" aria-label="PDF preview">
+    <section className="pdf" hidden={hidden} aria-label="PDF preview">
       <div className="bar">
         <span className="grow">{doc ? `${doc.numPages} page${doc.numPages === 1 ? "" : "s"}` : "PDF"}</span>
         <button aria-pressed={fixed === null} onClick={() => setFixed(null)}>Fit</button>

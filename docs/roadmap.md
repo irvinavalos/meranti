@@ -13,9 +13,9 @@ Not yet checked by hand in the real app: engine dropdown, Stop button, close-wit
 Not built: creating/renaming/deleting files in the UI (`create_file` exists in Rust only), choosing the main file in the UI, viewing images.
 
 ## 2.5 Preview layout and live compile
-- PDF position: left, right or hidden; remembered between sessions.
-- Draggable dividers between panes; sizes remembered.
-- Live compile switch: recompile shortly after typing stops. It must autosave, since engines read from disk. If a file changed on disk, pause instead of prompting mid-typing. A newer build already cancels the older one.
+- [x] PDF position: left, right or hidden; remembered between sessions.
+- [ ] Draggable dividers between panes; sizes remembered.
+- [ ] Live compile switch: recompile shortly after typing stops. It must autosave, since engines read from disk. If a file changed on disk, pause instead of prompting mid-typing. A newer build already cancels the older one.
 
 ## 3. LaTeX smarts
 - texlab over LSP, relayed by Rust (`src-tauri/src/lsp.rs`): completion for commands, citations, labels; outline. Bundle texlab in `scripts/fetch-tools.sh`.

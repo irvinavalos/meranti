@@ -1,4 +1,4 @@
-// vinput click X Y | dbl X Y | ctrlclick X Y | scroll X Y N | type TEXT | key [ctrl+][shift+]NAME | sleep MS  (chained)
+// vinput click X Y | dbl X Y | ctrlclick X Y | scroll X Y N | drag X1 Y1 X2 Y2 | type TEXT | key [ctrl+][shift+]NAME | sleep MS  (chained)
 use std::{io::Write, os::fd::AsFd, thread::sleep, time::Duration, fmt::Write as _};
 use wayland_client::{globals::{registry_queue_init, GlobalListContents}, protocol::{wl_registry, wl_seat, wl_pointer::{ButtonState, Axis}}, Connection, Dispatch, QueueHandle, delegate_noop};
 use wayland_protocols_wlr::virtual_pointer::v1::client::{zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1 as PM, zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1 as P};
@@ -31,6 +31,10 @@ fn main(){
       for _ in 0..(if op=="dbl"{2}else{1}){ p.button(t,0x110,ButtonState::Pressed); p.frame(); fl(30); t+=30; p.button(t,0x110,ButtonState::Released); p.frame(); fl(40); t+=40; }
       if op=="ctrlclick"{k.key(t,n as u32+1,0);k.modifiers(0,0,0,0);fl(30)} }
     "scroll"=>{ p.motion_absolute(t,num(&a[i+1]),num(&a[i+2]),1400,900);p.frame();fl(50); p.axis(t,Axis::VerticalScroll,a[i+3].parse().unwrap());p.frame();fl(200);t+=200;i+=4;}
+    "drag"=>{ let v:Vec<u32>=a[i+1..i+5].iter().map(num).collect(); i+=5;
+      p.motion_absolute(t,v[0],v[1],1400,900);p.frame();fl(80); p.button(t,0x110,ButtonState::Pressed);p.frame();fl(30);
+      for s in 1..=10i64 { let at=|a:u32,b:u32|(a as i64+(b as i64-a as i64)*s/10) as u32; t+=16; p.motion_absolute(t,at(v[0],v[2]),at(v[1],v[3]),1400,900);p.frame();fl(16); }
+      p.button(t,0x110,ButtonState::Released);p.frame();fl(80);t+=80;}
     "type"=>{ for c in a[i+1].chars(){ let code=match c{' '=>n-1,'\n'=>94,c=>c as usize-0x21} as u32+1; k.key(t,code,1);fl(12);k.key(t+10,code,0);fl(12);t+=24;} i+=2;}
     "key"=>{ let mut s=a[i+1].as_str(); let mut mo=0; loop{ if let Some(r)=s.strip_prefix("ctrl+"){s=r;mo|=4}else if let Some(r)=s.strip_prefix("shift+"){s=r;mo|=1}else{break} }
       let code=(NAMED.iter().position(|x|*x==s).map(|x|x+94).unwrap_or_else(||s.chars().next().unwrap() as usize-0x21)) as u32+1;

@@ -7,6 +7,7 @@ import { api, type CompileResult, type Diagnostic, type Engine, type Entry, type
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
 import { PdfPane } from "./pdf/PdfPane";
+import { isBoolean, isSide, usePref, type Side } from "./prefs";
 import { ProblemsPanel } from "./ProblemsPanel";
 
 interface Buffer {
@@ -27,6 +28,8 @@ export default function App() {
   const [compiling, setCompiling] = useState(false);
   const [result, setResult] = useState<CompileResult | null>(null);
   const [showProblems, setShowProblems] = useState(false);
+  const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
+  const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
 
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -84,6 +87,7 @@ export default function App() {
       try {
         if (/\.pdf$/i.test(path)) {
           setPdf({ path, data: await api.readBinary(path) });
+          setPdfShown(true);
           return;
         }
         if (!buffers.current.has(path)) {
@@ -100,7 +104,7 @@ export default function App() {
         fail(e);
       }
     },
-    [fail, makeState, refreshDirty, show],
+    [fail, makeState, refreshDirty, setPdfShown, show],
   );
 
   const save = useCallback(
@@ -334,7 +338,7 @@ export default function App() {
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   return (
-    <div className="app">
+    <div className={"app pdf-" + (pdfShown ? pdfSide : "hidden")}>
       <nav className="side" aria-label="Project files">
         <div className="bar">
           <strong className="grow">{project?.name ?? "Underleaf"}</strong>
@@ -364,34 +368,6 @@ export default function App() {
         {showProblems && result && (
           <ProblemsPanel result={result} onJump={(d) => void jumpTo(d)} onClose={() => setShowProblems(false)} />
         )}
-        {project && (
-          <footer className="bar status">
-            {compiling ? (
-              <button onClick={() => void api.cancelCompile()}>Stop</button>
-            ) : (
-              <button className="primary" title="Save and compile (Ctrl+S)" onClick={() => void saveAllAndCompile()}>
-                Compile
-              </button>
-            )}
-            <button className="grow left" disabled={!result} onClick={() => setShowProblems((s) => !s)}>
-              {compiling
-                ? "Compiling…"
-                : result
-                  ? `${count(errors, "error")}, ${count(warnings, "warning")} · ${(result.millis / 1000).toFixed(1)} s`
-                  : ""}
-            </button>
-            {settings && (
-              <select
-                aria-label="LaTeX engine"
-                value={settings.engine}
-                onChange={(e) => void changeSettings({ ...settings, engine: e.target.value as Engine })}
-              >
-                <option value="tectonic">Built-in engine</option>
-                <option value="texlive">TeX Live</option>
-              </select>
-            )}
-          </footer>
-        )}
         {!active && (
           <div className="empty">
             {project ? (
@@ -406,7 +382,48 @@ export default function App() {
           </div>
         )}
       </main>
-      <PdfPane data={pdf?.data ?? null} />
+      <PdfPane data={pdf?.data ?? null} hidden={!pdfShown} />
+      {project && (
+        <footer className="bar status">
+          {compiling ? (
+            <button onClick={() => void api.cancelCompile()}>Stop</button>
+          ) : (
+            <button className="primary" title="Save and compile (Ctrl+S)" onClick={() => void saveAllAndCompile()}>
+              Compile
+            </button>
+          )}
+          <button className="grow left" disabled={!result} onClick={() => setShowProblems((s) => !s)}>
+            {compiling
+              ? "Compiling…"
+              : result
+                ? `${count(errors, "error")}, ${count(warnings, "warning")} · ${(result.millis / 1000).toFixed(1)} s`
+                : ""}
+          </button>
+          <select
+            aria-label="PDF position"
+            value={pdfShown ? pdfSide : "hidden"}
+            onChange={(e) => {
+              const choice = e.target.value;
+              if (isSide(choice)) setPdfSide(choice);
+              setPdfShown(choice !== "hidden");
+            }}
+          >
+            <option value="left">PDF on left</option>
+            <option value="right">PDF on right</option>
+            <option value="hidden">PDF hidden</option>
+          </select>
+          {settings && (
+            <select
+              aria-label="LaTeX engine"
+              value={settings.engine}
+              onChange={(e) => void changeSettings({ ...settings, engine: e.target.value as Engine })}
+            >
+              <option value="tectonic">Built-in engine</option>
+              <option value="texlive">TeX Live</option>
+            </select>
+          )}
+        </footer>
+      )}
     </div>
   );
 }

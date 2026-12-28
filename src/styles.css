@@ -55,10 +55,19 @@ button:hover { background: var(--border); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 button.primary { background: var(--accent); color: var(--on-accent); padding: 7px 16px; }
 
-.app { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); height: 100vh; }
+.app { display: grid; height: 100vh; }
+.pdf-right { grid-template: "side center pdf" minmax(0, 1fr) "status status status" auto / 220px minmax(0, 1fr) minmax(0, 1fr); }
+.pdf-left { grid-template: "side pdf center" minmax(0, 1fr) "status status status" auto / 220px minmax(0, 1fr) minmax(0, 1fr); }
+.pdf-hidden { grid-template: "side center" minmax(0, 1fr) "status status" auto / 220px minmax(0, 1fr); }
+.side { grid-area: side; }
+.center { grid-area: center; }
+.pdf { grid-area: pdf; }
+.status { grid-area: status; }
 .side, .center, .pdf { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .side { background: var(--panel); border-right: 1px solid var(--border); }
-.pdf { background: var(--desk); border-left: 1px solid var(--border); }
+.pdf { background: var(--desk); }
+.pdf-right .pdf { border-left: 1px solid var(--border); }
+.pdf-left .pdf { border-right: 1px solid var(--border); }
 
 .bar {
   display: flex;

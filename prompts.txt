@@ -1,0 +1,11 @@
+Read docs/roadmap.md, then build milestone 2.5 (preview layout and live compile):
+1. PDF position: left, right or hidden, remembered between sessions
+2. Draggable dividers between the panes, sizes remembered
+3. A live compile on/off switch that autosaves and recompiles shortly after I stop typing
+
+Follow CLAUDE.md. Make one commit per step, check each one in the real app with
+tools/ui-test/ui, and update the roadmap as you go. You have my OK to commit to
+main and push to origin after each step, including the commits already waiting.
+
+When 2.5 is done, stop, tell me what changed and how to try it, and wait for my
+go-ahead before milestone 3.
