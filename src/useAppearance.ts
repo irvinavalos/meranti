@@ -1,0 +1,95 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { api, type Font } from "./api";
+import { remeasureEditors } from "./editor/setup";
+import { LINE_SPACINGS, isBoolean, isEditorSize, isLineSpacing, isString, isTheme, usePref, type LineSpacing, type Theme as Mode } from "./prefs";
+import { BUILT_IN, ownTheme, starterCss, type Theme } from "./themes";
+
+/** Everything about looks that the user can choose, applied to the page. */
+export function useAppearance() {
+  const [mode, setMode] = usePref<Mode>("theme", "system", isTheme);
+  const [themeId, setThemeId] = usePref("look", BUILT_IN[0].id, isString);
+  /** The CSS last applied, so that the user's own theme is there from the first moment. */
+  const [lastCss, setLastCss] = usePref("look.css", "", isString);
+  /** Null until they are read. */
+  const [own, setOwn] = useState<Theme[] | null>(null);
+  const [fonts, setFonts] = useState<Font[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  /** Empty for the theme's own fonts. */
+  const [uiFont, setUiFont] = usePref("font.ui", "", isString);
+  const [editorFont, setEditorFont] = usePref("font.editor", "", isString);
+  const [editorSize, setEditorSize] = usePref("editor.size", 14, isEditorSize);
+  const [spacing, setSpacing] = usePref<LineSpacing>("editor.spacing", "normal", isLineSpacing);
+  const [ligatures, setLigatures] = usePref("editor.ligatures", false, isBoolean);
+
+  useEffect(() => {
+    const load = () => void api.listThemes().then((found) => setOwn(found.map(ownTheme)), (e) => setError(String(e)));
+    load();
+    const un = api.onThemesChanged(load);
+    return () => void un.then((f) => f());
+  }, []);
+
+  const themes = useMemo(() => [...BUILT_IN, ...(own ?? [])], [own]);
+  const chosen = themes.find((t) => t.id === themeId);
+  const theme = chosen ?? BUILT_IN[0];
+  const css = chosen || own ? theme.css : lastCss;
+
+  useLayoutEffect(() => {
+    let style = document.getElementById("theme");
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "theme";
+      document.head.append(style); // After styles.css, so it wins.
+    }
+    // A file may set only some of the colours.
+    style.textContent = BUILT_IN[0].css + css;
+    setLastCss(css);
+    remeasureEditors();
+  }, [css, setLastCss]);
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = mode;
+    // Menus and dialogs are drawn by the system, not by the page.
+    getCurrentWindow().setTheme(mode === "system" ? null : mode).catch(console.error);
+  }, [mode]);
+
+  useLayoutEffect(() => {
+    const { style } = document.documentElement;
+    const font = (variable: string, name: string, fallback: string) =>
+      name ? style.setProperty(variable, `${JSON.stringify(name)}, ${fallback}`) : style.removeProperty(variable);
+    font("--sans", uiFont, "system-ui, sans-serif");
+    font("--mono", editorFont, "monospace");
+    style.setProperty("--editor-size", `${editorSize}px`);
+    style.setProperty("--editor-leading", String(LINE_SPACINGS[spacing]));
+    style.setProperty("--editor-ligatures", ligatures ? "normal" : "none");
+    remeasureEditors();
+  }, [editorFont, editorSize, ligatures, spacing, uiFont]);
+
+  const attempt = useCallback(async (job: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await job();
+    } catch (e) {
+      setError(String(e));
+    }
+  }, []);
+  const loadFonts = useCallback(() => void attempt(async () => setFonts(await api.listFonts())), [attempt]);
+  const newTheme = () =>
+    void attempt(async () => {
+      const name = await api.createTheme(starterCss(theme));
+      setOwn((await api.listThemes()).map(ownTheme));
+      setThemeId(`file:${name}`);
+      await api.openThemesFolder();
+    });
+  const openFolder = () => void attempt(api.openThemesFolder);
+
+  return {
+    mode, setMode, themes, theme, setThemeId, newTheme, openFolder, error,
+    /** The chosen theme's file, if that is gone. */
+    missing: !chosen && own ? themeId.replace(/^file:/, "") : null,
+    fonts, loadFonts, uiFont, setUiFont, editorFont, setEditorFont,
+    editorSize, setEditorSize, spacing, setSpacing, ligatures, setLigatures,
+  };
+}
+
+export type Appearance = ReturnType<typeof useAppearance>;

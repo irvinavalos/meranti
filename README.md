@@ -40,6 +40,15 @@ live compile. The engine and the PDF's side are in the settings.
 Right-click the file list to add, rename or remove files; removed files go to the trash.
 Drag the lines between panes to resize them; double-click one to reset it.
 
+## Looks
+
+The settings (Ctrl+,) have built-in themes, each for light and dark, and let you choose any installed font for the
+interface and for the editor, with its size, line spacing and ligatures.
+
+To make your own theme, choose **New theme from this one**. It creates a CSS file in
+`~/.config/io.github.irvinavalos.underleaf/themes/` and shows the folder. Edit the file in any editor; each save shows
+in Underleaf at once. The file lists the colours, and any other CSS works too. If your theme is only dark, add `color-scheme: dark;`. To share a theme, share the file.
+
 ## Git
 
 The Git panel uses your own keys and logins. Tick files, or open one and tick single changes, then describe

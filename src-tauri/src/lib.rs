@@ -1,3 +1,4 @@
+mod appearance;
 mod compile;
 mod git;
 mod lsp;
@@ -36,6 +37,7 @@ pub fn run() {
         .manage(project::ProjectState::default())
         .manage(compile::CompileState::default())
         .manage(compile::packages::PackagesState::default())
+        .manage(appearance::ThemeWatch::default())
         .manage(lsp::LspState::default())
         .manage(git::GitState::default())
         .invoke_handler(tauri::generate_handler![
@@ -48,6 +50,10 @@ pub fn run() {
             project::create_entry,
             project::rename_entry,
             project::trash_entry,
+            appearance::list_themes,
+            appearance::create_theme,
+            appearance::open_themes_folder,
+            appearance::list_fonts,
             compile::compile,
             compile::cancel_compile,
             compile::packages::download_packages,

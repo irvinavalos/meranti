@@ -26,8 +26,7 @@ import { completeFrom } from "./complete";
 const colours = EditorView.theme({
   "&.cm-focused": { outline: "none" },
   "&": { height: "100%", color: "var(--text)", backgroundColor: "var(--bg)" },
-  ".cm-scroller": { fontFamily: "var(--mono)", fontSize: "var(--editor-size)", lineHeight: "1.7", fontVariantLigatures: "none", letterSpacing: "0" },
-  // Joined letters would hide what is typed, such as --- for a dash.
+  ".cm-scroller": { fontFamily: "var(--mono)", fontSize: "var(--editor-size)", lineHeight: "var(--editor-leading)", fontVariantLigatures: "var(--editor-ligatures)", letterSpacing: "0" },
   ".cm-content": { caretColor: "var(--accent)", padding: "12px 0" },
   ".cm-line": { padding: "0 20px 0 4px" },
   ".cm-cursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },
@@ -90,7 +89,7 @@ const colours = EditorView.theme({
 const sizeMark = new Compartment();
 const theme: Extension = [colours, sizeMark.of([])];
 
-/** Call after changing `--editor-size`. A change of theme is what makes CodeMirror measure its lines again. */
+/** Call after changing the size, spacing or font of the text. A change of theme is what makes CodeMirror measure its lines again. */
 export function remeasureEditors() {
   for (const dom of document.querySelectorAll<HTMLElement>(".cm-editor")) {
     EditorView.findFromDOM(dom)?.dispatch({ effects: sizeMark.reconfigure(EditorView.theme({})) });

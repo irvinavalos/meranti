@@ -1,15 +1,15 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { Engine, Settings } from "./api";
 import { Dialog } from "./Dialog";
-import { EDITOR_SIZES, isSide, isTheme, type Side, type Theme } from "./prefs";
+import { FontPicker } from "./FontPicker";
+import { EDITOR_SIZES, isLineSpacing, isSide, isTheme, type Side } from "./prefs";
 import { tip } from "./shortcuts";
+import { colourOf } from "./themes";
+import type { Appearance } from "./useAppearance";
 import type { Packages } from "./usePackages";
 
 interface Props {
-  theme: Theme;
-  onTheme: (theme: Theme) => void;
-  editorSize: number;
-  onEditorSize: (size: number) => void;
+  appearance: Appearance;
   live: boolean;
   onLive: () => void;
   pdf: Side | "hidden";
@@ -60,27 +60,66 @@ export function EngineChoice({ value, onChange }: { value: Engine; onChange: (en
   );
 }
 
+function ThemeChoice({ look }: { look: Appearance }) {
+  return (
+    <div className="themes" role="radiogroup" aria-label="Theme">
+      {look.themes.map((t) => (
+        <button key={t.id} role="radio" aria-checked={t === look.theme} title={t.name} onClick={() => look.setThemeId(t.id)}>
+          <span className="swatch" style={{ background: colourOf(t, "bg"), borderColor: colourOf(t, "border") }}>
+            <i style={{ width: "45%", background: colourOf(t, "syn-command") }} />
+            <i style={{ width: "80%", background: colourOf(t, "text") }} />
+            <i style={{ width: "30%", background: colourOf(t, "accent") }} />
+          </span>
+          <span className="name">{t.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function SettingsDialog(p: Props) {
-  const { settings, packages } = p;
+  const { settings, packages, appearance: look } = p;
+  useEffect(look.loadFonts, [look.loadFonts]);
   const { progress } = packages;
   const missing = settings?.main && !p.texFiles.includes(settings.main) ? settings.main : null;
   return (
     <Dialog title="Settings" onClose={p.onClose}>
-      <h2>This computer</h2>
-      <Setting label="Theme">
-        <select value={p.theme} onChange={(e) => isTheme(e.target.value) && p.onTheme(e.target.value)}>
+      <h2>Theme</h2>
+      <ThemeChoice look={look} />
+      {look.missing && <p className="note">The theme “{look.missing}” is no longer in the themes folder.</p>}
+      <div className="actions">
+        <button className="outlined" title="Makes a CSS file with these colours for you to change" onClick={look.newTheme}>New theme from this one</button>
+        <button className="outlined" onClick={look.openFolder}>Open themes folder</button>
+      </div>
+      {look.error && <p className="note error" role="alert">{look.error}</p>}
+      <Setting label="Light or dark">
+        <select value={look.mode} onChange={(e) => isTheme(e.target.value) && look.setMode(e.target.value)}>
           <option value="system">Same as system</option>
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
       </Setting>
-      <Setting label="Editor text size">
-        <select value={p.editorSize} onChange={(e) => p.onEditorSize(Number(e.target.value))}>
+      <FontPicker label="Interface font" value={look.uiFont} fonts={look.fonts} onChange={look.setUiFont} />
+      <h2>Editor</h2>
+      <FontPicker label="Font" value={look.editorFont} fonts={look.fonts} mono onChange={look.setEditorFont} />
+      <Setting label="Text size">
+        <select value={look.editorSize} onChange={(e) => look.setEditorSize(Number(e.target.value))}>
           {EDITOR_SIZES.map((s) => (
             <option key={s} value={s}>{s} px</option>
           ))}
         </select>
       </Setting>
+      <Setting label="Line spacing">
+        <select value={look.spacing} onChange={(e) => isLineSpacing(e.target.value) && look.setSpacing(e.target.value)}>
+          <option value="compact">Compact</option>
+          <option value="normal">Normal</option>
+          <option value="relaxed">Relaxed</option>
+        </select>
+      </Setting>
+      <Setting label="Ligatures" note="Joined letters, if the font has them, such as one long dash for ---">
+        <button role="switch" aria-checked={look.ligatures} aria-label="Ligatures" className="switch" onClick={() => look.setLigatures(!look.ligatures)} />
+      </Setting>
+      <h2>PDF and compiling</h2>
       <Setting label="PDF position">
         <PdfPlace value={p.pdf} onChange={p.onPdf} />
       </Setting>

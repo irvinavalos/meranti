@@ -29,6 +29,8 @@ export function usePref<T>(key: string, fallback: T, valid: (v: unknown) => v is
 
 export const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 
+export const isString = (v: unknown): v is string => typeof v === "string";
+
 export type Side = "left" | "right";
 export const isSide = (v: unknown): v is Side => v === "left" || v === "right";
 
@@ -41,3 +43,8 @@ export const isTheme = (v: unknown): v is Theme => v === "system" || v === "ligh
 /** Text sizes of the editor, in pixels. */
 export const EDITOR_SIZES = [11, 12, 13, 14, 15, 16, 18, 20, 24];
 export const isEditorSize = (v: unknown): v is number => EDITOR_SIZES.includes(v as number);
+
+/** Height of the editor's lines, as a multiple of the text size. */
+export const LINE_SPACINGS = { compact: 1.45, normal: 1.7, relaxed: 2 };
+export type LineSpacing = keyof typeof LINE_SPACINGS;
+export const isLineSpacing = (v: unknown): v is LineSpacing => Object.keys(LINE_SPACINGS).includes(v as string);

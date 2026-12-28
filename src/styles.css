@@ -2,37 +2,23 @@
    Space: steps of 4. Corners: --r-s controls, --r-m rows and fields, --r-l panels. */
 :root {
   color-scheme: light dark;
-  /* Each colour is light-dark(light, dark). --shell is behind the panels, --bg is a panel. */
-  --shell: light-dark(#f3f3f4, #111214);
-  --bg: light-dark(#ffffff, #18191c);
-  --panel: light-dark(#f8f8f9, #1d1f22);
-  --raised: light-dark(#ffffff, #232529);
-  --border: light-dark(#e6e6e9, #292b30);
-  --hover: light-dark(#18181b0d, #ffffff0e);
-  --active: light-dark(#18181b16, #ffffff1a);
-  --line: light-dark(#18181b07, #ffffff08);
-  --text: light-dark(#26272b, #dcdde1);
-  --strong: light-dark(#101114, #f4f4f6);
-  --faint: light-dark(#64666e, #92959e);
-  --accent: light-dark(#1f7a5c, #62cba6);
-  --on-accent: light-dark(#ffffff, #0b1712);
-  --selection: light-dark(#cbe8dd, #2a4d42);
-  --error: light-dark(#b3261e, #ff8f85);
-  --syn-command: light-dark(#2f62b5, #8ab6f5);
-  --syn-arg: light-dark(#1f7a5c, #8fd6b8);
-  --syn-math: light-dark(#96580f, #e5b87a);
-  --syn-style: light-dark(#7a4bab, #c3a3ee);
-  --desk: light-dark(#ebebed, #141517);
-  --diff-new: light-dark(#c5ebd3, #23573f);
-  --diff-new-line: light-dark(#edf8f1, #1a2c25);
-  --diff-old: light-dark(#f8cfca, #6b332e);
-  --diff-old-line: light-dark(#fdf1ef, #332120);
+  /* The colours come from the theme (themes.ts), which is added after this file. These follow from them. */
+  --hover: color-mix(in srgb, var(--strong) 6%, transparent);
+  --active: color-mix(in srgb, var(--strong) 11%, transparent);
+  --line: color-mix(in srgb, var(--strong) 4%, transparent);
+  --desk: color-mix(in srgb, var(--shell) 80%, var(--border));
+  --diff-new: color-mix(in srgb, var(--syn-arg) 32%, var(--bg));
+  --diff-new-line: color-mix(in srgb, var(--syn-arg) 11%, var(--bg));
+  --diff-old: color-mix(in srgb, var(--error) 34%, var(--bg));
+  --diff-old-line: color-mix(in srgb, var(--error) 11%, var(--bg));
   --shadow: 0 12px 32px light-dark(#00000024, #00000080), 0 2px 6px light-dark(#0000000f, #00000040);
   --pdf-mark: #1f7a5c44;
   --sans: "Inter Variable", system-ui, sans-serif;
   --mono: "JetBrains Mono Variable", "JetBrains Mono", monospace;
-  /* App.tsx sets this from the settings. */
+  /* useAppearance.ts sets these from the settings. Joined letters would hide what is typed, such as --- for a dash. */
   --editor-size: 14px;
+  --editor-leading: 1.7;
+  --editor-ligatures: none;
   --r-s: 6px;
   --r-m: 7px;
   --r-l: 12px;
@@ -301,6 +287,20 @@ dialog::backdrop { background: light-dark(#18181b40, #00000080); }
 .setting .note { display: block; font-size: 12px; }
 .dialog p.note { margin: 8px 0 0; font-size: 12px; }
 .dialog input:not([type="checkbox"]) { width: 100%; margin-top: 2px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 8px; padding: 8px 0; }
+.themes button { padding: 5px 5px 4px; border-color: var(--border); border-radius: 10px; text-align: left; font-size: 12px; }
+.themes button[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.themes .name { display: block; padding: 4px 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A small picture of the app: lines of text beside a button. */
+.swatch { display: grid; align-content: center; gap: 5px; height: 52px; padding: 0 10px; border-radius: 6px; border: 1px solid; }
+.swatch i { height: 4px; border-radius: 2px; }
+.dialog .actions { display: flex; gap: 8px; padding: 4px 0 8px; }
+.font-setting { flex-wrap: wrap; }
+.pick { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.fonts { flex-basis: 100%; }
+.fonts ul { height: 220px; margin-top: 8px; padding: 4px; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-m); }
+.fonts li { content-visibility: auto; contain-intrinsic-height: 28px; }
+.fonts .note { padding: 6px 10px; }
 .shortcut { display: flex; align-items: center; gap: 6px; min-height: 32px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

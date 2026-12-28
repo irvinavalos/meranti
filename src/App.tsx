@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -6,7 +6,7 @@ import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, type CompileResult, type Diagnostic, type Entry, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { Divider } from "./Divider";
 import { showProblems as markProblems } from "./editor/problems";
-import { createEditorState, docText, remeasureEditors } from "./editor/setup";
+import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
 import { DiffView, type Shown } from "./git/DiffView";
 import { GitPanel } from "./git/GitPanel";
@@ -16,12 +16,13 @@ import { DEFAULT_SIZES, MIN_SIDE, RAIL, fitPanes, isSizes } from "./layout";
 import { Outline } from "./Outline";
 import { isWithin, movedPath } from "./paths";
 import { PdfPane } from "./pdf/PdfPane";
-import { isBoolean, isEditorSize, isSide, isSideTab, isTheme, usePref, type Side, type SideTab, type Theme } from "./prefs";
+import { isBoolean, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
 import { MergeView } from "./merge/MergeView";
 import { ProblemsPanel } from "./ProblemsPanel";
 import { SettingsDialog } from "./SettingsDialog";
 import { SHORTCUTS, matches, tip } from "./shortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
+import { useAppearance } from "./useAppearance";
 import { usePackages } from "./usePackages";
 
 /** How long typing must pause before a live compile. */
@@ -61,8 +62,7 @@ export default function App() {
   const [showProblems, setShowProblems] = useState(false);
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
-  const [theme, setTheme] = usePref<Theme>("theme", "system", isTheme);
-  const [editorSize, setEditorSize] = usePref("editor.size", 14, isEditorSize);
+  const appearance = useAppearance();
   /** Shown over the app. */
   const [panel, setPanel] = useState<"settings" | "shortcuts" | null>(null);
   const packages = usePackages();
@@ -626,17 +626,6 @@ export default function App() {
     return () => void un.then((f) => f());
   }, [confirmDiscardAll]);
 
-  useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    // Menus and dialogs are drawn by the system, not by the page.
-    getCurrentWindow().setTheme(theme === "system" ? null : theme).catch(console.error);
-  }, [theme]);
-
-  useLayoutEffect(() => {
-    document.documentElement.style.setProperty("--editor-size", `${editorSize}px`);
-    remeasureEditors();
-  }, [editorSize]);
-
   useEffect(() => {
     const onResize = () => setWindowWidth(window.innerWidth);
     window.addEventListener("resize", onResize);
@@ -928,10 +917,7 @@ export default function App() {
       {panel === "shortcuts" && <ShortcutsDialog onClose={() => setPanel(null)} />}
       {panel === "settings" && (
         <SettingsDialog
-          theme={theme}
-          onTheme={setTheme}
-          editorSize={editorSize}
-          onEditorSize={setEditorSize}
+          appearance={appearance}
           live={live}
           onLive={toggleLive}
           pdf={pdfPlace}

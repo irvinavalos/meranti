@@ -42,6 +42,12 @@ export interface PackagesProgress {
   name: string;
 }
 
+export interface Font {
+  name: string;
+  /** Whether all letters are equally wide. */
+  mono: boolean;
+}
+
 export type Engine = "tectonic" | "texlive";
 
 export interface Settings {
@@ -214,6 +220,13 @@ export type Resolution =
   | { kind: "disk" };
 
 export const api = {
+  /** The user's own themes; `name` is the file's, without `.css`. */
+  listThemes: () => invoke<{ name: string; css: string }[]>("list_themes"),
+  /** Returns the new theme's name. */
+  createTheme: (css: string) => invoke<string>("create_theme", { css }),
+  openThemesFolder: () => invoke<void>("open_themes_folder"),
+  onThemesChanged: (cb: () => void) => listen("themes-changed", cb),
+  listFonts: () => invoke<Font[]>("list_fonts"),
   /** `quick` does a single pass after an earlier build; numbering can be a step behind. */
   compile: (quick: boolean) => invoke<CompileResult>("compile", { quick }),
   cancelCompile: () => invoke<void>("cancel_compile"),
