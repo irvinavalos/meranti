@@ -54,6 +54,8 @@ const IS_LATEX = /\.(tex|ltx)$/i;
 const LIVE_DELAY = 800;
 /** Live compile does quick builds once a full one takes longer than this. */
 const SLOW_BUILD = 3000;
+/** The same, before saving by itself. */
+const SAVE_DELAY = 1000;
 const OUTLINE_DELAY = 400;
 
 /** Files that make sense in the editor or the PDF pane; all others are only in the file list. */
@@ -76,6 +78,8 @@ export default function App() {
   const [message, setMessage] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [compiling, setCompiling] = useState(false);
+  /** Files were saved since the last build started. */
+  const [unbuilt, setUnbuilt] = useState(false);
   const [result, setResult] = useState<CompileResult | null>(null);
   /** Null while a newly shown file is being read. */
   const [outline, setOutline] = useState<OutlineItem[] | null>(null);
@@ -114,7 +118,7 @@ export default function App() {
   /** A misspelled word the user asked about, and what it could be. */
   const [asked, setAsked] = useState<{ word: Misspelled; found: string[] } | null>(null);
   const [live, setLive] = usePref("live", false, isBoolean);
-  /** File that stopped live compile because it also changed on disk. */
+  /** File that couldn't be saved without asking, because it also changed on disk. */
   const [conflict, setConflict] = useState<string | null>(null);
   const [sizes, setSizes] = usePref("panes", DEFAULT_SIZES, isSizes);
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
@@ -135,6 +139,10 @@ export default function App() {
   projectRef.current = project;
   const liveTimer = useRef(0);
   const liveCompile = useRef<() => Promise<void>>(async () => {});
+  const saveTimer = useRef(0);
+  /** Saves without asking anything, if the user wants that. */
+  const autosave = useRef<() => Promise<void>>(async () => {});
+  const savesItself = () => liveRef.current || optionsRef.current.autosave !== "off";
 
   const fail = useCallback((e: unknown) => setMessage(String(e)), []);
 
@@ -200,7 +208,11 @@ export default function App() {
   const onEdit = useCallback(() => {
     refreshDirty();
     refreshOutline(OUTLINE_DELAY);
-    if (!liveRef.current) return;
+    if (!liveRef.current) {
+      clearTimeout(saveTimer.current);
+      if (optionsRef.current.autosave === "pause") saveTimer.current = window.setTimeout(() => void autosave.current(), SAVE_DELAY);
+      return;
+    }
     clearTimeout(liveTimer.current);
     liveTimer.current = window.setTimeout(() => void liveCompile.current(), LIVE_DELAY);
   }, [refreshDirty, refreshOutline]);
@@ -277,7 +289,10 @@ export default function App() {
     setDiff(null);
     const prev = activeRef.current && buffers.current.get(activeRef.current);
     if (prev) prev.state = v.state;
-    if (path !== activeRef.current) setOutline(null);
+    if (path !== activeRef.current) {
+      setOutline(null);
+      void autosave.current();
+    }
     activeRef.current = path;
     setActive(path);
     refreshOutline();
@@ -409,6 +424,7 @@ export default function App() {
           if (ok) {
             setSaved(buf, text, state);
             resolved();
+            setUnbuilt(true);
           }
           refreshDirty();
           return ok;
@@ -423,11 +439,28 @@ export default function App() {
   const saveAll = useCallback(
     async (quiet = false) => {
       clearTimeout(liveTimer.current);
-      for (const path of [...buffers.current.keys()]) if (!(await save(path, quiet))) return false;
-      return true;
+      clearTimeout(saveTimer.current);
+      let all = true;
+      for (const path of [...buffers.current.keys()]) {
+        if (await save(path, quiet)) continue;
+        // Without questions, one file is no reason to leave the others.
+        if (!quiet) return false;
+        all = false;
+      }
+      return all;
     },
     [save],
   );
+  autosave.current = async () => {
+    if (!liveRef.current && options.autosave !== "off") await saveAll(true);
+  };
+  useEffect(() => {
+    const onBlur = () => void autosave.current();
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, []);
+  // Whatever is unsaved when it is switched on.
+  useEffect(() => void (options.autosave === "pause" && autosave.current()), [options.autosave]);
 
   const buildId = useRef(0);
   /** Whether the last full build took long. */
@@ -436,9 +469,11 @@ export default function App() {
   const compile = useCallback(async (quiet = false) => {
     const id = ++buildId.current;
     setCompiling(true);
+    setUnbuilt(false);
     try {
       const quick = quiet && slow.current;
       const r = await api.compile(quick);
+      if (r.cancelled && id === buildId.current) setUnbuilt(true);
       if (id !== buildId.current || r.cancelled) return;
       if (!quick) slow.current = r.millis > SLOW_BUILD;
       setResult(r);
@@ -547,8 +582,8 @@ export default function App() {
 
   const closeTab = useCallback(
     async (path: string) => {
-      // Live compile would have saved this in a moment; don't ask about it.
-      if (liveRef.current && isDirty(path) && (await saveAll(true))) void compile(true);
+      // It would have been saved in a moment; don't ask about it.
+      if (savesItself() && isDirty(path) && (await saveAll(true)) && liveRef.current) void compile(true);
       if (isDirty(path)) {
         const discard = await ask(`Close ${path} without saving? Your changes will be lost.`, {
           title: "Unsaved changes",
@@ -674,7 +709,7 @@ export default function App() {
   const confirmDiscardAll = useCallback(async () => {
     rememberSession();
     await keepMerge.current();
-    if (liveRef.current) await saveAll(true);
+    if (savesItself()) await saveAll(true);
     const unsaved = [...buffers.current.keys()].filter(isDirty);
     if (unsaved.length === 0) return true;
     return ask(`These files have unsaved changes:\n${unsaved.join("\n")}`, {
@@ -709,6 +744,8 @@ export default function App() {
         setMessage(null);
         setConflict(null);
         clearTimeout(liveTimer.current);
+        clearTimeout(saveTimer.current);
+        setUnbuilt(false);
         setProject(info);
         setTree(info.tree);
         buildId.current++;
@@ -961,7 +998,7 @@ export default function App() {
 
   const merging = !!diff && !diff.commit && !!git.status?.files.find((f) => f.path === diff.path)?.conflict;
   /** The PDF doesn't show the text as it is now. */
-  const behind = dirty.size > 0 || (!!result && (!result.pdf || !result.settled));
+  const behind = dirty.size > 0 || unbuilt || (!!result && (!result.pdf || !result.settled));
   // Three texts side by side need the room.
   const showPdf = pdfShown && !merging && !!project;
   const room = windowWidth - EDGE;
@@ -1256,8 +1293,8 @@ export default function App() {
           </button>
         )}
         {conflict ? (
-          <button className="grow left error" role="alert" onClick={() => void saveAllAndCompile()}>
-            Live compile is paused: {conflict} also changed outside Underleaf. Click here or press {keyOf("compile")} to choose.
+          <button className="grow left error" role="alert" onClick={() => void (live ? saveAllAndCompile() : saveAll())}>
+            {live ? "Live compile is paused" : "Not saved"}: {conflict} also changed outside Underleaf. Click here{keyOf("compile") && ` or press ${keyOf("compile")}`} to choose.
           </button>
         ) : (
           <span className="grow">

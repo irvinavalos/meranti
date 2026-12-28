@@ -62,6 +62,7 @@ const NAMES = {
   spaces: { none: "Hidden", trailing: "At the ends of lines", all: "Everywhere" },
   cursor: { line: "Line", block: "Block", underline: "Underline" },
   indent: { "2": "2 spaces", "4": "4 spaces", "8": "8 spaces", tab: "Tab" },
+  autosave: { off: "Off", pause: "After a pause", leave: "On leaving the file or window" },
   tabWidth: { 2: "2 columns", 4: "4 columns", 8: "8 columns" },
 } satisfies { [K in keyof EditorOptions]?: Record<EditorOptions[K] & (string | number), string> };
 
@@ -152,10 +153,12 @@ function EditorSettings({ options, onOption, spell, look, vim, onVim }: Pick<Pro
       </Setting>
       <WordList label="My words" words={spell.words.personal} onRemove={(w) => spell.remove(w, false)} />
       <WordList label="This project's words" words={spell.words.project} onRemove={(w) => spell.remove(w, true)} />
+      <h2>Saving</h2>
+      {choice("autosave", "Save by itself", "Without compiling. A file that also changed outside Underleaf is never replaced without asking.")}
       <h2>When you save</h2>
-      {toggle("trim", "Remove spaces at the ends of lines", "Not when live compile saves for you")}
+      {toggle("trim", "Remove spaces at the ends of lines", "Not when files are saved by themselves")}
       {toggle("format", "Format LaTeX files", "Tidies indentation and blank lines without changing the PDF. Files where that isn't certain stay as they are.")}
-      {toggle("finalNewline", "End the file with a line break", "Not when live compile saves for you")}
+      {toggle("finalNewline", "End the file with a line break", "Not when files are saved by themselves")}
     </>
   );
 }

@@ -88,7 +88,7 @@ Wanted by the user, in this order:
 - [x] Checking spelling: offline, skipping commands, maths and keys; suggestions, a personal and a project word list, choice of language. Off at first.
 - [x] Changing keyboard shortcuts, in the list on F1, with a warning when two clash and a way back to the defaults. Vim keeps its keys while writing.
 - [x] Formatting the LaTeX source, on request and optionally on save, without changing the PDF. Long lines, tables and `.bib` files stay as they are.
-- [ ] Saving by itself without compiling: after a pause, or on leaving the file or window.
+- [x] Saving by itself without compiling: after a pause, or on leaving the file or window. Off at first.
 - [ ] A minimap, off at first.
 
 Agreed on (Dec 2026), after those:

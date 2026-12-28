@@ -56,7 +56,7 @@ New command: write it in Rust, register it in `lib.rs`, wrap it in `api.ts`.
 - The PDF pane, diffs and the merge view load after the window has drawn (`lazy` in `App.tsx`). Don't import them, or PDF.js, from what loads at the start.
 
 ## Saving
-`write_text(path, content, expected)` returns `false` and writes nothing if the disk no longer matches `expected`; the UI then asks. Outside edits reload clean buffers only. Saves, reloads and project switches go through `queued`, one at a time, so none acts on a stale read.
+`write_text(path, content, expected)` returns `false` and writes nothing if the disk no longer matches `expected`; the UI then asks. Outside edits reload clean buffers only. Saves nobody asked for (live compile, `autosave`) are `quiet`: they leave such a file alone, name it in the status bar, and go on with the others. Saves, reloads and project switches go through `queued`, one at a time, so none acts on a stale read.
 
 Renaming and deleting save the files first, then run in `queued`, so no save can bring back the old name. A renamed file keeps its undo steps. Deleting means the system's trash; if that fails, the file stays.
 

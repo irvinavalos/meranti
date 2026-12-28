@@ -36,7 +36,9 @@ export const CHOICES = {
   suggest: [true, false],
   /** Marks misspelled words; in which language is chosen elsewhere. */
   spelling: [false, true],
-  /** These happen when the user saves, not when live compile does. */
+  /** Saving without being asked, and without compiling; a pause includes leaving. */
+  autosave: ["off", "pause", "leave"],
+  /** These happen when the user saves, not when Underleaf does it by itself. */
   trim: [false, true],
   finalNewline: [false, true],
   format: [false, true],
