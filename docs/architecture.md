@@ -26,12 +26,13 @@ New command: write it in Rust, register it in `lib.rs`, wrap it in `api.ts`.
 - Dirty means `docText(state) !== saved`.
 
 ## Saving
-`write_text(path, content, expected)` returns `false` and writes nothing if the disk no longer matches `expected`; the UI then asks. Outside edits reload clean buffers only.
+`write_text(path, content, expected)` returns `false` and writes nothing if the disk no longer matches `expected`; the UI then asks. Outside edits reload clean buffers only. Saves, reloads and project switches go through `queued`, one at a time, so none acts on a stale read.
 
 ## Compiling
 1. Ctrl+S, Ctrl+Enter or the button saves everything, then calls `compile`.
 2. A new build cancels the running one (process group killed). `buildId` in the UI drops stale results.
 3. Output goes to `.underleaf/tectonic/` or `.underleaf/texlive/`. `.underleaf/` ignores itself through its own `.gitignore`.
-4. `CompileResult.pdf` is null if this run made no PDF; the UI keeps the last good one.
+4. Live compile (off by default) does the same 0.8 s after the last edit, but `quiet`: no dialogs and no problems panel. A file that also changed on disk stops it, shown in the status bar, until a save settles it.
+5. `CompileResult.pdf` is null if this run made no PDF; the UI keeps the last good one.
 
 Settings (`engine`, `main`) are in the project's `underleaf.toml`, edited in place so comments survive.

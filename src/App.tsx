@@ -12,6 +12,9 @@ import { PdfPane } from "./pdf/PdfPane";
 import { isBoolean, isSide, usePref, type Side } from "./prefs";
 import { ProblemsPanel } from "./ProblemsPanel";
 
+/** How long typing must pause before a live compile. */
+const LIVE_DELAY = 800;
+
 interface Buffer {
   state: EditorState;
   /** Content last read from or written to disk. */
@@ -32,6 +35,9 @@ export default function App() {
   const [showProblems, setShowProblems] = useState(false);
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
+  const [live, setLive] = usePref("live", false, isBoolean);
+  /** File that stopped live compile because it also changed on disk. */
+  const [conflict, setConflict] = useState<string | null>(null);
   const [sizes, setSizes] = usePref("panes", DEFAULT_SIZES, isSizes);
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
 
@@ -41,6 +47,10 @@ export default function App() {
   const activeRef = useRef<string | null>(null);
   const pdfPath = useRef<string | null>(null);
   pdfPath.current = pdf?.path ?? null;
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const liveTimer = useRef(0);
+  const liveCompile = useRef<() => Promise<void>>(async () => {});
 
   const fail = useCallback((e: unknown) => setMessage(String(e)), []);
 
@@ -50,25 +60,44 @@ export default function App() {
     return buffers.current.get(path)?.state;
   }, []);
 
-  const refreshDirty = useCallback(() => {
-    const next = new Set<string>();
-    for (const [path, buf] of buffers.current) {
+  const isDirty = useCallback(
+    (path: string) => {
       const state = stateOf(path);
-      if (state && docText(state) !== buf.saved) next.add(path);
-    }
+      return state !== undefined && docText(state) !== buffers.current.get(path)?.saved;
+    },
+    [stateOf],
+  );
+
+  const refreshDirty = useCallback(() => {
+    const next = new Set([...buffers.current.keys()].filter(isDirty));
     setDirty((prev) =>
       prev.size === next.size && [...next].every((p) => prev.has(p)) ? prev : next,
     );
-  }, [stateOf]);
+  }, [isDirty]);
+
+  const diskQueue = useRef<Promise<unknown>>(Promise.resolve());
+  /** Run saves and reloads one at a time, so neither acts on a stale read. */
+  const queued = useCallback(<T,>(job: () => Promise<T>): Promise<T> => {
+    const run = diskQueue.current.then(job);
+    diskQueue.current = run.catch(() => {});
+    return run;
+  }, []);
+
+  const onEdit = useCallback(() => {
+    refreshDirty();
+    if (!liveRef.current) return;
+    clearTimeout(liveTimer.current);
+    liveTimer.current = window.setTimeout(() => void liveCompile.current(), LIVE_DELAY);
+  }, [refreshDirty]);
 
   const makeState = useCallback(
     (path: string, text: string) =>
       createEditorState(
         path,
         text,
-        EditorView.updateListener.of((u) => u.docChanged && refreshDirty()),
+        EditorView.updateListener.of((u) => u.docChanged && onEdit()),
       ),
-    [refreshDirty],
+    [onEdit],
   );
 
   const show = useCallback((path: string | null) => {
@@ -111,43 +140,66 @@ export default function App() {
     [fail, makeState, refreshDirty, setPdfShown, show],
   );
 
+  /** With `quiet`, a file that also changed on disk is left alone and reported in the status bar. */
   const save = useCallback(
-    async (path: string): Promise<boolean> => {
-      const buf = buffers.current.get(path);
-      const state = stateOf(path);
-      if (!buf || !state) return true;
-      const text = docText(state);
-      if (text === buf.saved) return true;
-      try {
-        let ok = await api.writeText(path, text, buf.saved);
-        if (!ok) {
-          const overwrite = await ask(
-            `${path} was changed outside Underleaf since you opened it. Replace it with your version?`,
-            { title: "File changed on disk", kind: "warning", okLabel: "Replace", cancelLabel: "Cancel" },
-          );
-          if (!overwrite) return false;
-          ok = await api.writeText(path, text, null);
+    (path: string, quiet = false): Promise<boolean> =>
+      queued(async () => {
+        const buf = buffers.current.get(path);
+        const state = stateOf(path);
+        if (!buf || !state) return true;
+        const text = docText(state);
+        const resolved = () => setConflict((c) => (c === path ? null : c));
+        if (text === buf.saved) {
+          resolved();
+          return true;
         }
-        if (ok) buf.saved = text;
-        refreshDirty();
-        return ok;
-      } catch (e) {
-        fail(e);
-        return false;
-      }
+        try {
+          let ok = await api.writeText(path, text, buf.saved);
+          if (!ok) {
+            if (quiet) {
+              setConflict(path);
+              return false;
+            }
+            const overwrite = await ask(
+              `${path} was changed outside Underleaf since you opened it. Replace it with your version?`,
+              { title: "File changed on disk", kind: "warning", okLabel: "Replace", cancelLabel: "Cancel" },
+            );
+            if (!overwrite) return false;
+            ok = await api.writeText(path, text, null);
+          }
+          if (ok) {
+            buf.saved = text;
+            resolved();
+          }
+          refreshDirty();
+          return ok;
+        } catch (e) {
+          fail(e);
+          return false;
+        }
+      }),
+    [fail, queued, refreshDirty, stateOf],
+  );
+
+  const saveAll = useCallback(
+    async (quiet = false) => {
+      clearTimeout(liveTimer.current);
+      for (const path of [...buffers.current.keys()]) if (!(await save(path, quiet))) return false;
+      return true;
     },
-    [fail, refreshDirty, stateOf],
+    [save],
   );
 
   const buildId = useRef(0);
-  const compile = useCallback(async () => {
+  const compile = useCallback(async (quiet = false) => {
     const id = ++buildId.current;
     setCompiling(true);
     try {
       const r = await api.compile();
       if (id !== buildId.current || r.cancelled) return;
       setResult(r);
-      if (r.hint || r.diagnostics.some((d) => d.severity === "error")) setShowProblems(true);
+      // Half-typed commands are often errors; don't open a panel over them.
+      if (!quiet && (r.hint || r.diagnostics.some((d) => d.severity === "error"))) setShowProblems(true);
       // On failure keep showing the last good PDF.
       if (r.pdf) {
         const data = await api.readBinary(r.pdf);
@@ -161,9 +213,20 @@ export default function App() {
   }, [fail]);
 
   const saveAllAndCompile = useCallback(async () => {
-    for (const path of [...buffers.current.keys()]) if (!(await save(path))) return;
-    await compile();
-  }, [compile, save]);
+    if (await saveAll()) await compile();
+  }, [compile, saveAll]);
+
+  liveCompile.current = async () => {
+    if (await saveAll(true)) await compile(true);
+  };
+
+  const toggleLive = useCallback(() => {
+    const next = !liveRef.current;
+    setLive(next);
+    setConflict(null);
+    clearTimeout(liveTimer.current);
+    if (next) void liveCompile.current();
+  }, [setLive]);
 
   const changeSettings = useCallback(
     async (next: Settings) => {
@@ -195,9 +258,9 @@ export default function App() {
 
   const closeTab = useCallback(
     async (path: string) => {
-      const buf = buffers.current.get(path);
-      const state = stateOf(path);
-      if (buf && state && docText(state) !== buf.saved) {
+      // Live compile would have saved this in a moment; don't ask about it.
+      if (liveRef.current && isDirty(path) && (await saveAll(true))) void compile(true);
+      if (isDirty(path)) {
         const discard = await ask(`Close ${path} without saving? Your changes will be lost.`, {
           title: "Unsaved changes",
           kind: "warning",
@@ -210,37 +273,42 @@ export default function App() {
       const at = order.indexOf(path);
       if (activeRef.current === path) show(order[at + 1] ?? order[at - 1] ?? null);
       buffers.current.delete(path);
+      setConflict((c) => (c === path ? null : c));
       setTabs((t) => t.filter((p) => p !== path));
       refreshDirty();
     },
-    [refreshDirty, show, stateOf],
+    [compile, isDirty, refreshDirty, saveAll, show],
   );
 
   const confirmDiscardAll = useCallback(async () => {
-    const unsaved = [...buffers.current].filter(([p, b]) => {
-      const s = stateOf(p);
-      return s && docText(s) !== b.saved;
-    });
+    if (liveRef.current) await saveAll(true);
+    const unsaved = [...buffers.current.keys()].filter(isDirty);
     if (unsaved.length === 0) return true;
-    return ask(`These files have unsaved changes:\n${unsaved.map(([p]) => p).join("\n")}`, {
+    return ask(`These files have unsaved changes:\n${unsaved.join("\n")}`, {
       title: "Unsaved changes",
       kind: "warning",
       okLabel: "Discard changes",
       cancelLabel: "Keep editing",
     });
-  }, [stateOf]);
+  }, [isDirty, saveAll]);
 
   const openProject = useCallback(
     async (path: string) => {
       try {
         if (!(await confirmDiscardAll())) return;
-        const info = await api.openProject(path);
-        show(null);
-        buffers.current.clear();
+        // Queued, so no save from the old project can land in the new one.
+        const info = await queued(async () => {
+          const opened = await api.openProject(path);
+          show(null);
+          buffers.current.clear();
+          return opened;
+        });
         setTabs([]);
         setDirty(new Set());
         setPdf(null);
         setMessage(null);
+        setConflict(null);
+        clearTimeout(liveTimer.current);
         setProject(info);
         setTree(info.tree);
         buildId.current++;
@@ -258,7 +326,7 @@ export default function App() {
         fail(e);
       }
     },
-    [compile, confirmDiscardAll, fail, openFile, show],
+    [compile, confirmDiscardAll, fail, openFile, queued, show],
   );
 
   const pickProject = useCallback(async () => {
@@ -271,15 +339,19 @@ export default function App() {
     try {
       setTree(await api.listFiles());
       for (const [path, buf] of [...buffers.current]) {
-        const disk = await api.readText(path).catch(() => null);
-        const state = stateOf(path);
-        if (disk === null || !state || disk === buf.saved) continue;
-        if (docText(state) !== buf.saved) continue; // Save will ask what to do.
-        const next = makeState(path, disk);
-        const anchor = Math.min(state.selection.main.head, next.doc.length);
-        buf.state = next.update({ selection: { anchor } }).state;
-        buf.saved = disk;
-        if (path === activeRef.current) view.current?.setState(buf.state);
+        await queued(async () => {
+          const disk = await api.readText(path).catch(() => null);
+          const state = stateOf(path);
+          // The tab may have closed, or another project opened, meanwhile.
+          if (buffers.current.get(path) !== buf) return;
+          if (disk === null || !state || disk === buf.saved) return;
+          if (docText(state) !== buf.saved) return; // Save will ask what to do.
+          const next = makeState(path, disk);
+          const anchor = Math.min(state.selection.main.head, next.doc.length);
+          buf.state = next.update({ selection: { anchor } }).state;
+          buf.saved = disk;
+          if (path === activeRef.current) view.current?.setState(buf.state);
+        });
       }
       // Compiled PDFs are loaded when the build finishes, not half-written.
       if (pdfPath.current && !pdfPath.current.startsWith(".underleaf/")) {
@@ -291,7 +363,7 @@ export default function App() {
     } catch (e) {
       fail(e);
     }
-  }, [fail, makeState, refreshDirty, stateOf]);
+  }, [fail, makeState, queued, refreshDirty, stateOf]);
 
   useEffect(() => {
     const v = new EditorView({ parent: host.current! });
@@ -433,12 +505,27 @@ export default function App() {
               Compile
             </button>
           )}
-          <button className="grow left" disabled={!result} onClick={() => setShowProblems((s) => !s)}>
-            {compiling
-              ? "Compiling…"
-              : result
-                ? `${count(errors, "error")}, ${count(warnings, "warning")} · ${(result.millis / 1000).toFixed(1)} s`
-                : ""}
+          {conflict ? (
+            <button className="grow left error" role="alert" onClick={() => void saveAllAndCompile()}>
+              Live compile is paused: {conflict} also changed outside Underleaf. Click here or press Ctrl+S to choose.
+            </button>
+          ) : (
+            <button className="grow left" disabled={!result} onClick={() => setShowProblems((s) => !s)}>
+              {compiling
+                ? "Compiling…"
+                : result
+                  ? `${result.pdf ? "" : "No PDF made: "}${count(errors, "error")}, ${count(warnings, "warning")} · ${(result.millis / 1000).toFixed(1)} s`
+                  : ""}
+            </button>
+          )}
+          <button
+            role="switch"
+            aria-checked={live}
+            className="switch"
+            title="Save and compile shortly after you stop typing"
+            onClick={toggleLive}
+          >
+            Live
           </button>
           <select
             aria-label="PDF position"

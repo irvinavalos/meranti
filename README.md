@@ -12,6 +12,10 @@ Pass a folder to open it straight away: `src-tauri/target/debug/underleaf sample
 
 Ctrl+S saves and compiles, Ctrl+O opens a folder, Ctrl+W closes a tab.
 
+The status bar sets where the PDF goes (left, right or hidden) and has a **Live** switch,
+which saves and compiles shortly after you stop typing. Drag the lines between panes to
+resize them; double-click one to reset it.
+
 ## LaTeX engines
 
 - **Built-in** (Tectonic): downloads each package the first time it is used, then works offline.

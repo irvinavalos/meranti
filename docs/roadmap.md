@@ -3,8 +3,8 @@
 ## Status
 - [x] 1. Skeleton: open folder, edit, save, PDF rendering
 - [x] 2. Compile and preview: both engines, problems panel, engine switch
-- [ ] **2.5 Preview layout and live compile (next)**
-- [ ] 3. LaTeX smarts
+- [x] 2.5 Preview layout and live compile
+- [ ] **3. LaTeX smarts (next)**
 - [ ] 4. Everyday git
 - [ ] 5. 3-way merge view
 - [ ] 6. Polish and packaging
@@ -15,7 +15,7 @@ Not built: creating/renaming/deleting files in the UI (`create_file` exists in R
 ## 2.5 Preview layout and live compile
 - [x] PDF position: left, right or hidden; remembered between sessions.
 - [x] Draggable dividers between panes; sizes remembered.
-- [ ] Live compile switch: recompile shortly after typing stops. It must autosave, since engines read from disk. If a file changed on disk, pause instead of prompting mid-typing. A newer build already cancels the older one.
+- [x] Live compile switch: recompile shortly after typing stops. It must autosave, since engines read from disk. If a file changed on disk, pause instead of prompting mid-typing. A newer build already cancels the older one.
 
 ## 3. LaTeX smarts
 - texlab over LSP, relayed by Rust (`src-tauri/src/lsp.rs`): completion for commands, citations, labels; outline. Bundle texlab in `scripts/fetch-tools.sh`.
