@@ -59,6 +59,13 @@ fn download(tools: &Path, cancel: &AtomicBool, mut report: impl FnMut(Progress))
     let mut documents: Vec<_> = DOCUMENTS.iter().map(|(n, d)| (n.to_string(), d.to_string())).collect();
     documents.extend(CLASSES.iter().map(|c| (format!("Class {c}"), class_document(c))));
 
+    for (name, main, others) in crate::templates::documents() {
+        for (path, text) in others {
+            fs::write(dir.path().join(path), text).map_err(|e| e.to_string())?;
+        }
+        documents.push((format!("Template {name}"), main.to_string()));
+    }
+
     let total = documents.len();
     let mut failed = vec![];
     for (done, (name, text)) in documents.into_iter().enumerate() {
@@ -117,7 +124,7 @@ mod tests {
         let mut seen = 0;
         let result = download(&tools, &AtomicBool::new(false), |_| seen += 1).unwrap();
         assert!(!result.cancelled && result.failed.is_empty(), "{:?}", result.failed);
-        assert_eq!(seen, DOCUMENTS.len() + CLASSES.len());
+        assert_eq!(seen, DOCUMENTS.len() + CLASSES.len() + crate::templates::documents().count());
         assert!(download(&tools, &AtomicBool::new(true), |_| {}).unwrap().cancelled);
     }
 }

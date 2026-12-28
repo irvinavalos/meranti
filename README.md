@@ -66,6 +66,12 @@ in Underleaf at once. The file lists the colours, and any other CSS works too. I
 The moon above the PDF shows its pages dark, in the theme's colours. Pictures keep their own colours, and the PDF
 file itself doesn't change.
 
+## New projects
+
+Ctrl+Shift+N starts one from a template: homework (also for algebra, combinatorics and probability), lecture notes, a
+short paper or a blank page. Choose which snippets go with it. For a template of your own, save the open project as one
+(Ctrl+Shift+P, "template"), take the preamble of any `.tex` file, or change a copy of a built-in one.
+
 ## Snippets
 
 Type a snippet's name in a `.tex` file and press Tab: `cd` becomes a commutative diagram, `EE` an expected value.

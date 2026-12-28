@@ -213,7 +213,7 @@ impl Engine for TexLive {
     }
 }
 
-fn load_settings(root: &Path) -> Result<Settings, String> {
+pub fn load_settings(root: &Path) -> Result<Settings, String> {
     match fs::read_to_string(root.join(CONFIG_FILE)) {
         Ok(text) => {
             let doc: toml_edit::DocumentMut =
@@ -238,7 +238,7 @@ fn load_settings(root: &Path) -> Result<Settings, String> {
     }
 }
 
-fn store_settings(root: &Path, settings: &Settings) -> Result<(), String> {
+pub fn store_settings(root: &Path, settings: &Settings) -> Result<(), String> {
     let path = root.join(CONFIG_FILE);
     let text = fs::read_to_string(&path).unwrap_or_default();
     // Edit in place so comments and unknown keys survive.
@@ -549,7 +549,7 @@ pub fn set_settings(project: State<'_, ProjectState>, settings: Settings) -> Res
 }
 
 #[cfg(test)]
-pub use tests::compiled_sample;
+pub use tests::{build_for_test, compiled_sample};
 
 #[cfg(test)]
 mod tests {
@@ -563,6 +563,11 @@ mod tests {
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
         build(&root, &tools, &AtomicBool::new(false), false).unwrap();
         (dir, root)
+    }
+
+    pub fn build_for_test(root: &Path) -> CompileResult {
+        let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
+        build(root, &tools, &AtomicBool::new(false), false).unwrap()
     }
 
     fn sample(name: &str) -> (tempfile::TempDir, PathBuf) {

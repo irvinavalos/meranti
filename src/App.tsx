@@ -34,6 +34,7 @@ import { FileIcon, Icon } from "./Icon";
 import { DEFAULT_SIZES, MIN_SIDE, EDGE, fitPanes, isSizes } from "./layout";
 import { Jumps, type Place } from "./jumps";
 import { MenuList } from "./MenuList";
+import { NewProjectDialog } from "./NewProjectDialog";
 import { Outline } from "./Outline";
 import { Palette, type Command } from "./Palette";
 import { isWithin, movedPath } from "./paths";
@@ -44,6 +45,7 @@ import { ProblemsPanel } from "./ProblemsPanel";
 import { keepSession, openedProject, recentProjects } from "./session";
 import { Welcome } from "./Welcome";
 import { RenameKeyDialog, extent } from "./RenameKeyDialog";
+import { SaveTemplateDialog } from "./SaveTemplateDialog";
 import { SearchPanel, type SearchFor } from "./SearchPanel";
 import { TopBar } from "./TopBar";
 import { CursorButton, VimMode } from "./StatusCursor";
@@ -133,7 +135,7 @@ export default function App() {
     return read;
   }, [storedKeys]);
   /** Shown over the app. */
-  const [panel, setPanel] = useState<"settings" | "shortcuts" | "count" | "citation" | null>(null);
+  const [panel, setPanel] = useState<"settings" | "shortcuts" | "count" | "citation" | "new" | "template" | null>(null);
   const [section, setSection] = useState<Section>("look");
   const openSettings = (at: Section) => (setSection(at), setPanel("settings"));
   const packages = usePackages();
@@ -984,6 +986,17 @@ export default function App() {
     if (path) await openProject(path);
   }, [openProject]);
 
+  /** Past the preamble, where the writing starts. */
+  const toBody = useCallback(() => {
+    const v = view.current;
+    if (!v || !activeRef.current) return;
+    const { doc } = v.state;
+    const start = /\\begin\{document\}[^\n]*\n(?:\s*\\(?:maketitle|tableofcontents|thispagestyle\{\w+\})[^\n]*\n)*\n?/.exec(doc.sliceString(0, undefined, "\n"));
+    if (!start) return;
+    const anchor = start.index + start[0].length;
+    v.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: "center" }) });
+  }, []);
+
   /** Pick up outside edits, but never over the user's unsaved work. */
   const syncFromDisk = useCallback(async () => {
     try {
@@ -1291,6 +1304,7 @@ export default function App() {
       else if (matches(e, "format")) formatShown();
       else if (matches(e, "findCursor")) void showInPdf();
       else if (matches(e, "open")) void pickProject();
+      else if (matches(e, "newProject")) setPanel("new");
       else if (matches(e, "settings")) setPanel("settings");
       else if (matches(e, "shortcuts")) setPanel("shortcuts");
       else if (matches(e, "biggerText")) resizeText.current(1);
@@ -1400,6 +1414,7 @@ export default function App() {
               : []),
             command("reopenTab", () => void reopenTab().catch(fail)),
             { label: "Add a citation from a DOI", run: () => setPanel("citation") },
+            ...(settings?.main ?? project.mainFile ? [{ label: "Save this project as a template", run: () => setPanel("template") }] : []),
             { label: "Count words", run: () => setPanel("count") },
             ...(pdf ? [command("findInPdf", searchPdf)] : []),
             command("toggleSide", () => setSideShown(!sideShown), "View: Side panel"),
@@ -1432,6 +1447,7 @@ export default function App() {
         run: () => appearance.setThemeId(t.id),
       })),
       command("open", () => void pickProject()),
+      command("newProject", () => setPanel("new")),
       ...recentProjects().filter((r) => r.root !== project?.root).map((r) => ({
         label: `Open recent: ${r.name} (${r.root})`,
         run: () => void openProject(r.root),
@@ -1622,7 +1638,7 @@ export default function App() {
                 </dl>
               </>
             ) : (
-              <Welcome onPick={() => void pickProject()} onOpen={(root) => void openProject(root)} />
+              <Welcome onNew={() => setPanel("new")} onPick={() => void pickProject()} onOpen={(root) => void openProject(root)} />
             )}
           </div>
         )}
@@ -1761,6 +1777,20 @@ export default function App() {
           read={textOf}
           canCite={active !== null && IS_LATEX.test(active) && !covered.current}
           onAdd={(file, key, entry, cite) => void addCitation(file, key, entry, cite)}
+          onClose={() => (setPanel(null), view.current?.focus())}
+        />
+      )}
+      {panel === "new" && <NewProjectDialog snippets={snippets} onOpen={(root, isNew) => void openProject(root).then(() => isNew && toBody())} onClose={() => (setPanel(null), view.current?.focus())} />}
+      {panel === "template" && project && (
+        <SaveTemplateDialog
+          name={project.name}
+          main={settings?.main ?? project.mainFile ?? ""}
+          onSave={async (name, whole) => {
+            // Made of what is on disk.
+            if (!(await saveAll())) throw new Error("Not all files could be saved.");
+            await api.saveTemplate(settings?.main ?? project.mainFile ?? "", name, whole, snippets.ofProject ?? snippets.defaults);
+            setDone({ text: `Saved ${name.trim()} as a template. It is in the list for new projects${keyOf("newProject") && ` (${keyOf("newProject")})`}.` });
+          }}
           onClose={() => (setPanel(null), view.current?.focus())}
         />
       )}

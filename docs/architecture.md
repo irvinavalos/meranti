@@ -43,6 +43,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/editor/count.ts`, `src/CountDialog.tsx` | Counting words, also of all files the main file includes |
 | `src/editor/snippets.ts` | Expanding snippets with Tab, and putting commands and environments around text |
 | `src/snippetSets.ts`, `src/useSnippets.ts`, `src/SnippetSettings.tsx`, `src/SnippetList.tsx` | Sets of snippets: those of Underleaf, which are on and which one wins; the user's own are in `localStorage`, and a project names those it uses in `underleaf.toml` |
+| `src-tauri/src/templates.rs`, `src/NewProjectDialog.tsx`, `src/SaveTemplateDialog.tsx` | What new projects are made from. Built-in ones are in `src-tauri/templates/`, the homework ones put together from parts; the user's own are small projects in `templates/` in the app's config folder, edited by opening them. `<<title>>`, `<<author>>` and `<<course>>` are filled in |
 | `src/preamble.ts` | What a snippet needs, whether the preamble has it, and where it goes; `provideFor` in `App.tsx` adds it |
 | `src/editor/environment.ts` | Which `\begin` and `\end` belong together, and changing both names at once |
 | `src-tauri/src/unsaved.rs` | Copies of unsaved text in the app's data folder, for after a crash; put back in the editor as an unsaved change (`openProject` in `App.tsx`) |

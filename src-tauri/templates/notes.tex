@@ -1,0 +1,49 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1.1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise, noabbrev]{cleveref}
+
+% All count together, by section: Definition 1.1, Theorem 1.2, ...
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+% The start of a lecture, with its number and date: \lecture{1}{12 January}
+\newcommand{\lecture}[2]{\par\bigskip\noindent\textbf{Lecture #1} \hfill \textit{#2}\par\smallskip\hrule\medskip}
+
+\title{<<title>>}
+\author{<<author>>}
+\date{<<course>>}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\section{First topic}
+\lecture{1}{\today}
+
+\begin{definition} \label{def:first}
+  What a word means.
+\end{definition}
+
+\begin{theorem} \label{thm:first}
+  Something true about \cref{def:first}.
+\end{theorem}
+
+\begin{proof}
+  Why it is true.
+\end{proof}
+
+\end{document}

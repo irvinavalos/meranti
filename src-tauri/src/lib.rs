@@ -11,6 +11,7 @@ mod project;
 mod references;
 mod search;
 mod spell;
+mod templates;
 mod unsaved;
 mod synctex;
 
@@ -120,6 +121,13 @@ pub fn run() {
             images::add_image,
             dropped::read_dropped,
             doi::look_up_doi,
+            templates::list_templates,
+            templates::create_project,
+            templates::copy_template,
+            templates::save_template,
+            templates::import_template,
+            templates::template_folder,
+            templates::trash_template,
             unsaved::lost_text,
             unsaved::keep_text,
             format::format_text,

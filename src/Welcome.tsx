@@ -4,13 +4,16 @@ import { forgetProject, recentProjects } from "./session";
 import { keyOf } from "./shortcuts";
 
 /** Shown while no project is open. */
-export function Welcome({ onPick, onOpen }: { onPick: () => void; onOpen: (root: string) => void }) {
+export function Welcome({ onNew, onPick, onOpen }: { onNew: () => void; onPick: () => void; onOpen: (root: string) => void }) {
   const [recent, setRecent] = useState(recentProjects);
   return (
     <div className="welcome">
       <h1>Underleaf</h1>
-      <p>Open a folder containing your LaTeX files.</p>
-      <button className="primary" onClick={onPick}><Icon name="folder" /> Open folder <kbd>{keyOf("open")}</kbd></button>
+      <p>Open a folder with your LaTeX files, or start a new one.</p>
+      <div className="start">
+        <button className="primary" onClick={onPick}><Icon name="folder" /> Open folder <kbd>{keyOf("open")}</kbd></button>
+        <button className="outlined" onClick={onNew}><Icon name="newFolder" /> New project <kbd>{keyOf("newProject")}</kbd></button>
+      </div>
       {recent.length > 0 && (
         <section aria-label="Recent projects">
           <h2>Recent</h2>

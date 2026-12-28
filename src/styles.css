@@ -273,8 +273,9 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .notice.error { color: var(--error); background: var(--diff-old-line); }
 
 .welcome { width: 420px; max-width: 100%; text-align: left; }
-.welcome > button.primary { display: flex; align-items: center; gap: 8px; }
-.welcome > button kbd { margin-left: 4px; color: inherit; background: none; border-color: color-mix(in srgb, currentColor 35%, transparent); }
+.welcome .start { display: flex; gap: 8px; }
+.welcome .start button { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.welcome .start kbd { margin-left: 4px; color: inherit; background: none; border-color: color-mix(in srgb, currentColor 35%, transparent); }
 .welcome h2 { margin: 36px 0 6px; font: inherit; font-size: 12px; font-weight: 550; }
 .welcome li { display: flex; align-items: center; margin: 0 -10px; border-radius: var(--r-s); }
 .welcome li:hover { background: var(--hover); }
@@ -372,6 +373,16 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 .snippets input:not([type="checkbox"]) { flex: 1; font-family: var(--mono); }
 .snippets textarea { width: 100%; margin-top: 6px; resize: vertical; font: 12px/1.6 var(--mono); tab-size: 2; }
 .snippets .note { margin: 6px 0 0; }
+.section-tabs.templates { width: 212px; }
+.section-tabs hr { width: 100%; margin: 6px 0; border: 0; border-top: 1px solid var(--border); }
+.new-project .setting input:not([type="checkbox"]) { flex: none; width: 260px; }
+.new-project .pick { direction: rtl; white-space: nowrap; }
+.new-project fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin: 0; padding: 10px 0; border: 0; border-top: 1px solid var(--border); }
+.new-project fieldset > span { grid-column: 1 / -1; }
+.new-project fieldset label, .new-project .remember { display: flex; align-items: center; gap: 8px; }
+.new-project .remember { padding-bottom: 10px; }
+.new-project .look { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 0; color: var(--faint); }
+.new-project pre { margin: 8px 0 0; padding: 10px 12px; max-height: 240px; overflow: auto; font: 12px/1.6 var(--mono); background: var(--hover); border-radius: var(--r-m); -webkit-user-select: text; user-select: text; }
 .citation > input:not([type="checkbox"]) { width: 100%; }
 .citation .setting input:not([type="checkbox"]) { flex: none; width: 260px; }
 .citation pre { margin: 0 0 8px; padding: 10px 12px; max-height: 260px; overflow: auto; font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--hover); border-radius: var(--r-m); -webkit-user-select: text; user-select: text; }

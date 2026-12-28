@@ -59,6 +59,20 @@ export interface Settings {
   snippets: string[] | null;
 }
 
+/** What new projects are made from. */
+export interface Template {
+  id: string;
+  /** Whether it is the user's own. */
+  own: boolean;
+  name: string;
+  about: string;
+  /** The text of the main file. */
+  main: string;
+  /** What it asks for. */
+  fields: ("title" | "author" | "course")[];
+  snippets: string[] | null;
+}
+
 /** Counted like CodeMirror does. */
 export interface TextEdit {
   from: number;
@@ -346,6 +360,19 @@ export const api = {
   /** Saves a picture in the project, without replacing any, and gives its path. `beside` is the folder of the main file. */
   addImage: (beside: string, name: string, data: ArrayBuffer) =>
     invoke<string>("add_image", data, { headers: { beside: encodeURIComponent(beside), name: encodeURIComponent(name) } }),
+  /** The user's own first. */
+  listTemplates: () => invoke<Template[]>("list_templates"),
+  /** Resolves to the new folder, `name` in `parent`. Fails if it exists. */
+  createProject: (template: Pick<Template, "id" | "own">, parent: string, name: string, values: Record<Template["fields"][number], string>, snippets: string[] | null) =>
+    invoke<string>("create_project", { template, parent, name, values, snippets }),
+  /** One of the user's own to change; resolves to its folder. */
+  copyTemplate: (template: Pick<Template, "id" | "own">, name: string, snippets: string[]) => invoke<string>("copy_template", { template, name, snippets }),
+  /** Makes a template of the open project: of all of it, or only the preamble of `main`. */
+  saveTemplate: (main: string, name: string, whole: boolean, snippets: string[]) => invoke<void>("save_template", { main, name, whole, snippets }),
+  /** The same of the preamble of a file the user picked. Resolves to the template's id. */
+  importTemplate: (file: string) => invoke<string>("import_template", { file }),
+  templateFolder: (id: string) => invoke<string>("template_folder", { id }),
+  trashTemplate: (id: string) => invoke<void>("trash_template", { id }),
   /** Text that was never saved, as the app crashed, of the project that is open. */
   lostText: () => invoke<Record<string, Unsaved>>("lost_text"),
   /** Replaces what is kept for after a crash. */

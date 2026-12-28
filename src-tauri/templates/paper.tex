@@ -1,0 +1,40 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1.2in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[backend=biber, style=numeric]{biblatex}
+\addbibresource{references.bib}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise, noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\title{<<title>>}
+\author{<<author>>}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  What this is about, and what it shows.
+\end{abstract}
+
+\section{Introduction} \label{sec:introduction}
+Where the question comes from, and who looked at it before \cite{knuth1984}.
+
+\section{Results}
+What follows from \cref{sec:introduction}.
+
+\printbibliography
+
+\end{document}
