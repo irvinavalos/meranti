@@ -97,7 +97,7 @@ Renaming and deleting save the files first, then run in `queued`, so no save can
 ## Compiling
 1. Ctrl+S, Ctrl+Enter or the button saves everything, then calls `compile`.
 2. A new build cancels the running one (process group killed). `buildId` in the UI drops stale results.
-3. Output goes to `.underleaf/tectonic/` or `.underleaf/texlive/`. `.underleaf/` ignores itself through its own `.gitignore`.
+3. Output goes to `.underleaf/tectonic/` or `.underleaf/texlive/`, in the same folder there as the document has in the project. `.underleaf/` ignores itself through its own `.gitignore`.
 4. Live compile (off by default) does the same 0.8 s after the last edit, but `quiet`: no dialogs and no problems panel. If the last full build took over 3 s, it asks for a quick build: one pass that reuses the last build's files. A file that also changed on disk stops it, shown in the status bar, until a save settles it.
 5. `CompileResult.pdf` is null if this run made no PDF; the UI keeps the last good one.
 
