@@ -30,6 +30,9 @@
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--active) transparent; }
 [hidden] { display: none !important; }
 body { margin: 0; font: 400 13px/1.5 var(--sans); letter-spacing: -0.006em; color: var(--text); background: var(--shell); }
+/* Selecting everything means the text, not the buttons around it. */
+body { -webkit-user-select: none; user-select: none; }
+.cm-content, .notice, .git-note, .problems .grow, input, textarea { -webkit-user-select: text; user-select: text; }
 ul { list-style: none; margin: 0; padding: 0; }
 strong { font-weight: 600; color: var(--strong); }
 .where, .note, .zoom, .status { font-variant-numeric: tabular-nums; }
@@ -164,7 +167,7 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .git-note, .git-note.bar { margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-m); overflow-wrap: anywhere; }
 .git-note.bar { height: auto; padding: 4px 4px 4px 12px; min-height: 36px; }
 .git-note.error { color: var(--error); }
-.git-note pre { margin: 8px 0; max-height: 160px; overflow: auto; font: 11px/1.5 var(--mono); white-space: pre-wrap; user-select: text; }
+.git-note pre { margin: 8px 0; max-height: 160px; overflow: auto; font: 11px/1.5 var(--mono); white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
 .git-note input:not([type="checkbox"]) { width: 100%; margin-top: 8px; }
 .git-note button { margin: 8px 6px 0 0; }
 .git-note button:not(.primary) { border-color: var(--border); }
@@ -191,7 +194,7 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .history .where { font-size: 12px; }
 .history .ref { margin-right: 6px; padding: 0 6px; border-radius: 5px; background: var(--active); color: var(--text); }
 .history .details { margin: 2px 0 8px; padding: 4px 0 6px; border-radius: var(--r-m); background: var(--hover); }
-.history .details p { margin: 0; padding: 4px 10px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.history .details p { margin: 0; padding: 4px 10px; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .history .details .row { gap: 6px; padding-left: 18px; }
 .branches form { display: flex; gap: 6px; padding: 4px 1px 8px; }
 .branches form input:not([type="checkbox"]) { flex: 1; }
@@ -323,7 +326,7 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 .problems ul, .problems pre { flex: 1; overflow: auto; margin: 0; }
 .problems ul { padding: 0 8px 8px; }
 .problems .hint { padding: 4px 10px 10px; }
-.problems pre { padding: 4px 18px 12px; font: 12px/1.6 var(--mono); user-select: text; }
+.problems pre { padding: 4px 18px 12px; font: 12px/1.6 var(--mono); -webkit-user-select: text; user-select: text; }
 .problems .row { gap: 8px; }
 .problems .where { font-size: 12px; }
 .mark { flex: none; width: 16px; text-align: center; color: var(--faint); }
