@@ -39,10 +39,14 @@ Not built: discarding changes and amending a commit in the Git tab; creating/ren
 - Test against temporary repos with a local bare remote.
 
 ## 5. 3-way merge view (`src/merge/`) — the headline feature
-- Panes: yours (read-only) | result (editable) | theirs (read-only), scrolling together.
+- [x] Compare both sides with their base (`src/merge/chunks.ts`): pure and tested.
+- [ ] Notice an unfinished merge, rebase or stash pop; finish or abort it from the Git tab.
+- [ ] The merge view: yours (read-only) | result (editable) | theirs (read-only), scrolling together.
+- [ ] Whole-file choice for binary files and missing stages.
+- [ ] Pull starts a conflicting merge; merge a branch from the branch list.
+
 - Read base/ours/theirs from index stages 1/2/3. A missing stage (add/add, delete/modify) or a binary file gets a whole-file choice.
-- Chunk against base. Apply non-conflicting changes automatically; per conflict offer yours / theirs / both / manual edit. Word-level highlighting.
-- CodeMirror's merge package only compares two documents, so chunking and alignment are ours (`src/git/words.ts` and `chunks.ts` already do two documents): pure functions in `src/merge/chunks.ts`, tested with Vitest (adjacent edits, same edit on both sides, deletions, empty base, CRLF).
+- Apply non-conflicting changes automatically; per conflict offer yours / theirs / both / manual edit. Word-level highlighting.
 - A file is resolved only when no conflicts remain. Always offer abort. Offer a test compile before the merge commit.
 - Merge, rebase and stash-pop conflicts all land here. Rebase swaps ours/theirs, so label panes by branch or commit name.
 
