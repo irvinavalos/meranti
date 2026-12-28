@@ -182,7 +182,7 @@ export function GitPanel({ git, shown, onShow, onCompile }: Props) {
           ) : (
             <>
               <div className="changes">
-                {merge && <MergeFiles git={git} status={status} merge={merge} isShown={isShown} onShow={onShow} />}
+                {merge && <MergeFiles git={git} status={status} merge={merge} more={listed.length > 0} isShown={isShown} onShow={onShow} />}
                 <ul aria-label="Changed files">
                   {listed.map((f) => (
                     <ChangedFile

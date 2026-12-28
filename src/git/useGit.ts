@@ -40,7 +40,10 @@ export function useGit({ project, saveAll, queued, reload, showConflict }: Edito
     const id = ++asked.current;
     try {
       const next = await api.gitStatus();
-      if (id === asked.current) setStatus(next);
+      if (id === asked.current) {
+        setStatus(next);
+        if (!next?.merge) setMergeDraft(null);
+      }
       return next;
     } catch (e) {
       if (id === asked.current) setError(asError(e));

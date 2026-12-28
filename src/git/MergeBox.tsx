@@ -12,12 +12,14 @@ interface Props {
 }
 
 interface FilesProps extends Props {
+  /** Whether a list of other files follows. */
+  more: boolean;
   isShown: (path: string) => boolean;
   onShow: (change: Shown) => void;
 }
 
 /** Files that are or were in conflict. */
-export function MergeFiles({ git, status, merge, isShown, onShow }: FilesProps) {
+export function MergeFiles({ git, status, merge, more, isShown, onShow }: FilesProps) {
   const conflicts = status.files.filter((f) => f.conflict).map((f) => f.path);
   const reopen = async (path: string) => {
     if (await git.run("Opening", () => api.gitMergeReopen(path))) onShow({ path });
@@ -51,7 +53,7 @@ export function MergeFiles({ git, status, merge, isShown, onShow }: FilesProps) 
           </li>
         ))}
       </ul>
-      {status.files.length > conflicts.length && <h3>Other changes</h3>}
+      {more && <h3>Other changes</h3>}
     </>
   );
 }

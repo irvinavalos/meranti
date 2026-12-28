@@ -6,11 +6,11 @@
 - [x] 2.5 Preview layout and live compile
 - [x] 3. LaTeX smarts
 - [x] 4. Everyday git
-- [ ] **5. 3-way merge view (next)**
-- [ ] 6. Polish and packaging
+- [x] 5. 3-way merge view
+- [ ] **6. Polish and packaging (next)**
 
 Not yet checked by hand in the real app: engine dropdown, Stop button for compiling, git over real SSH and HTTPS logins, commit signing.
-Not built: discarding changes and amending a commit in the Git tab; creating/renaming/deleting files in the UI (`create_file` exists in Rust only), choosing the main file in the UI, viewing images.
+Not built: starting a rebase or a stash in the UI (their conflicts can be resolved, once started elsewhere); finishing `git am`; discarding changes and amending a commit in the Git tab; creating/renaming/deleting files in the UI (`create_file` exists in Rust only), choosing the main file in the UI, viewing images.
 
 ## 2.5 Preview layout and live compile
 - [x] PDF position: left, right or hidden; remembered between sessions.

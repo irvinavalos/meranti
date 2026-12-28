@@ -113,7 +113,7 @@ fn unmerged(repo: &Repo) -> Result<BTreeMap<String, Stages>> {
 
 /// The stash that has all these versions; popping one with conflicts keeps it.
 fn find_stash(repo: &Repo, files: &BTreeMap<String, Stages>) -> Result<Option<(String, String)>> {
-    for line in list(repo, &["stash", "list", "-z", "-n", "30", "--format=%H %gs"])? {
+    for line in list(repo, &["stash", "list", "--no-show-signature", "-z", "-n", "30", "--format=%H %gs"])? {
         let Some((id, name)) = line.split_once(' ') else { continue };
         let has = |(path, stages): (&String, &Stages)| {
             Ok::<_, super::run::GitError>(lookup(repo, &format!("{id}:{path}"))?.as_ref() == stages[2].as_ref().map(|e| &e.id))
@@ -928,6 +928,32 @@ mod tests {
         assert!(finish(&t.repo(), &drafts(&t), "", &GO).unwrap_err().message.contains("programs"));
         assert!(!ran.exists());
         abort(&t.repo(), &drafts(&t)).unwrap();
+        assert!(!ran.exists());
+    }
+
+    #[test]
+    fn looking_at_a_merge_never_runs_the_projects_programs() {
+        let t = diverged();
+        t.try_git(&["merge", "other"]);
+        let ran = t.dir.path().join("ran");
+        let trap = format!("touch '{}'; exit 1", ran.display());
+        t.write(".git/info/attributes", "*.tex merge=x filter=x diff=x\n");
+        for key in ["merge.x.driver", "filter.x.clean", "filter.x.smudge", "diff.x.textconv", "diff.external"] {
+            t.git(&["config", key, &trap]);
+        }
+        // The trap works: plain git falls into it.
+        t.try_git(&["merge-tree", "--write-tree", "HEAD", "MERGE_HEAD"]);
+        assert!(ran.exists());
+        fs::remove_file(&ran).unwrap();
+        merge(&t);
+        assert!(!at(&t, "a.tex").edited);
+        settle(&t, "a.tex", Resolution::Yours);
+        settle(&t, "gone.tex", Resolution::Yours);
+        abort(&t.repo(), &drafts(&t)).unwrap();
+        start_branch(&t.repo(), &drafts(&t), "other", None).unwrap();
+        settle(&t, "a.tex", Resolution::Theirs);
+        settle(&t, "gone.tex", Resolution::Yours);
+        finish(&t.repo(), &drafts(&t), "x", &GO).unwrap();
         assert!(!ran.exists());
     }
 
