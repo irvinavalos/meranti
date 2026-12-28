@@ -18,6 +18,8 @@
 - Submodules are run without our overrides, so we never look inside them.
 - Pushing to a remote that is a folder runs that folder's hooks, so a folder that may have come with the project (inside it, or a relative path) counts as one of its programs.
 - Pull tries the merge with `git merge-tree` first, which touches no files. It always merges and ignores `pull.rebase`.
+- `git merge --abort` deletes files staged during the merge, and `git rebase --abort` discards every uncommitted edit (both confirmed by test). `merge.rs` prevents both.
+- An unfinished rebase may have `exec` steps, so those count as the project's own programs.
 - Git starts without a terminal (`setsid`), so ssh and gpg fail or use a graphical prompt instead of waiting unseen.
 
 ## Tectonic
@@ -44,6 +46,7 @@
 
 ## WebKitGTK and CodeMirror
 - `@codemirror/merge` joins changes with one equal line between them, so neighbouring paragraphs became one change. `src/git/chunks.ts` replaces its `Chunk.build`; a test fails if an update stops using that.
+- CodeMirror estimates the height of lines out of sight, and a block widget there changes the estimate. So the merge view's spacers stay at fixed places, even with no height; ones that came and went never settled.
 - PDF.js uses its `legacy` build, for WebKit compatibility.
 - App shortcuts listen in the capture phase, because CodeMirror binds Ctrl+Enter.
 - After a native `<select>` closes, the next press sends no `pointerdown`; dragging uses mouse events.

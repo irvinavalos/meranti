@@ -15,6 +15,7 @@ import { DEFAULT_SIZES, MIN_SIDE, fitPanes, isSizes } from "./layout";
 import { Outline } from "./Outline";
 import { PdfPane } from "./pdf/PdfPane";
 import { isBoolean, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
+import { MergeView } from "./merge/MergeView";
 import { ProblemsPanel } from "./ProblemsPanel";
 
 /** How long typing must pause before a live compile. */
@@ -372,7 +373,10 @@ export default function App() {
     [compile, isDirty, refreshDirty, saveAll, show],
   );
 
+  /** Set by the merge view: keeps what is half resolved, also when the app closes. */
+  const keepMerge = useRef<() => Promise<void>>(async () => {});
   const confirmDiscardAll = useCallback(async () => {
+    await keepMerge.current();
     if (liveRef.current) await saveAll(true);
     const unsaved = [...buffers.current.keys()].filter(isDirty);
     if (unsaved.length === 0) return true;
@@ -475,9 +479,9 @@ export default function App() {
     }
   }, [closeTab, fail, isDirty, syncFromDisk]);
 
-  const showConflict = useCallback((path: string) => {
+  const showConflict = useCallback((path: string | null) => {
     setSideTab("git");
-    setDiff({ path });
+    setDiff(path === null ? null : { path });
   }, [setSideTab]);
 
   const git = useGit({ project: project?.root ?? null, saveAll, queued, reload, showConflict });
@@ -547,15 +551,18 @@ export default function App() {
   const warnings = result?.diagnostics.filter((d) => d.severity === "warning").length ?? 0;
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-  const panes = fitPanes(sizes, windowWidth, pdfShown);
-  const columns = !pdfShown
+  const merging = !!diff && !diff.commit && !!git.status?.files.find((f) => f.path === diff.path)?.conflict;
+  // Three texts side by side need the room.
+  const showPdf = pdfShown && !merging;
+  const panes = fitPanes(sizes, windowWidth, showPdf);
+  const columns = !showPdf
     ? `${panes.side}px minmax(0, 1fr)`
     : pdfSide === "left"
       ? `${panes.side}px ${panes.pdf}px minmax(0, 1fr)`
       : `${panes.side}px minmax(0, 1fr) ${panes.pdf}px`;
 
   return (
-    <div className={"app pdf-" + (pdfShown ? pdfSide : "hidden")} style={{ gridTemplateColumns: columns }}>
+    <div className={"app pdf-" + (showPdf ? pdfSide : "hidden")} style={{ gridTemplateColumns: columns }}>
       <nav className="side" aria-label="Project files">
         <div className="bar">
           <strong className="grow">{project?.name ?? "Underleaf"}</strong>
@@ -601,7 +608,7 @@ export default function App() {
           ))}
           {diff && (
             <span className="tab active">
-              <button title={diff.path}>Changes in {diff.path.split("/").pop()}</button>
+              <button title={diff.path}>{merging ? "Merging" : "Changes in"} {diff.path.split("/").pop()}</button>
               <button aria-label="Close changes" onClick={() => show(activeRef.current)}>×</button>
             </span>
           )}
@@ -613,7 +620,10 @@ export default function App() {
           </p>
         )}
         <div className="editor" ref={host} hidden={!active || diff !== null} />
-        {diff && <DiffView key={`${diff.commit?.id} ${diff.path}`} shown={diff} git={git} onEdit={() => void openFile(diff.path)} />}
+        {merging && (
+          <MergeView key={`${diff.path} ${git.status!.merge?.title}`} path={diff.path} merge={git.status!.merge!} git={git} keep={keepMerge} />
+        )}
+        {diff && !merging && <DiffView key={`${diff.commit?.id} ${diff.path}`} shown={diff} git={git} onEdit={() => void openFile(diff.path)} />}
         {showProblems && result && (
           <ProblemsPanel result={result} onJump={(d) => void jumpTo(d)} onClose={() => setShowProblems(false)} />
         )}
@@ -633,7 +643,7 @@ export default function App() {
       </main>
       <PdfPane
         data={pdf?.data ?? null}
-        hidden={!pdfShown}
+        hidden={!showPdf}
         spot={spot}
         onFindCursor={active ? showInPdf : null}
         onPick={showSource}
@@ -644,10 +654,10 @@ export default function App() {
         size={panes.side}
         min={MIN_SIDE}
         max={panes.maxSide}
-        onMove={(x) => setSizes({ ...sizes, side: fitPanes({ ...sizes, side: x }, windowWidth, pdfShown).side })}
+        onMove={(x) => setSizes({ ...sizes, side: fitPanes({ ...sizes, side: x }, windowWidth, showPdf).side })}
         onReset={() => setSizes({ ...sizes, side: DEFAULT_SIZES.side })}
       />
-      {pdfShown && (
+      {showPdf && (
         <Divider
           label="Resize PDF"
           at={pdfSide === "left" ? panes.side + panes.pdf : windowWidth - panes.pdf}

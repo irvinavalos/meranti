@@ -10,8 +10,8 @@ interface Editor {
   queued: <T>(job: () => Promise<T>) => Promise<T>;
   /** Bring the editor in line with files that git may have changed. */
   reload: () => Promise<void>;
-  /** Show a file in conflict, after an action that led to it. */
-  showConflict: (path: string) => void;
+  /** Show a file in conflict; null if there are none left. */
+  showConflict: (path: string | null) => void;
 }
 
 export const asError = (e: unknown): GitError =>
@@ -67,7 +67,8 @@ export function useGit({ project, saveAll, queued, reload, showConflict }: Edito
    * Save open files, then do something the user asked for. With `files`, the
    * job may change the project's files: saves wait for it, unless it uses
    * `queued` itself. Resolves to whether it worked; errors end up in `error`.
-   * A job that results in "conflicts" has the first of them shown.
+   * After a job that results in "conflicts" or "resolved", the first file in
+   * conflict is shown.
    */
   const run = useCallback(
     async (label: string, job: () => Promise<unknown>, files = false, queue = files): Promise<boolean> => {
@@ -89,9 +90,9 @@ export function useGit({ project, saveAll, queued, reload, showConflict }: Edito
       } finally {
         if (files) await reload();
         const first = (await refresh())?.files.find((f) => f.conflict);
-        if (result === "conflicts" && first) {
+        if (result === "conflicts" || result === "resolved") {
           setView("changes");
-          showConflict(first.path);
+          showConflict(first?.path ?? null);
         }
         running.current = false;
         setBusy(null);

@@ -107,6 +107,24 @@ export function readOnlySetup(path: string): Extension {
   ];
 }
 
+/** For the result of a merge: editable, but not (yet) the file on disk. */
+export function mergeSetup(path: string): Extension {
+  return [
+    EditorState.lineSeparator.of("\n"),
+    lineNumbers(),
+    history(),
+    drawSelection(),
+    indentOnInput(),
+    bracketMatching(),
+    closeBrackets(),
+    EditorView.lineWrapping,
+    isTexFile(path) ? StreamLanguage.define(stex) : [],
+    syntaxHighlighting(highlight),
+    keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, indentWithTab]),
+    theme,
+  ];
+}
+
 export function createEditorState(path: string, text: string, extra: Extension): EditorState {
   const isTex = isTexFile(path);
   return EditorState.create({
