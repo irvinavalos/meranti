@@ -1,0 +1,217 @@
+//! Turn engine output into diagnostics with a file and line.
+
+use std::path::Path;
+use std::sync::LazyLock;
+
+use regex::Regex;
+use serde::Serialize;
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Severity {
+    Error,
+    Warning,
+    /// Layout remarks such as overfull boxes.
+    Info,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct Diagnostic {
+    pub severity: Severity,
+    /// As the engine printed it; relative to the main file's folder.
+    pub file: Option<String>,
+    pub line: Option<u32>,
+    pub message: String,
+}
+
+macro_rules! re {
+    ($name:ident, $pattern:expr) => {
+        static $name: LazyLock<Regex> = LazyLock::new(|| Regex::new($pattern).unwrap());
+    };
+}
+re!(FILE_LINE, r"^(\S[^:]*):(\d+): (.+)$");
+re!(TECTONIC, r"^(error|warning): (?:(\S[^:]*):(\d+): )?(.+)$");
+re!(WARNING, r"^(?:LaTeX|Package|Class)(?: (\S+))? (?:Font )?Warning: (.*)$");
+re!(INPUT_LINE, r" on input line (\d+)");
+re!(BOX, r"^(?:Over|Under)full \\[hv]box .*?(?: at lines? (\d+)(?:--\d+)?)?$");
+re!(CONTEXT_LINE, r"^l\.(\d+) ");
+
+fn push(out: &mut Vec<Diagnostic>, d: Diagnostic) {
+    if !out.contains(&d) {
+        out.push(d);
+    }
+}
+
+/// Follow TeX's `(file ... )` nesting to know which file is being read.
+fn track_files(line: &str, stack: &mut Vec<Option<String>>) {
+    let mut rest = line;
+    while let Some(at) = rest.find(['(', ')']) {
+        if rest.as_bytes()[at] == b')' {
+            stack.pop();
+            rest = &rest[at + 1..];
+            continue;
+        }
+        rest = &rest[at + 1..];
+        let end = rest.find(['(', ')', ' ', '{', '[', '<']).unwrap_or(rest.len());
+        let name = &rest[..end];
+        // Ordinary parentheses are pushed as `None` so nesting stays balanced.
+        let is_file = name.contains('/') || Path::new(name).extension().is_some_and(|e| e.len() <= 4);
+        stack.push(is_file.then(|| name.trim_start_matches("./").to_string()));
+        rest = &rest[end..];
+    }
+}
+
+/// Parse a TeX `.log`. Errors are skipped when the engine reports them
+/// separately (Tectonic does, on stderr, with better positions).
+pub fn parse_tex_log(log: &str, include_errors: bool) -> Vec<Diagnostic> {
+    let mut out = vec![];
+    let mut stack: Vec<Option<String>> = vec![];
+    let lines: Vec<&str> = log.lines().collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        i += 1;
+        let current = stack.iter().rev().flatten().next().cloned();
+
+        if let Some(c) = WARNING.captures(line) {
+            // Messages wrap: LaTeX's until a blank line, a package's onto
+            // lines prefixed with its name in parentheses.
+            let mut message = c[2].to_string();
+            let prefix = c.get(1).map(|m| format!("({})", m.as_str()));
+            while let Some(next) = lines.get(i).filter(|l| !l.trim().is_empty()) {
+                let part = match &prefix {
+                    Some(p) => match next.strip_prefix(p.as_str()) {
+                        Some(part) => part,
+                        None => break,
+                    },
+                    None if message.ends_with('.') => break,
+                    None => next,
+                };
+                message.push(' ');
+                message.push_str(part.trim());
+                i += 1;
+            }
+            let line_no = INPUT_LINE.captures(&message).and_then(|c| c[1].parse().ok());
+            let message = INPUT_LINE.replace(&message, "").into_owned();
+            push(
+                &mut out,
+                Diagnostic { severity: Severity::Warning, file: current, line: line_no, message },
+            );
+            continue;
+        }
+        if include_errors {
+            if let Some(c) = BOX.captures(line) {
+                push(
+                    &mut out,
+                    Diagnostic {
+                        severity: Severity::Info,
+                        file: current,
+                        line: c.get(1).and_then(|m| m.as_str().parse().ok()),
+                        message: line.to_string(),
+                    },
+                );
+                continue;
+            }
+            if let Some(c) = FILE_LINE.captures(line) {
+                if !c[3].contains("==> Fatal error occurred") {
+                    push(
+                        &mut out,
+                        Diagnostic {
+                            severity: Severity::Error,
+                            file: Some(c[1].trim_start_matches("./").to_string()),
+                            line: c[2].parse().ok(),
+                            message: c[3].to_string(),
+                        },
+                    );
+                }
+                continue;
+            }
+            if let Some(message) = line.strip_prefix("! ") {
+                if !message.contains("==> Fatal error occurred") {
+                    let line_no = lines[i..]
+                        .iter()
+                        .take(12)
+                        .find_map(|l| CONTEXT_LINE.captures(l))
+                        .and_then(|c| c[1].parse().ok());
+                    push(
+                        &mut out,
+                        Diagnostic {
+                            severity: Severity::Error,
+                            file: current,
+                            line: line_no,
+                            message: message.to_string(),
+                        },
+                    );
+                }
+                continue;
+            }
+        }
+        track_files(line, &mut stack);
+    }
+    out
+}
+
+/// Parse Tectonic's stderr. Only the last TeX pass counts, since earlier
+/// passes repeat the same errors.
+pub fn parse_tectonic(stderr: &str) -> Vec<Diagnostic> {
+    let mut out = vec![];
+    for line in stderr.lines() {
+        if line.starts_with("note: Rerunning TeX") {
+            out.clear();
+        }
+        let Some(c) = TECTONIC.captures(line) else { continue };
+        let message = c[4].trim_start_matches("! ").to_string();
+        if message.starts_with("errors were issued by the TeX engine") {
+            continue;
+        }
+        let severity = match &c[1] {
+            "error" => Severity::Error,
+            _ if message.starts_with("Overfull") || message.starts_with("Underfull") => Severity::Info,
+            _ => Severity::Warning,
+        };
+        push(
+            &mut out,
+            Diagnostic {
+                severity,
+                file: c.get(2).map(|m| m.as_str().trim_start_matches("./").to_string()),
+                line: c.get(3).and_then(|m| m.as_str().parse().ok()),
+                message,
+            },
+        );
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn latexmk_log() {
+        let d = parse_tex_log(include_str!("testdata/latexmk.log"), true);
+        let errors: Vec<_> = d
+            .iter()
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| (d.file.as_deref().unwrap(), d.line.unwrap()))
+            .collect();
+        assert_eq!(errors, [("main.tex", 4), ("parts/broken.tex", 4)]);
+        let w = d.iter().find(|d| d.message.contains("sec:missing")).unwrap();
+        assert_eq!((w.file.as_deref(), w.line), (Some("main.tex"), Some(5)));
+    }
+
+    #[test]
+    fn tectonic_output_reports_each_error_once() {
+        let d = parse_tectonic(include_str!("testdata/tectonic.stderr"));
+        assert_eq!(d.len(), 2, "{d:?}");
+        assert_eq!((d[0].file.as_deref(), d[0].line), (Some("main.tex"), Some(4)));
+        assert_eq!(d[0].message, "Undefined control sequence");
+    }
+
+    #[test]
+    fn wrapped_package_warning() {
+        let log = "(./main.tex\nPackage hyperref Warning: Token not allowed\n(hyperref)                removing `math shift' on input line 12.\n\n)";
+        let d = parse_tex_log(log, true);
+        assert_eq!(d[0].message, "Token not allowed removing `math shift'.");
+        assert_eq!((d[0].file.as_deref(), d[0].line), (Some("main.tex"), Some(12)));
+    }
+}

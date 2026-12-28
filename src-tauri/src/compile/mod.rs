@@ -1,0 +1,519 @@
+//! Compiling a project with either the bundled Tectonic or an installed TeX Live.
+
+mod log;
+
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, State};
+
+use crate::project::{self, BUILD_DIR, ProjectState};
+use log::{Diagnostic, Severity};
+
+const CONFIG_FILE: &str = "underleaf.toml";
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum EngineKind {
+    #[default]
+    Tectonic,
+    Texlive,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct Settings {
+    #[serde(default)]
+    pub engine: EngineKind,
+    /// Main file relative to the project root; `None` means detect it.
+    pub main: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompileResult {
+    pub cancelled: bool,
+    /// Project-relative path of the PDF, if this run produced one.
+    pub pdf: Option<String>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub log: String,
+    pub millis: u64,
+    /// What the user can do about a failure the diagnostics don't explain.
+    pub hint: Option<String>,
+}
+
+/// One build at a time; starting a build cancels the previous one.
+#[derive(Default)]
+pub struct CompileState {
+    running: Mutex<()>,
+    cancel: Mutex<Arc<AtomicBool>>,
+}
+
+struct Job<'a> {
+    /// Name of the main file, whose folder is the working directory.
+    file: &'a str,
+    out: &'a Path,
+    tools: &'a Path,
+    source: &'a str,
+}
+
+trait Engine {
+    fn command(&self, job: &Job) -> Command;
+    fn diagnostics(&self, stderr: &str, tex_log: &str) -> Vec<Diagnostic>;
+    fn missing(&self) -> &'static str;
+    fn hint(&self, stderr: &str, tex_log: &str) -> Option<&'static str>;
+}
+
+struct Tectonic;
+struct TexLive;
+
+impl Engine for Tectonic {
+    fn command(&self, job: &Job) -> Command {
+        let mut cmd = Command::new(job.tools.join("tectonic"));
+        cmd.args(["-X", "compile", "--untrusted", "--synctex", "--keep-logs"])
+            .args(["-Z", "continue-on-errors", "--outdir"])
+            .arg(job.out)
+            .arg(job.file);
+        // Tectonic looks for `tectonic-biber` on PATH before plain `biber`.
+        let mut path = vec![job.tools.to_path_buf()];
+        path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+        if let Ok(path) = std::env::join_paths(path) {
+            cmd.env("PATH", path);
+        }
+        cmd
+    }
+
+    fn diagnostics(&self, stderr: &str, tex_log: &str) -> Vec<Diagnostic> {
+        let mut d = log::parse_tectonic(stderr);
+        d.extend(log::parse_tex_log(tex_log, false));
+        d
+    }
+
+    fn missing(&self) -> &'static str {
+        "The bundled LaTeX engine is missing. Run `pnpm fetch-tools`, then rebuild Underleaf."
+    }
+
+    fn hint(&self, stderr: &str, tex_log: &str) -> Option<&'static str> {
+        if stderr.contains("this bundle isn't cached") || stderr.contains("couldn't get it from the internet") {
+            return Some(
+                "Underleaf needs the internet once to download its basic LaTeX files. Connect and compile again, or switch this project to TeX Live.",
+            );
+        }
+        let missing_package = [stderr, tex_log]
+            .iter()
+            .any(|t| t.contains(".sty' not found") || t.contains(".cls' not found"));
+        missing_package.then_some(
+            "A package wasn't found. Packages are downloaded the first time you use them, so check your internet connection, or switch this project to TeX Live.",
+        )
+    }
+}
+
+impl TexLive {
+    /// Honour the common `% !TEX program = lualatex` comment.
+    fn program_flag(source: &str) -> &'static str {
+        let program = source.lines().take(20).find_map(|l| {
+            let l = l.trim_start_matches(['%', ' ']).to_lowercase();
+            l.strip_prefix("!tex")
+                .filter(|r| r.contains("program"))
+                .and_then(|r| r.split_once('='))
+                .map(|(_, p)| p.trim().to_string())
+        });
+        match program.as_deref() {
+            Some("xelatex") => "-pdfxe",
+            Some("lualatex") => "-pdflua",
+            _ => "-pdf",
+        }
+    }
+}
+
+impl Engine for TexLive {
+    fn command(&self, job: &Job) -> Command {
+        let mut cmd = Command::new("latexmk");
+        // -norc: a project's .latexmkrc is Perl code, and opening someone
+        // else's project must not run it.
+        cmd.args(["-norc", Self::program_flag(job.source), "-f", "-synctex=1"])
+            .args(["-interaction=nonstopmode", "-file-line-error", "-no-shell-escape"])
+            .arg(format!("-outdir={}", job.out.display()))
+            .arg(job.file)
+            // Stop TeX from wrapping log lines at 79 columns.
+            .env("max_print_line", "10000");
+        cmd
+    }
+
+    fn diagnostics(&self, _stderr: &str, tex_log: &str) -> Vec<Diagnostic> {
+        log::parse_tex_log(tex_log, true)
+    }
+
+    fn missing(&self) -> &'static str {
+        "TeX Live's `latexmk` isn't installed. Install TeX Live, or switch this project to the built-in engine."
+    }
+
+    fn hint(&self, _stderr: &str, tex_log: &str) -> Option<&'static str> {
+        (tex_log.contains(".sty' not found") || tex_log.contains(".cls' not found")).then_some(
+            "Your TeX Live installation doesn't have this package. Install it, or switch this project to the built-in engine, which downloads packages by itself.",
+        )
+    }
+}
+
+fn load_settings(root: &Path) -> Result<Settings, String> {
+    match fs::read_to_string(root.join(CONFIG_FILE)) {
+        Ok(text) => {
+            let doc: toml_edit::DocumentMut =
+                text.parse().map_err(|e| format!("{CONFIG_FILE}: {e}"))?;
+            let engine = match doc.get("engine").and_then(|v| v.as_str()) {
+                None | Some("tectonic") => EngineKind::Tectonic,
+                Some("texlive") => EngineKind::Texlive,
+                Some(other) => {
+                    return Err(format!(
+                        "{CONFIG_FILE}: unknown engine \"{other}\"; use \"tectonic\" or \"texlive\""
+                    ));
+                }
+            };
+            let main = doc.get("main").and_then(|v| v.as_str()).map(String::from);
+            Ok(Settings { engine, main })
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
+        Err(e) => Err(format!("{CONFIG_FILE}: {e}")),
+    }
+}
+
+fn store_settings(root: &Path, settings: &Settings) -> Result<(), String> {
+    let path = root.join(CONFIG_FILE);
+    let text = fs::read_to_string(&path).unwrap_or_default();
+    // Edit in place so comments and unknown keys survive.
+    let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e| format!("{CONFIG_FILE}: {e}"))?;
+    doc["engine"] = toml_edit::value(match settings.engine {
+        EngineKind::Tectonic => "tectonic",
+        EngineKind::Texlive => "texlive",
+    });
+    match &settings.main {
+        Some(main) => doc["main"] = toml_edit::value(main),
+        None => {
+            doc.remove("main");
+        }
+    }
+    project::atomic_write(&path, doc.to_string().as_bytes()).map_err(|e| format!("{CONFIG_FILE}: {e}"))
+}
+
+/// TeX won't create folders for `\include{chapters/one}`, so mirror them.
+fn mirror_folders(from: &Path, to: &Path, root: &Path) {
+    let Ok(read) = fs::read_dir(from) else { return };
+    for e in read.flatten() {
+        let name = e.file_name();
+        let hidden = name.to_string_lossy().starts_with('.') || name == "node_modules";
+        if !hidden && e.file_type().is_ok_and(|t| t.is_dir()) && e.path() != *root {
+            let _ = fs::create_dir_all(to.join(&name));
+            mirror_folders(&e.path(), &to.join(&name), root);
+        }
+    }
+}
+
+fn prepare_out_dir(root: &Path, engine: EngineKind) -> std::io::Result<PathBuf> {
+    let base = root.join(BUILD_DIR);
+    fs::create_dir_all(&base)?;
+    let ignore = base.join(".gitignore");
+    if !ignore.exists() {
+        // Ignores the whole folder without touching the project's own file.
+        fs::write(ignore, "*\n")?;
+    }
+    let out = base.join(match engine {
+        EngineKind::Tectonic => "tectonic",
+        EngineKind::Texlive => "texlive",
+    });
+    fs::create_dir_all(&out)?;
+    Ok(out)
+}
+
+fn kill_tree(child: &mut Child) {
+    // latexmk and tectonic start helpers, so signal the whole group.
+    #[cfg(unix)]
+    // SAFETY: plain syscall; the child leads its own group and isn't reaped yet.
+    unsafe {
+        libc::kill(-(child.id() as i32), libc::SIGKILL);
+    }
+    let _ = child.kill();
+}
+
+/// Run to completion, or return `None` if cancelled. Output is stdout+stderr.
+fn run(mut cmd: Command, cancel: &AtomicBool) -> std::io::Result<Option<(bool, String)>> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    // Drain both pipes on threads so a chatty engine can't block on a full one.
+    fn drain(mut r: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || {
+            let mut buf = vec![];
+            let _ = r.read_to_end(&mut buf);
+            buf
+        })
+    }
+    let out = drain(child.stdout.take().expect("piped"));
+    let err = drain(child.stderr.take().expect("piped"));
+    let status = loop {
+        if cancel.load(Ordering::SeqCst) {
+            kill_tree(&mut child);
+            child.wait()?;
+            return Ok(None);
+        }
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let mut text = String::from_utf8_lossy(&out.join().unwrap_or_default()).into_owned();
+    text.push_str(&String::from_utf8_lossy(&err.join().unwrap_or_default()));
+    Ok(Some((status.success(), text)))
+}
+
+/// Make a path printed by the engine relative to the project root.
+fn project_path(root: &Path, dir: &Path, file: &str) -> Option<String> {
+    let mut path = dir.join(file);
+    if !path.exists() {
+        // Tectonic prints `\input{parts/x}` without its extension.
+        path = dir.join(format!("{file}.tex"));
+    }
+    let path = path.canonicalize().ok()?;
+    Some(path.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/"))
+}
+
+fn build(root: &Path, tools: &Path, cancel: &AtomicBool) -> Result<CompileResult, String> {
+    let settings = load_settings(root)?;
+    let main = match settings.main {
+        Some(m) => m,
+        None => project::main_file(root)
+            .ok_or("No main file found. A main file contains \\documentclass.")?,
+    };
+    let main_path = project::resolve(root, &main)?;
+    let source = fs::read(&main_path).map_err(|e| format!("{main}: {e}"))?;
+    let dir = main_path.parent().ok_or("Invalid main file")?;
+    let file = main_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or("Invalid main file")?;
+    let stem = Path::new(file).file_stem().and_then(|s| s.to_str()).unwrap_or(file);
+
+    let out = prepare_out_dir(root, settings.engine).map_err(|e| format!("Build folder: {e}"))?;
+    mirror_folders(dir, &out, root);
+    let engine: &dyn Engine = match settings.engine {
+        EngineKind::Tectonic => &Tectonic,
+        EngineKind::Texlive => &TexLive,
+    };
+    let mut cmd = engine.command(&Job {
+        file,
+        out: &out,
+        tools,
+        source: &String::from_utf8_lossy(&source),
+    });
+    cmd.current_dir(dir);
+
+    let started = Instant::now();
+    let started_at = SystemTime::now();
+    let result = run(cmd, cancel).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => engine.missing().to_string(),
+        _ => format!("Couldn't start the LaTeX engine: {e}"),
+    })?;
+    let millis = started.elapsed().as_millis() as u64;
+    let Some((success, output)) = result else {
+        return Ok(CompileResult {
+            cancelled: true,
+            pdf: None,
+            diagnostics: vec![],
+            log: String::new(),
+            millis,
+            hint: None,
+        });
+    };
+
+    let modified = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();
+    // A log older than this run describes a previous one. latexmk skips
+    // running TeX when nothing changed, and then the old log still applies.
+    let log_path = out.join(format!("{stem}.log"));
+    let fresh_log = settings.engine == EngineKind::Texlive
+        || modified(&log_path).is_some_and(|t| t + Duration::from_secs(1) >= started_at);
+    let tex_log = if fresh_log {
+        String::from_utf8_lossy(&fs::read(&log_path).unwrap_or_default()).into_owned()
+    } else {
+        String::new()
+    };
+    let mut diagnostics = engine.diagnostics(&output, &tex_log);
+    for d in &mut diagnostics {
+        d.file = d.file.as_deref().and_then(|f| project_path(root, dir, f));
+    }
+    diagnostics.sort_by_key(|d| match d.severity {
+        Severity::Error => 0,
+        Severity::Warning => 1,
+        Severity::Info => 2,
+    });
+    let pdf_path = out.join(format!("{stem}.pdf"));
+    let has_pdf = modified(&pdf_path)
+        .is_some_and(|t| success || t + Duration::from_secs(1) >= started_at);
+    let mut hint = engine.hint(&output, &tex_log).map(String::from);
+    if hint.is_none() && !has_pdf && !diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        hint = Some("Compiling failed without naming a line. The full log has the details.".into());
+    }
+    Ok(CompileResult {
+        cancelled: false,
+        pdf: has_pdf.then(|| {
+            let rel = pdf_path.strip_prefix(root).unwrap_or(&pdf_path);
+            rel.to_string_lossy().replace('\\', "/")
+        }),
+        diagnostics,
+        log: if tex_log.is_empty() { output } else { format!("{output}\n\n{tex_log}") },
+        millis,
+        hint,
+    })
+}
+
+#[tauri::command(async)]
+pub fn compile(
+    app: AppHandle,
+    project: State<'_, ProjectState>,
+    state: State<'_, CompileState>,
+) -> Result<CompileResult, String> {
+    let root = project.root()?;
+    let tools = app
+        .path()
+        .resource_dir()
+        .map_err(|e| e.to_string())?
+        .join("binaries");
+    let mine = Arc::new(AtomicBool::new(false));
+    {
+        let mut current = state.cancel.lock().map_err(|e| e.to_string())?;
+        current.store(true, Ordering::SeqCst);
+        *current = mine.clone();
+    }
+    let _turn = state.running.lock().unwrap_or_else(|e| e.into_inner());
+    build(&root, &tools, &mine)
+}
+
+#[tauri::command]
+pub fn cancel_compile(state: State<'_, CompileState>) {
+    if let Ok(current) = state.cancel.lock() {
+        current.store(true, Ordering::SeqCst);
+    }
+}
+
+#[tauri::command(async)]
+pub fn get_settings(project: State<'_, ProjectState>) -> Result<Settings, String> {
+    load_settings(&project.root()?)
+}
+
+#[tauri::command(async)]
+pub fn set_settings(project: State<'_, ProjectState>, settings: Settings) -> Result<(), String> {
+    let root = project.root()?;
+    if let Some(main) = &settings.main {
+        project::resolve(&root, main)?;
+    }
+    store_settings(&root, &settings)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(name: &str) -> (tempfile::TempDir, PathBuf) {
+        fn copy(from: &Path, to: &Path) {
+            fs::create_dir_all(to).unwrap();
+            for e in fs::read_dir(from).unwrap().flatten() {
+                let dest = to.join(e.file_name());
+                if e.path().is_dir() { copy(&e.path(), &dest) } else { fs::copy(e.path(), dest).map(|_| ()).unwrap() }
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../samples").join(name), &root);
+        (dir, root)
+    }
+
+    fn compile_with(name: &str, engine: EngineKind) -> CompileResult {
+        let (_d, root) = sample(name);
+        store_settings(&root, &Settings { engine, main: None }).unwrap();
+        let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
+        build(&root, &tools, &AtomicBool::new(false)).unwrap()
+    }
+
+    // The engine tests need the real tools (and, the first time, a network):
+    //   cargo test -- --ignored
+    #[test]
+    #[ignore]
+    fn samples_compile_with_tectonic() {
+        for name in ["article", "thesis", "tikz", "biblatex"] {
+            let r = compile_with(name, EngineKind::Tectonic);
+            assert!(r.pdf.is_some(), "{name}: {}", r.log);
+            assert!(!r.diagnostics.iter().any(|d| d.severity == Severity::Error), "{name}: {:?}", r.diagnostics);
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn samples_compile_with_texlive() {
+        for name in ["article", "thesis", "tikz"] {
+            let r = compile_with(name, EngineKind::Texlive);
+            assert!(r.pdf.is_some(), "{name}: {}", r.log);
+            assert!(!r.diagnostics.iter().any(|d| d.severity == Severity::Error), "{name}: {:?}", r.diagnostics);
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn both_engines_locate_the_same_errors() {
+        for engine in [EngineKind::Tectonic, EngineKind::Texlive] {
+            let r = compile_with("errors", engine);
+            let at = |s: Severity| -> Vec<_> {
+                r.diagnostics.iter().filter(|d| d.severity == s)
+                    .map(|d| (d.file.clone().unwrap_or_default(), d.line)).collect()
+            };
+            assert_eq!(
+                at(Severity::Error),
+                [("main.tex".into(), Some(4)), ("parts/broken.tex".into(), Some(4))],
+                "{engine:?}"
+            );
+            assert!(at(Severity::Warning).contains(&("main.tex".into(), Some(5))), "{engine:?}: {:?}", r.diagnostics);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cancelling_stops_the_process() {
+        let cancel = Arc::new(AtomicBool::new(false));
+        let flag = cancel.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            flag.store(true, Ordering::SeqCst);
+        });
+        let started = Instant::now();
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", "sleep 20; true"]);
+        assert!(run(cmd, &cancel).unwrap().is_none());
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn settings_keep_comments() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(CONFIG_FILE), "# mine\nengine = \"tectonic\"\n").unwrap();
+        let s = Settings { engine: EngineKind::Texlive, main: Some("a.tex".into()) };
+        store_settings(dir.path(), &s).unwrap();
+        assert_eq!(load_settings(dir.path()).unwrap(), s);
+        assert!(fs::read_to_string(dir.path().join(CONFIG_FILE)).unwrap().contains("# mine"));
+    }
+
+    #[test]
+    fn magic_comment_selects_the_program() {
+        assert_eq!(TexLive::program_flag("% !TEX program = lualatex\n"), "-pdflua");
+        assert_eq!(TexLive::program_flag("%!TeX TS-program = xelatex\n"), "-pdfxe");
+        assert_eq!(TexLive::program_flag("\\documentclass{article}"), "-pdf");
+    }
+}

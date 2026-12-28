@@ -141,6 +141,10 @@ pub fn detect_main_file(root: &Path, tree: &[Entry]) -> Option<String> {
     })
 }
 
+pub fn main_file(root: &Path) -> Option<String> {
+    detect_main_file(root, &list_dir(root, ""))
+}
+
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     // Write through a symlink instead of replacing it with a regular file.
     let target = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
