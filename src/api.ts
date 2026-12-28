@@ -277,6 +277,8 @@ export const api = {
   /** Null if there is no change in the text. `from` is a renamed file's earlier path. */
   gitDiff: (source: DiffSource, path: string, from: string | null) =>
     invoke<FileDiff | null>("git_diff", { source, path, from }),
+  /** A file's text in the last commit; null if it isn't in there, or there is no repository. */
+  gitCommitted: (path: string) => invoke<string | null>("git_committed", { path }),
   /** Most recently used first. */
   gitBranches: () => invoke<Branch[]>("git_branches"),
   gitSwitch: (name: string, remote: string | null) => invoke<void>("git_switch", { name, remote }),

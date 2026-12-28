@@ -8,6 +8,8 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/App.tsx` | Tabs, buffers, saving, compiling, shortcuts, layout |
 | `src/editor/setup.ts` | CodeMirror extensions, theme, line endings |
 | `src/editor/complete.ts` | When to suggest, ranking, inserting; texlab does the matching |
+| `src/editor/structure.ts` | Headings and environments, read from the text in one pass and kept per document |
+| `src/editor/changes.ts` | Marks for lines changed since the last commit |
 | `src/editor/problems.ts` | Compile problems as marks on editor lines |
 | `src/pdf/PdfPane.tsx` | PDF.js viewer: lazy pages, fit width, zoom |
 | `src/ProblemsPanel.tsx`, `src/Outline.tsx` | Presentational |

@@ -134,6 +134,14 @@ pub fn git_diff(app: AppHandle, project: State<'_, ProjectState>, source: Source
     diff::diff(&repo, &source, &format!("{}{path}", repo.prefix), from.as_deref(), &file)
 }
 
+/// A file's text in the last commit. Null if it isn't in there, or there is no repository.
+#[tauri::command(async)]
+pub fn git_committed(app: AppHandle, project: State<'_, ProjectState>, path: String) -> Result<Option<String>> {
+    let file = project::resolve(&project.root()?, &path)?;
+    let Some(repo) = open(&app, &project)? else { return Ok(None) };
+    diff::committed(&repo, &format!("{}{path}", repo.prefix), &file)
+}
+
 #[tauri::command(async)]
 pub fn git_branches(app: AppHandle, project: State<'_, ProjectState>) -> Result<Vec<Branch>> {
     branch::branches(&repo(&app, &project)?)

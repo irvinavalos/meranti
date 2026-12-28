@@ -64,6 +64,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 
 ## 7. Modernising, after VS Code, Helix and IntelliJ
 - [x] Typing costs the same however long the open files are, and the window draws before PDF.js and the merge view have loaded.
+- [x] Folding of sections and environments, several cursors, and marks beside lines changed since the last commit; a click on one shows the changes.
 
 Later, not started; ask before beginning:
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1. Check what is packed inside the binaries before any public release.

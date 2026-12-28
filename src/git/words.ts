@@ -19,7 +19,7 @@ export function wordDiff(a: string, b: string): Change[] {
 }
 
 /** Changed runs of lines, as line numbers. Null if there are too many different lines to compare. */
-function lineDiff(a: string[], b: string[]): readonly Change[] | null {
+export function lineChanges(a: string[], b: string[]): readonly Change[] | null {
   // Give each different line its own character, then compare those.
   const codes = new Map<string, string>();
   const encode = (lines: string[]) =>
@@ -47,7 +47,7 @@ const LARGE = 20_000;
  */
 export function fileDiff(a: string, b: string): Change[] {
   const [linesA, linesB] = [a.split("\n"), b.split("\n")];
-  const runs = lineDiff(linesA, linesB);
+  const runs = lineChanges(linesA, linesB);
   if (!runs) return wordDiff(a, b);
   const starts = (lines: string[]) => {
     const at = [0];

@@ -4,6 +4,10 @@ import {
   HighlightStyle,
   StreamLanguage,
   bracketMatching,
+  codeFolding,
+  foldGutter,
+  foldKeymap,
+  foldService,
   indentOnInput,
   syntaxHighlighting,
 } from "@codemirror/language";
@@ -18,10 +22,12 @@ import {
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
+  rectangularSelection,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { editorKey } from "../shortcuts";
 import { completeFrom } from "./complete";
+import { structureOf } from "./structure";
 import { vimKeys } from "./vim";
 
 const colours = EditorView.theme({
@@ -34,7 +40,20 @@ const colours = EditorView.theme({
   ".cm-gutters": { backgroundColor: "var(--bg)", color: "var(--faint)", border: "none" },
   ".cm-activeLine": { backgroundColor: "var(--line)" },
   ".cm-activeLineGutter": { backgroundColor: "var(--line)", color: "var(--text)" },
-  ".cm-lineNumbers .cm-gutterElement": { padding: "0 16px 0 10px" },
+  ".cm-lineNumbers .cm-gutterElement": { padding: "0 6px 0 10px" },
+  ".cm-foldGutter": { width: "16px" },
+  ".cm-foldGutter .cm-gutterElement": { display: "grid", placeItems: "center", cursor: "pointer" },
+  // An arrow shows for a folded part, and for the rest once the pointer is over the gutter.
+  ".cm-fold": { width: "6px", height: "6px", borderRight: "1.5px solid", borderBottom: "1.5px solid", transform: "translateY(-2px) rotate(45deg)", opacity: "0", transition: "opacity 0.12s" },
+  ".cm-gutters:hover .cm-fold, .cm-fold-closed": { opacity: "1" },
+  ".cm-fold-closed": { transform: "translateX(-1px) rotate(-45deg)", color: "var(--accent)" },
+  ".cm-foldPlaceholder": { margin: "0 6px", padding: "0 6px", color: "var(--faint)", backgroundColor: "var(--hover)", border: "none", borderRadius: "5px", fontFamily: "var(--sans)", fontSize: "0.85em" },
+  ".cm-changes": { width: "5px", marginRight: "3px" },
+  ".cm-changes .cm-change": { cursor: "pointer", boxShadow: "inset 3px 0 var(--mark)" },
+  ".cm-changes .cm-change:hover": { boxShadow: "inset 5px 0 var(--mark)" },
+  ".cm-change-added": { "--mark": "var(--syn-arg)" },
+  ".cm-change-changed": { "--mark": "var(--syn-command)" },
+  ".cm-changes .cm-change-removed": { boxShadow: "inset 0 2px var(--error)" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
     backgroundColor: "var(--selection)",
   },
@@ -120,6 +139,41 @@ export function docText(state: EditorState): string {
   return state.sliceDoc();
 }
 
+/** Sections and environments fold; the first line stays visible, and an environment's last. */
+const folding: Extension = [
+  foldService.of((state, from) => {
+    const line = state.doc.lineAt(from);
+    const last = structureOf(state.doc).folds.get(line.number);
+    return last ? { from: line.to, to: state.doc.line(last).to } : null;
+  }),
+  codeFolding({
+    preparePlaceholder: (state, { from, to }) => state.doc.lineAt(to).number - state.doc.lineAt(from).number,
+    placeholderDOM(_, onclick, lines: number) {
+      const el = document.createElement("span");
+      el.className = "cm-foldPlaceholder";
+      el.textContent = `${lines} line${lines === 1 ? "" : "s"}`;
+      el.title = "Unfold";
+      el.onclick = onclick;
+      return el;
+    },
+  }),
+  foldGutter({
+    markerDOM(open) {
+      const el = document.createElement("span");
+      el.className = "cm-fold" + (open ? "" : " cm-fold-closed");
+      el.title = open ? "Fold" : "Unfold";
+      return el;
+    },
+  }),
+];
+
+/** Several cursors: Alt+click adds one, Shift+Alt+drag selects a block. Ctrl+click is for jumping. */
+const manyCursors: Extension = [
+  EditorState.allowMultipleSelections.of(true),
+  EditorView.clickAddsSelectionRange.of((e) => e.altKey && !e.shiftKey),
+  rectangularSelection({ eventFilter: (e) => e.altKey && e.shiftKey && e.button === 0 }),
+];
+
 const isTexFile = (path: string) => /\.(tex|sty|cls|ltx|bib)$/i.test(path);
 
 /** Looks like the editor, for text that is only read. */
@@ -165,6 +219,8 @@ export function createEditorState(path: string, text: string, extra: Extension, 
       EditorState.lineSeparator.of(lineSeparatorOf(text)),
       lintGutter(),
       lineNumbers(),
+      isTex ? folding : [],
+      manyCursors,
       highlightActiveLineGutter(),
       highlightActiveLine(),
       history(),
@@ -184,6 +240,7 @@ export function createEditorState(path: string, text: string, extra: Extension, 
         ...defaultKeymap,
         ...searchKeymap,
         ...historyKeymap,
+        ...foldKeymap,
         ...completionKeymap,
         indentWithTab,
       ]),

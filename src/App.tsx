@@ -6,6 +6,7 @@ import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, type CompileResult, type Diagnostic, type Entry, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { isChanged, makeBuffer, setSaved, type Buffer } from "./buffer";
 import { Divider } from "./Divider";
+import { changeMarks, compareWith } from "./editor/changes";
 import { showProblems as markProblems } from "./editor/problems";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
@@ -145,15 +146,22 @@ export default function App() {
     liveTimer.current = window.setTimeout(() => void liveCompile.current(), LIVE_DELAY);
   }, [refreshDirty, refreshOutline]);
 
+  /** Open files as they are in the last commit. */
+  const committed = useRef(new Map<string, string | null>());
+  const showChanges = useRef<(change: Shown) => Promise<void>>(async () => {});
   const makeState = useCallback(
     (path: string, text: string, from?: EditorState) => {
       const state = createEditorState(
         path,
         text,
-        EditorView.updateListener.of((u) => u.docChanged && onEdit()),
+        [
+          EditorView.updateListener.of((u) => u.docChanged && onEdit()),
+          changeMarks(() => activeRef.current && void showChanges.current({ path: activeRef.current })),
+        ],
         from,
       );
-      return state.update(markProblems(state, path, problems.current)).state;
+      const marked = state.update(markProblems(state, path, problems.current)).state;
+      return marked.update({ effects: compareWith(committed.current.get(path) ?? null) }).state;
     },
     [onEdit],
   );
@@ -331,6 +339,8 @@ export default function App() {
     },
     [saveAll],
   );
+
+  showChanges.current = openDiff;
 
   const jumpTo = useCallback(
     async (d: { file: string | null; line: number | null }) => {
@@ -514,6 +524,7 @@ export default function App() {
           const opened = await api.openProject(path);
           show(null);
           buffers.current.clear();
+          committed.current.clear();
           problems.current = [];
           return opened;
         });
@@ -602,6 +613,23 @@ export default function App() {
   }, [setSideTab]);
 
   const git = useGit({ project: project?.root ?? null, saveAll, queued, reload, showConflict });
+
+  // Status is read after anything that may have made a commit or switched branches.
+  useEffect(() => {
+    if (!active || git.status === undefined) return;
+    let current = true;
+    api.gitCommitted(active).then((text) => {
+      const buf = buffers.current.get(active);
+      if (!current || !buf || committed.current.get(active) === text) return;
+      committed.current.set(active, text);
+      const effects = compareWith(text);
+      if (active === activeRef.current) view.current?.dispatch({ effects });
+      else buf.state = buf.state.update({ effects }).state;
+    }, console.error);
+    return () => {
+      current = false;
+    };
+  }, [active, git.status]);
 
   useEffect(() => {
     const v = new EditorView({ parent: host.current! });

@@ -126,6 +126,22 @@ pub fn diff(repo: &Repo, source: &Source, path: &str, from: Option<&str>, file: 
     Ok(parse(&patch))
 }
 
+/// A file as it is in the last commit, with the line endings it would have on
+/// disk. `None` if it isn't in there, or isn't text.
+pub fn committed(repo: &Repo, path: &str, file: &Path) -> Result<Option<String>> {
+    let base = base(repo)?;
+    if repo.read(&["ls-tree", "--name-only", "--full-tree", &base, "--", path])?.check()?.stdout.is_empty() {
+        return Ok(None);
+    }
+    let args = ["diff-index", "-p", "-U100000000", "--no-color", "--no-ext-diff", "--no-textconv", &base, "--", path];
+    let patch = repo.read(&args)?.check()?.stdout;
+    if let Some(diff) = parse(&patch) {
+        return Ok(diff.old);
+    }
+    // Without a patch they are the same.
+    Ok(text(fs::read(file).map_err(|e| format!("{path}: {e}"))?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::testing::*;
@@ -139,6 +155,24 @@ mod tests {
 
     fn some(old: &str, new: &str) -> Option<(Option<String>, Option<String>)> {
         Some((Some(old.into()), Some(new.into())))
+    }
+
+    #[test]
+    fn reads_the_committed_text() {
+        let t = TestRepo::new();
+        let read = |path: &str| committed(&t.repo(), path, &t.root.join(path)).unwrap();
+        t.write("a.tex", "one\n");
+        assert_eq!(read("a.tex"), None);
+        t.git(&["add", "a.tex"]);
+        assert_eq!(read("a.tex"), None);
+        t.git(&["commit", "-qm", "first"]);
+        assert_eq!(read("a.tex").as_deref(), Some("one\n"));
+        t.write("a.tex", "two\n");
+        assert_eq!(read("a.tex").as_deref(), Some("one\n"));
+        t.git(&["add", "a.tex"]);
+        assert_eq!(read("a.tex").as_deref(), Some("one\n"));
+        t.write("new.tex", "x");
+        assert_eq!(read("new.tex"), None);
     }
 
     #[test]

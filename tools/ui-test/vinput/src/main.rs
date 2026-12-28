@@ -6,7 +6,7 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{zwp_virtual_keyboa
 struct A;
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for A { fn event(_:&mut A,_:&wl_registry::WlRegistry,_:wl_registry::Event,_:&GlobalListContents,_:&Connection,_:&QueueHandle<A>){} }
 delegate_noop!(A: ignore wl_seat::WlSeat); delegate_noop!(A: PM); delegate_noop!(A: P); delegate_noop!(A: KM); delegate_noop!(A: K);
-const NAMED:&[&str]=&["Return","BackSpace","Tab","Escape","Left","Right","Up","Down","Home","End","Delete","F5","F7","F8","F1","F2","F10","Menu","space"];
+const NAMED:&[&str]=&["Return","BackSpace","Tab","Escape","Left","Right","Up","Down","Home","End","Delete","F12","F5","F7","F8","F1","F2","F10","Menu","space"];
 fn main(){
   let size=std::env::var("UI_SIZE").unwrap_or("1400x900".into()); let (w,h_)=size.split_once('x').unwrap(); let (w,hh):(u32,u32)=(w.parse().unwrap(),h_.parse().unwrap());
   let c=Connection::connect_to_env().unwrap(); let (g,mut q)=registry_queue_init::<A>(&c).unwrap(); let h=q.handle();

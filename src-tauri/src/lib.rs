@@ -68,6 +68,7 @@ pub fn run() {
             git::git_stage_text,
             git::git_commit,
             git::git_diff,
+            git::git_committed,
             git::git_branches,
             git::git_switch,
             git::git_create_branch,
