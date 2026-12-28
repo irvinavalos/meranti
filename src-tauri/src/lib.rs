@@ -1,5 +1,6 @@
 mod appearance;
 mod compile;
+mod doi;
 mod dropped;
 mod format;
 mod git;
@@ -118,6 +119,7 @@ pub fn run() {
             references::check_references,
             images::add_image,
             dropped::read_dropped,
+            doi::look_up_doi,
             unsaved::lost_text,
             unsaved::keep_text,
             format::format_text,

@@ -6,6 +6,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, type CompileResult, type Diagnostic, type Entry, type FileChange, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { isChanged, makeBuffer, replaceText, setSaved, type Buffer } from "./buffer";
+import { CitationDialog } from "./CitationDialog";
 import { CountDialog } from "./CountDialog";
 import { Crumbs } from "./Crumbs";
 import { Divider } from "./Divider";
@@ -133,7 +134,7 @@ export default function App() {
     return read;
   }, [storedKeys]);
   /** Shown over the app. */
-  const [panel, setPanel] = useState<"settings" | "shortcuts" | "count" | null>(null);
+  const [panel, setPanel] = useState<"settings" | "shortcuts" | "count" | "citation" | null>(null);
   const [section, setSection] = useState<Section>("look");
   const openSettings = (at: Section) => (setSection(at), setPanel("settings"));
   const packages = usePackages();
@@ -1140,6 +1141,33 @@ export default function App() {
     });
   }, [project, settings, tree]);
 
+  const addCitation = async (file: string, key: string, entry: string | null, cite: boolean) => {
+    const v = view.current;
+    if (cite && v) {
+      const { from, to } = v.state.selection.main;
+      const line = v.state.doc.lineAt(from);
+      // Between the braces of a citation, only the key is missing.
+      const inside = /\\[A-Za-z]*cite[A-Za-z]*\*?(?:\[[^\]]*\])*\{([^{}]*)$/i.exec(line.text.slice(0, from - line.from));
+      const insert = !inside ? `\\cite{${key}}` : /[^,\s]\s*$/.test(inside[1]) ? `, ${key}` : key;
+      v.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input", scrollIntoView: true });
+    }
+    if (!entry) return;
+    try {
+      const isNew = !pathsIn(tree).has(file);
+      if (isNew) {
+        await api.createEntry(file, false);
+        setTree(await api.listFiles());
+      }
+      const old = await textOf(file);
+      const insert = (old.trim() ? (/\n\s*$/.test(old) ? "\n" : "\n\n") : "") + entry + "\n";
+      const at = old.replace(/\r\n/g, "\n").length;
+      const change = { path: file, old, new: old + (old.includes("\r\n") ? insert.replace(/\n/g, "\r\n") : insert), edits: [{ from: at, to: at, insert }] };
+      await changeFiles([change], `Added ${key} to ${file}.${isNew ? ` The document needs to name it, as in \\bibliography{${file.replace(/\.bib$/, "")}}.` : ""}`);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   /** Of the document, as it is in the editor. */
   const countAll = async () => {
     const main = settings?.main ?? project?.mainFile;
@@ -1316,6 +1344,7 @@ export default function App() {
                 ]
               : []),
             command("reopenTab", () => void reopenTab().catch(fail)),
+            { label: "Add a citation from a DOI", run: () => setPanel("citation") },
             { label: "Count words", run: () => setPanel("count") },
             ...(pdf ? [command("findInPdf", searchPdf)] : []),
             command("toggleSide", () => setSideShown(!sideShown), "View: Side panel"),
@@ -1668,6 +1697,15 @@ export default function App() {
           find={(to) => api.renameKey(renaming.kind, renaming.name, to, editedTexts())}
           onRename={(changes, to) => void changeFiles(changes, `Renamed ${renaming.name} to ${to}, ${extent(changes)}.`)}
           onClose={() => (setRenaming(null), view.current?.focus())}
+        />
+      )}
+      {panel === "citation" && (
+        <CitationDialog
+          files={[...pathsIn(tree)].filter((p) => /\.bib$/i.test(p))}
+          read={textOf}
+          canCite={active !== null && IS_LATEX.test(active) && !covered.current}
+          onAdd={(file, key, entry, cite) => void addCitation(file, key, entry, cite)}
+          onClose={() => (setPanel(null), view.current?.focus())}
         />
       )}
       {panel === "count" && <CountDialog file={counted()} count={countAll} onClose={() => (setPanel(null), view.current?.focus())} />}

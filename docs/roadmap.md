@@ -103,12 +103,12 @@ Agreed on (Dec 2026), after those:
 - [x] Marking references to nothing and labels never used (off at first).
 - [x] A look at the formula at the cursor (off at first).
 - [x] Renaming \begin and \end together (off at first).
-- [ ] Adding a citation from a DOI (needs a connection).
+- [x] Adding a citation from a DOI or an arXiv number (needs a connection).
 
 Put off: two files side by side (the app is built around one editor), headings that stay at the top while scrolling, a focus mode, searching the settings, reordering tabs. Left out for now: pinning tabs, exporting settings.
 
 Later, not started; ask before beginning:
-- Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1, KaTeX and its fonts MIT, spellbook MPL-2.0, tex-fmt MIT, and the dictionaries, each with its licence beside it (German is GPL-2.0 or 3.0, Italian GPL-3.0; the others are freer). Check what is packed inside the binaries before any public release.
+- Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1, KaTeX and its fonts MIT, spellbook MPL-2.0, ureq MIT or Apache-2.0, tex-fmt MIT, and the dictionaries, each with its licence beside it (German is GPL-2.0 or 3.0, Italian GPL-3.0; the others are freer). Check what is packed inside the binaries before any public release.
 - Arch package and AppImage. Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.
 - Faster still: every pass rewrites the whole PDF, which takes most of the time when figures are large (46 of 51 s in one thesis).
 

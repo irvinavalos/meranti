@@ -348,6 +348,8 @@ export const api = {
   lostText: () => invoke<Record<string, Unsaved>>("lost_text"),
   /** Replaces what is kept for after a crash. */
   keepText: (root: string, files: Record<string, Unsaved>) => invoke<void>("keep_text", { root, files }),
+  /** The BibTeX entry of a publication, from doi.org. */
+  lookUpDoi: (doi: string) => invoke<string>("look_up_doi", { doi }),
   /** Files dropped on the window from elsewhere: where, and their names. `readDropped` reads them by their number. */
   onDropped: (run: (at: { x: number; y: number }, names: string[]) => void) =>
     listen<{ x: number; y: number; names: string[] }>("dropped", ({ payload: { x, y, names } }) => run({ x, y }, names)),

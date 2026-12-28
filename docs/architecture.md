@@ -46,6 +46,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src-tauri/src/unsaved.rs` | Copies of unsaved text in the app's data folder, for after a crash; put back in the editor as an unsaved change (`openProject` in `App.tsx`) |
 | `src-tauri/src/references.rs`, `src/editor/references.ts` | Finding and marking references to nothing and unused labels |
 | `src/editor/maths.ts`, `src/editor/formula.ts` | Finding the formula at the cursor, and showing it with KaTeX, which is only loaded for this |
+| `src-tauri/src/doi.rs`, `src/bibtex.ts`, `src/CitationDialog.tsx` | Looking up a DOI at doi.org when the user asks, and tidying the entry. The only place where Underleaf itself sends something to the internet |
 | `src/Picture.tsx` | Viewing a picture, in place of the editor or in the palette |
 | `src/editor/figure.ts`, `src-tauri/src/images.rs`, `src-tauri/src/dropped.rs` | Pictures pasted or dropped in: the figure to write, saving the file without replacing any, and reading what was dropped. The page gets no paths of files outside the project |
 | `src-tauri/src/keys.rs`, `src/editor/keyAt.ts`, `src/RenameKeyDialog.tsx` | Where labels and citation keys are used, and renaming them |
