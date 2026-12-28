@@ -135,6 +135,7 @@ function EditorSettings({ options, onOption, spell, look, vim, onVim }: Pick<Pro
       {toggle("guides", "Indentation guides")}
       {choice("spaces", "Show spaces and tabs")}
       {toggle("pastEnd", "Scroll past the end", "So that the last line can be at the top")}
+      {toggle("minimap", "Minimap", "A small picture of the whole file beside the text")}
       <h2>Cursor and keys</h2>
       {choice("cursor", "Cursor", vim ? "While typing; in Vim's other modes it is a block" : undefined)}
       {toggle("blink", "Blinking cursor")}

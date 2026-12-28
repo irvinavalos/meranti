@@ -16,6 +16,7 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
+import { minimap } from "./minimap";
 
 /** Everything that can be chosen, the usual first. */
 export const CHOICES = {
@@ -27,6 +28,7 @@ export const CHOICES = {
   guides: [false, true],
   spaces: ["none", "trailing", "all"],
   pastEnd: [false, true],
+  minimap: [false, true],
   cursor: ["line", "block", "underline"],
   blink: [true, false],
   /** What Tab adds: this many spaces, or a tab. */
@@ -141,6 +143,7 @@ function extension(o: EditorOptions): Extension {
     o.guides ? indentGuides(o.indent === "tab" ? o.tabWidth : Number(o.indent)) : [],
     o.spaces === "all" ? [highlightWhitespace(), highlightTrailingWhitespace()] : o.spaces === "trailing" ? highlightTrailingWhitespace() : [],
     o.pastEnd ? scrollPastEnd() : [],
+    o.minimap ? minimap : [],
     drawSelection({ cursorBlinkRate: o.blink ? 1200 : 0 }),
     CURSORS[o.cursor],
     indentUnit.of(o.indent === "tab" ? "\t" : " ".repeat(Number(o.indent))),

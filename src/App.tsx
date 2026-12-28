@@ -1058,6 +1058,7 @@ export default function App() {
       { label: "Editor: Wrap long lines", on: options.wrap, run: () => setOption({ wrap: !options.wrap }) },
       { label: "Editor: Check spelling", on: options.spelling, run: () => setOption({ spelling: !options.spelling }) },
       { label: "Editor: Show spaces and tabs", on: options.spaces === "all", run: () => setOption({ spaces: options.spaces === "all" ? "none" : "all" }) },
+      { label: "Editor: Minimap", on: options.minimap, run: () => setOption({ minimap: !options.minimap }) },
       { label: "Editor: Indentation guides", on: options.guides, run: () => setOption({ guides: !options.guides }) },
       command("biggerText", () => resizeText.current(1)),
       command("smallerText", () => resizeText.current(-1)),

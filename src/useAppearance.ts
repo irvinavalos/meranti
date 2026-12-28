@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, type Font } from "./api";
+import { redrawMinimaps } from "./editor/minimap";
 import { remeasureEditors } from "./editor/setup";
 import {
   CORNERS, DEFAULT_EDITOR_SIZE, LINE_SPACINGS, ROW_SPACINGS, isBoolean, isCorners, isEditorSize, isLineSpacing, isRowSpacing, isString, isTheme, usePref,
@@ -61,6 +62,7 @@ export function useAppearance() {
     // Menus and dialogs are drawn by the system, not by the page.
     getCurrentWindow().setTheme(mode === "system" ? null : mode).catch(console.error);
   }, [mode]);
+  useEffect(redrawMinimaps, [mode, theme]);
 
   useLayoutEffect(() => {
     const { style } = document.documentElement;

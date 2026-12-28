@@ -12,6 +12,7 @@
 | spellbook with Hunspell dictionaries, not WebKitGTK's checker | WebKitGTK needs dictionaries on the system, and can't skip citation keys or keep a word list per project. nspell is unmaintained since 2021 |
 | The project's words are in `underleaf-words.txt` | Plain text beside `underleaf.toml`, so git shares it with co-authors |
 | tex-fmt behind a check of our own, not latexindent | In tests both changed the PDF of an `alltt` block; tex-fmt also added a space before a `tabular` inside a line and broke `First\\item` (its issue 167), so its output is never used as it is. latexindent is GPL, 8 MB and 100 times slower. `cargo test pdfs_stay -- --ignored` compares PDFs; `FORMAT_CORPUS` names a folder with more projects |
+| A minimap of our own | `@replit/codemirror-minimap` was last released in 2023 and has an open issue about wrapped lines, which are the default here |
 | Panics unwind, also in release builds | A panic in tex-fmt is caught instead of closing the app with unsaved text |
 | App id `io.github.irvinavalos.underleaf` | Matches the GitHub account. The data folder of the earlier id is moved at startup (`lib.rs`) |
 | Similar apps: PaperForge, FreeLeaf, Syrax | From search summaries, none clearly has both a bundled engine and a 3-way merge |
