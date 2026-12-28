@@ -20,6 +20,15 @@ The status bar sets where the PDF goes (left, right or hidden) and has a **Live*
 which saves and compiles shortly after you stop typing. Drag the lines between panes to
 resize them; double-click one to reset it.
 
+## Git
+
+The **Git** tab beside the file list uses your installed `git`, with your own keys and logins.
+Tick files, or open one and tick single changes, then describe them and commit (Ctrl+K, Ctrl+Enter).
+F7 and Shift+F7 step through the changes of a file. The branch name opens the list of branches;
+the arrows pull and push. Conflicting changes can't be combined yet: such a pull changes nothing.
+
+Hooks, filters and other programs that came with a project stay switched off until you allow them.
+
 ## LaTeX engines
 
 - **Built-in** (Tectonic): downloads each package the first time it is used, then works offline.

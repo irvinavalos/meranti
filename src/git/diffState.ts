@@ -2,7 +2,7 @@ import { getChunks, unifiedMergeView, type Chunk } from "@codemirror/merge";
 import { EditorState, Text } from "@codemirror/state";
 import { EditorView, highlightSpecialChars } from "@codemirror/view";
 import { readOnlySetup } from "../editor/setup";
-import { wordDiff } from "./words";
+import "./chunks"; // Changes how the merge package groups lines.
 
 const theme = EditorView.theme({
   "&.cm-merge-b .cm-changedLine, & .cm-inlineChangedLine": { backgroundColor: "var(--diff-new-line)" },
@@ -15,8 +15,9 @@ const theme = EditorView.theme({
   "& .cm-deletedText del": { textDecoration: "line-through" },
   "& .cm-changedLineGutter, & .cm-inlineChangedLineGutter": { background: "var(--accent) !important" },
   "& .cm-deletedLineGutter": { background: "var(--error) !important" },
-  "& .with-ticks": { paddingRight: "30px" },
-  "& .cm-deletedChunk .cm-chunkButtons": { insetInlineEnd: "8px" },
+  // Wide enough to keep the boxes clear of the scrollbar, which grows under the pointer.
+  "& .with-ticks": { paddingRight: "44px" },
+  "& .cm-deletedChunk .cm-chunkButtons": { insetInlineEnd: "20px" },
   "& .cm-chunkButtons input": { width: "14px", height: "14px", margin: "4px 0", accentColor: "var(--accent)" },
   "& .cm-collapsedLines": { color: "var(--faint)", background: "var(--panel) !important" },
 });
@@ -64,7 +65,6 @@ export function diffState(path: string, old: string, now: string, ticks: Ticks |
         // A changed word in a paragraph-long line is marked inside the line.
         allowInlineDiffs: true,
         collapseUnchanged: { margin: 3, minSize: 6 },
-        diffConfig: { override: wordDiff },
       }),
       highlightSpecialChars(),
       theme,

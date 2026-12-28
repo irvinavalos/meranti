@@ -1,10 +1,10 @@
-import { Chunk } from "@codemirror/merge";
+import { getChunks } from "@codemirror/merge";
 import { describe, expect, it } from "vitest";
-import { linesOf } from "./diffState";
+import { chunksOf } from "./chunks";
+import { diffState, linesOf } from "./diffState";
 import { withChange, withoutChange } from "./hunks";
-import { wordDiff } from "./words";
 
-const chunks = (a: string, b: string) => Chunk.build(linesOf(a), linesOf(b), { override: wordDiff });
+const chunks = (a: string, b: string) => chunksOf(linesOf(a), linesOf(b));
 const lastOf = <T,>(items: readonly T[]) => items[items.length - 1];
 
 describe("staging one change", () => {
@@ -16,6 +16,13 @@ describe("staging one change", () => {
     expect(withChange(old, now, second)).toBe("one\ntwo\nthree\nnew\nfour\nfive\n");
     expect(withChange(old, now, third)).toBe("one\ntwo\nthree\nfour\n");
     expect(withoutChange(old, now, second)).toBe("ONE\ntwo\nthree\nfour\n");
+  });
+
+  it("keeps neighbouring paragraphs apart, also in the view", () => {
+    const [old, now] = ["one a\n\ntwo b\nnext\n", "one c\n\ntwo d\nnew\n"];
+    expect(chunks(old, now)).toHaveLength(2);
+    expect(getChunks(diffState("a.tex", old, now, null))?.chunks).toHaveLength(2);
+    expect(withChange(old, now, chunks(old, now)[1])).toBe("one a\n\ntwo d\nnew\n");
   });
 
   it("reaches the other text one change at a time, to the byte", () => {

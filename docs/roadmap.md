@@ -5,12 +5,12 @@
 - [x] 2. Compile and preview: both engines, problems panel, engine switch
 - [x] 2.5 Preview layout and live compile
 - [x] 3. LaTeX smarts
-- [ ] **4. Everyday git (next)**
-- [ ] 5. 3-way merge view
+- [x] 4. Everyday git
+- [ ] **5. 3-way merge view (next)**
 - [ ] 6. Polish and packaging
 
-Not yet checked by hand in the real app: engine dropdown, Stop button, close-without-saving prompts.
-Not built: creating/renaming/deleting files in the UI (`create_file` exists in Rust only), choosing the main file in the UI, viewing images.
+Not yet checked by hand in the real app: engine dropdown, Stop button for compiling, git over real SSH and HTTPS logins, commit signing.
+Not built: discarding changes and amending a commit in the Git tab; creating/renaming/deleting files in the UI (`create_file` exists in Rust only), choosing the main file in the UI, viewing images.
 
 ## 2.5 Preview layout and live compile
 - [x] PDF position: left, right or hidden; remembered between sessions.
@@ -42,7 +42,7 @@ Not built: creating/renaming/deleting files in the UI (`create_file` exists in R
 - Panes: yours (read-only) | result (editable) | theirs (read-only), scrolling together.
 - Read base/ours/theirs from index stages 1/2/3. A missing stage (add/add, delete/modify) or a binary file gets a whole-file choice.
 - Chunk against base. Apply non-conflicting changes automatically; per conflict offer yours / theirs / both / manual edit. Word-level highlighting.
-- CodeMirror's merge package only compares two documents, so chunking and alignment are ours: pure functions in `src/merge/chunks.ts`, tested with Vitest (adjacent edits, same edit on both sides, deletions, empty base, CRLF).
+- CodeMirror's merge package only compares two documents, so chunking and alignment are ours (`src/git/words.ts` and `chunks.ts` already do two documents): pure functions in `src/merge/chunks.ts`, tested with Vitest (adjacent edits, same edit on both sides, deletions, empty base, CRLF).
 - A file is resolved only when no conflicts remain. Always offer abort. Offer a test compile before the merge commit.
 - Merge, rebase and stash-pop conflicts all land here. Rebase swaps ours/theirs, so label panes by branch or commit name.
 

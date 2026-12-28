@@ -35,10 +35,13 @@ function Programs({ git }: { git: Git }) {
   const allow = (yes: boolean) => void git.run("Saving", () => api.gitAllowPrograms(yes));
   return (
     <div className="git-note">
-      {allowed
-        ? "This project's own git programs are allowed to run."
-        : "This project has its own programs for git to run. They are switched off. Allow them only if you trust where the project came from."}
-      {more && <pre>{programs.join("\n")}</pre>}
+      {allowed ? "This project's own git programs may run." : "This project's own git programs are switched off."}
+      {more && (
+        <>
+          <pre>{programs.join("\n")}</pre>
+          Git would start these by itself. Allow them only if you trust where the project came from.
+        </>
+      )}
       <div>
         <button onClick={() => setMore(!more)}>{more ? "Hide" : "Show"}</button>
         <button onClick={() => allow(!allowed)}>{allowed ? "Switch off" : "Allow"}</button>

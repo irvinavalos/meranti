@@ -43,6 +43,7 @@
 - `max_print_line=10000` stops log lines from wrapping.
 
 ## WebKitGTK and CodeMirror
+- `@codemirror/merge` joins changes with one equal line between them, so neighbouring paragraphs became one change. `src/git/chunks.ts` replaces its `Chunk.build`; a test fails if an update stops using that.
 - PDF.js uses its `legacy` build, for WebKit compatibility.
 - App shortcuts listen in the capture phase, because CodeMirror binds Ctrl+Enter.
 - After a native `<select>` closes, the next press sends no `pointerdown`; dragging uses mouse events.

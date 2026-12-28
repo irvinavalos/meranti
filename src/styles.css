@@ -111,7 +111,7 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .side-tabs button[aria-selected="true"] { background: var(--selection); color: var(--text); }
 .badge { margin-left: 6px; padding: 0 6px; border-radius: 8px; background: var(--border); font-size: 11px; }
 
-.git { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.git { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .git .bar { height: 34px; background: none; }
 .git-note { margin: 0; padding: 8px 10px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .git-note.error { color: var(--error); }
@@ -120,14 +120,16 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .git-note.bar button { margin: 0; }
 .git-note input { margin-top: 6px; }
 .git-note button { border-color: var(--border); margin: 4px 4px 0 0; }
-.changes { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; }
+.git > * { flex-shrink: 0; }
+.git > .changes, .git > .history, .git > .branches { flex-shrink: 1; }
+.changes { flex: 1; min-height: 90px; overflow: auto; padding: 4px 0; }
 .row-line { display: flex; align-items: center; padding-left: 10px; }
 .row-line.all { flex: none; height: 32px; gap: 8px; padding-right: 10px; border-bottom: 1px solid var(--border); }
 .row-line input, .no-tick { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
 .changes .row { gap: 6px; min-width: 0; padding: 3px 10px 3px 8px; }
 .views { gap: 0; }
 .views button[aria-pressed="false"] { color: var(--faint); }
-.history { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; }
+.history { flex: 1; min-height: 90px; overflow: auto; padding: 4px 0; }
 .history .commit-row { display: block; padding: 5px 10px; white-space: normal; }
 .history .commit-row .grow { display: block; }
 .history .commit-row[aria-expanded="true"] .grow { white-space: normal; }
@@ -136,7 +138,7 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .history .details { padding: 2px 0 8px; border-bottom: 1px solid var(--border); background: var(--bg); }
 .history .details p { margin: 0; padding: 4px 10px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .history .details .row { gap: 6px; padding: 3px 10px 3px 18px; }
-.branches { flex: 1; min-height: 0; overflow: auto; }
+.branches { flex: 1; min-height: 90px; overflow: auto; }
 .branches form { display: flex; gap: 6px; padding: 8px 10px; }
 .branches h3 { margin: 8px 10px 2px; font: inherit; color: var(--faint); }
 .branches .row { padding: 4px 10px; }
@@ -149,6 +151,7 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .git input:focus-visible, .commit textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .git button.primary { padding: 5px 12px; }
 .git button.primary:disabled { background: var(--border); color: var(--faint); }
+@media (max-height: 600px) { .commit textarea { height: 46px; } }
 .commit p { margin: 0; }
 .letter { flex: none; width: 12px; text-align: center; font: 600 11px var(--mono); }
 .letter.added { color: var(--accent); }

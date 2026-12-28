@@ -550,6 +550,55 @@ mod tests {
     }
 
     #[test]
+    fn a_submodules_programs_never_run() {
+        let t = TestRepo::new();
+        t.commit("a.tex", "one\n");
+        t.git(&["init", "-q", "sub"]);
+        t.git(&["-C", "sub", "commit", "-q", "--allow-empty", "-m", "x"]);
+        t.write(".gitmodules", "[submodule \"sub\"]\npath = sub\nurl = ./sub\nignore = none\n");
+        t.git(&["-c", "advice.addEmbeddedRepo=false", "add", "."]);
+        t.git(&["commit", "-qm", "sub"]);
+        t.git(&["branch", "other"]);
+        let ran = t.dir.path().join("ran");
+        t.git(&["-C", "sub", "config", "core.fsmonitor", &format!("echo x >> '{}'; false", ran.display())]);
+        t.write("sub/new.tex", "x");
+        t.write("a.tex", "two\n");
+        // The trap works: plain git falls into it.
+        t.git(&["status"]);
+        assert!(ran.exists());
+        fs::remove_file(&ran).unwrap();
+
+        let repo = t.repo();
+        let mut hit = vec![];
+        let mut check = |what: &str| {
+            if fs::remove_file(&ran).is_ok() {
+                hit.push(what.to_string());
+            }
+        };
+        super::super::status::status(&repo).unwrap();
+        check("status");
+        use super::super::{branch, commit, diff, history};
+        for source in [diff::Source::Unstaged, diff::Source::Staged] {
+            diff::diff(&repo, &source, "a.tex", None, &t.root.join("a.tex")).unwrap();
+            diff::diff(&repo, &source, "sub", None, &t.root.join("sub")).unwrap();
+        }
+        check("diff");
+        commit::stage(&repo, &["a.tex".into(), "sub".into()]).unwrap();
+        check("stage");
+        commit::unstage(&repo, &["sub".into()]).unwrap();
+        check("unstage");
+        commit::commit(&repo, "x", &NEVER).unwrap();
+        check("commit");
+        branch::switch(&repo, "other", None).unwrap();
+        check("switch");
+        history::log(&repo, 0).unwrap();
+        check("log");
+        repo.write(&["merge", "-q", "main"], None).unwrap().check().unwrap();
+        check("merge");
+        assert!(hit.is_empty(), "ran during: {hit:?}");
+    }
+
+    #[test]
     fn allowed_programs_run_until_they_change() {
         let t = TestRepo::new();
         t.commit("a.tex", "one\n");

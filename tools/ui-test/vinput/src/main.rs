@@ -8,6 +8,7 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for A { fn event(_:&m
 delegate_noop!(A: ignore wl_seat::WlSeat); delegate_noop!(A: PM); delegate_noop!(A: P); delegate_noop!(A: KM); delegate_noop!(A: K);
 const NAMED:&[&str]=&["Return","BackSpace","Tab","Escape","Left","Right","Up","Down","Home","End","Delete","F5","F8","space"];
 fn main(){
+  let size=std::env::var("UI_SIZE").unwrap_or("1400x900".into()); let (w,h_)=size.split_once('x').unwrap(); let (w,hh):(u32,u32)=(w.parse().unwrap(),h_.parse().unwrap());
   let c=Connection::connect_to_env().unwrap(); let (g,mut q)=registry_queue_init::<A>(&c).unwrap(); let h=q.handle();
   let seat:wl_seat::WlSeat=g.bind(&h,1..=5,()).unwrap();
   let p=g.bind::<PM,_,_>(&h,1..=1,()).unwrap().create_virtual_pointer(Some(&seat),&h,());
@@ -26,15 +27,15 @@ fn main(){
   let num=|s:&String|s.parse::<f64>().unwrap() as u32;
   while i<a.len(){ match a[i].as_str(){
     op@("click"|"dbl"|"ctrlclick")=>{ let(x,y)=(num(&a[i+1]),num(&a[i+2])); i+=3;
-      p.motion_absolute(t,x,y,1400,900); p.frame(); fl(80); t+=80;
+      p.motion_absolute(t,x,y,w,hh); p.frame(); fl(80); t+=80;
       if op=="ctrlclick"{k.key(t,n as u32+1,1);k.modifiers(4,0,0,0);fl(30)}
       for _ in 0..(if op=="dbl"{2}else{1}){ p.button(t,0x110,ButtonState::Pressed); p.frame(); fl(30); t+=30; p.button(t,0x110,ButtonState::Released); p.frame(); fl(40); t+=40; }
       if op=="ctrlclick"{k.key(t,n as u32+1,0);k.modifiers(0,0,0,0);fl(30)} }
-    "scroll"=>{ p.motion_absolute(t,num(&a[i+1]),num(&a[i+2]),1400,900);p.frame();fl(50); p.axis(t,Axis::VerticalScroll,a[i+3].parse().unwrap());p.frame();fl(200);t+=200;i+=4;}
-    "move"=>{ p.motion_absolute(t,num(&a[i+1]),num(&a[i+2]),1400,900);p.frame();fl(50);t+=50;i+=3;}
+    "scroll"=>{ p.motion_absolute(t,num(&a[i+1]),num(&a[i+2]),w,hh);p.frame();fl(50); p.axis(t,Axis::VerticalScroll,a[i+3].parse().unwrap());p.frame();fl(200);t+=200;i+=4;}
+    "move"=>{ p.motion_absolute(t,num(&a[i+1]),num(&a[i+2]),w,hh);p.frame();fl(50);t+=50;i+=3;}
     "drag"=>{ let v:Vec<u32>=a[i+1..i+5].iter().map(num).collect(); i+=5;
-      p.motion_absolute(t,v[0],v[1],1400,900);p.frame();fl(80); p.button(t,0x110,ButtonState::Pressed);p.frame();fl(30);
-      for s in 1..=10i64 { let at=|a:u32,b:u32|(a as i64+(b as i64-a as i64)*s/10) as u32; t+=16; p.motion_absolute(t,at(v[0],v[2]),at(v[1],v[3]),1400,900);p.frame();fl(16); }
+      p.motion_absolute(t,v[0],v[1],w,hh);p.frame();fl(80); p.button(t,0x110,ButtonState::Pressed);p.frame();fl(30);
+      for s in 1..=10i64 { let at=|a:u32,b:u32|(a as i64+(b as i64-a as i64)*s/10) as u32; t+=16; p.motion_absolute(t,at(v[0],v[2]),at(v[1],v[3]),w,hh);p.frame();fl(16); }
       p.button(t,0x110,ButtonState::Released);p.frame();fl(80);t+=80;}
     "type"=>{ for c in a[i+1].chars(){ let code=match c{' '=>n-1,'\n'=>94,c=>c as usize-0x21} as u32+1; k.key(t,code,1);fl(12);k.key(t+10,code,0);fl(12);t+=24;} i+=2;}
     "key"=>{ let mut s=a[i+1].as_str(); let mut mo=0; loop{ if let Some(r)=s.strip_prefix("ctrl+"){s=r;mo|=4}else if let Some(r)=s.strip_prefix("shift+"){s=r;mo|=1}else{break} }

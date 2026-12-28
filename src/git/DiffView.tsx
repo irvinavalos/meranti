@@ -66,6 +66,7 @@ export function DiffView({ shown: { path, commit }, git, onEdit }: Props) {
     };
   }, []);
 
+  const drawn = useRef<Side | null>(null);
   const tick = useRef<(chunk: Chunk) => void>(() => {});
   tick.current = (chunk) => {
     if (diff?.old == null || diff.new == null) return;
@@ -84,7 +85,8 @@ export function DiffView({ shown: { path, commit }, git, onEdit }: Props) {
     const v = view.current;
     if (!v || !loaded?.diff || loaded.diff.binary) return;
     const { diff, side } = loaded;
-    const top = v.scrollDOM.scrollTop;
+    const top = drawn.current === side ? v.scrollDOM.scrollTop : 0;
+    drawn.current = side;
     v.setState(
       diff.old !== null && diff.new !== null
         ? diffState(path, diff.old, diff.new, side === "commit" ? null : {
@@ -135,7 +137,7 @@ export function DiffView({ shown: { path, commit }, git, onEdit }: Props) {
             <button aria-pressed={side === "staged"} onClick={() => setWanted("staged")}>In next commit</button>
           </>
         ) : (
-          <span className="where">{side === "staged" ? "In next commit" : "Not in next commit"}</span>
+          <span className="where">{file && (side === "staged" ? "In next commit" : "Not in next commit")}</span>
         )}
         {!commit && <span className="grow" />}
         {comparable && (
