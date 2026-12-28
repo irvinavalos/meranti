@@ -25,6 +25,7 @@ import { references, setReferences } from "./editor/references";
 import { misspelledAt, spelling, type Misspelled } from "./editor/spelling";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
+import { canInsert, insertionOf, isTable } from "./editor/insertFile";
 import { insertSnippet, preview, whenInserted, type Snippet } from "./editor/snippets";
 import { chooseMain, passedOver } from "./documents";
 import { doubts, pdfName } from "./handIn";
@@ -39,7 +40,7 @@ import { MenuList } from "./MenuList";
 import { NewProjectDialog } from "./NewProjectDialog";
 import { Outline } from "./Outline";
 import { Palette, type Command } from "./Palette";
-import { isWithin, movedPath } from "./paths";
+import { isWithin, movedPath, folderOf } from "./paths";
 import { DEFAULT_EDITOR_SIZE, EDITOR_SIZES, isBoolean, isRecord, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
 import { IS_PICTURE, Picture } from "./Picture";
 import { insertions, missing, needsOf, readPreamble } from "./preamble";
@@ -1384,6 +1385,9 @@ export default function App() {
   /** Sees to it that the preamble has what a snippet needs, and says so. */
   const provideFor = async ({ name, text }: Snippet) => {
     const needs = needsOf(text);
+    // A file that was put into the text comes this way too.
+    const forWhat = pathsIn(tree).has(name) ? name : `the snippet ${name}`;
+    const capital = (t: string) => t.replace(/^the /, "The ");
     const root = project?.root;
     const own = activeRef.current;
     if (needs.length === 0 || !root || !own || !IS_LATEX.test(own)) return;
@@ -1419,13 +1423,13 @@ export default function App() {
     };
     const addAll = async () => {
       setDone(null);
-      const put = await change((lf) => insertions(lf, add)?.map(({ at, insert }) => ({ from: at, to: at, insert })) ?? null, [`Added ${what} to ${main}, for the snippet ${name}.`, ...problems].join(" "), takeBack);
-      if (!put && projectRef.current?.root === root) setDone({ text: `The snippet ${name} needs this before \\begin{document}, but ${main} has no place for it: ${lines}` });
+      const put = await change((lf) => insertions(lf, add)?.map(({ at, insert }) => ({ from: at, to: at, insert })) ?? null, [`Added ${what} to ${main}, for ${forWhat}.`, ...problems].join(" "), takeBack);
+      if (!put && projectRef.current?.root === root) setDone({ text: `${capital(forWhat)} needs this before \\begin{document}, but ${main} has no place for it: ${lines}` });
     };
     if (add.length > 0 && optionsRef.current.needs === "add") return addAll();
     add.forEach((n) => tell(n.line));
-    if (add.length > 0) setDone({ text: [`The snippet ${name} needs ${what}, which ${main} doesn't have.`, ...problems].join(" "), act: { label: "Add it", run: addAll } });
-    else if (problems.length > 0) setDone({ text: `The snippet ${name}: ${problems.join(" ")}` });
+    if (add.length > 0) setDone({ text: [`${capital(forWhat)} needs ${what}, which ${main} doesn't have.`, ...problems].join(" "), act: { label: "Add it", run: addAll } });
+    else if (problems.length > 0) setDone({ text: `${capital(forWhat)}: ${problems.join(" ")}` });
   };
   whenInserted((which) => {
     providing.current = providing.current.then(() => provideFor(which)).catch(fail);
@@ -1555,9 +1559,27 @@ export default function App() {
   const showSide = sideShown && !!project;
   const panes = fitPanes(sizes, room, showPdf, showSide);
 
+  const insertFile = async (path: string) => {
+    const [place, folder] = [activeRef.current, folderOf(main ?? "")];
+    setMessage(null);
+    try {
+      const text = isTable(path) ? await textOf(path) : "";
+      const v = view.current;
+      if (!v || !place || activeRef.current !== place) return;
+      setPicture(null);
+      const before = v.state.doc.sliceString(0, v.state.selection.main.from, "\n");
+      if (docText(v.state).includes("\\begin{document}") && !before.includes("\\begin{document}")) return setMessage("Put the cursor where it should go first, somewhere after \\begin{document}.");
+      insertSnippet({ name: path, text: insertionOf(path, folder, text, before) })(v);
+      v.focus();
+    } catch (e) {
+      fail(e instanceof Error ? e.message : e);
+    }
+  };
+
   /** What else the menu of a file offers. */
   const fileActions = ({ path }: Entry): { label: string; run: () => void }[] => {
     const found: { label: string; run: () => void }[] = [];
+    if (active && IS_LATEX.test(active) && !diff && canInsert(path) && path !== active && path !== main) found.push({ label: "Insert into the text", run: () => void insertFile(path) });
     if (settings && settings.main === path) found.push({ label: "Stop always compiling this file", run: () => void changeSettings({ ...settings, main: null }) });
     else if (settings && documents.some((d) => d.path === path)) found.push({ label: "Always compile this file", run: () => void changeSettings({ ...settings, main: path }) });
     return found;

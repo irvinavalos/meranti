@@ -72,6 +72,9 @@ export const BUILT_IN: readonly SnippetSet[] = [
     ali: "\\begin{align*}\n\t${1} &= ${2} \\\\\n\t&= ${3}\n\\end{align*}${0}",
     eq: "\\begin{equation} \\label{eq:${1:name}}\n\t${2}\n\\end{equation}${0}",
     cases: "\\begin{cases}\n\t${1} & \\text{if } ${2}, \\\\\n\t${3} & \\text{otherwise}.\n\\end{cases}${0}",
+    tab: "\\begin{table}[htbp]\n\t\\centering\n\t\\caption{${1}}\n\t\\label{tab:${2:name}}\n\t\\begin{tabular}{lcc}\n\t\t\\toprule\n\t\t${3:Name} & ${4:First} & ${5:Second} \\\\\n\t\t\\midrule\n\t\t${6} & & \\\\\n\t\t\\bottomrule\n\t\\end{tabular}\n\\end{table}\n${0}",
+    fig: "\\begin{figure}[htbp]\n\t\\centering\n\t\\includegraphics[width=0.8\\linewidth]{${1:file}}\n\t\\caption{${2}}\n\t\\label{fig:${3:name}}\n\\end{figure}\n${0}",
+    plot: "\\begin{figure}[htbp]\n\t\\centering\n\t\\begin{tikzpicture}\n\t\t\\begin{axis}[xlabel={${1:$x$}}, ylabel={${2:$y$}}, domain=${3:-2:2}, samples=100]\n\t\t\t\\addplot[thick] {${4:x^2}};\n\t\t\t% From a file: \\addplot table[col sep=comma, x=a, y=b] {data.csv};\n\t\t\\end{axis}\n\t\\end{tikzpicture}\n\t\\caption{${5}}\n\t\\label{fig:${6:name}}\n\\end{figure}\n${0}",
   }),
   set("proofs", "Proofs and homework", {
     prob: "\\begin{problem}\n\t${1}\n\\end{problem}\n${0}",
@@ -152,7 +155,7 @@ export const BUILT_IN: readonly SnippetSet[] = [
 ];
 
 /** Those of Underleaf that are no formulas, or that bring their own environment. */
-const NO_FORMULA = new Set(["ali", "eq", "cd", "graph", "chain", ...BUILT_IN.find((s) => s.id === "proofs")!.snippets.map((s) => s.name)]);
+const NO_FORMULA = new Set(["ali", "eq", "tab", "fig", "plot", "cd", "graph", "chain", ...BUILT_IN.find((s) => s.id === "proofs")!.snippets.map((s) => s.name)]);
 /** By their texts, so that a copy in a set of the user's own counts too. */
 const FORMULAS = new Set(BUILT_IN.flatMap((s) => s.snippets).filter((s) => !NO_FORMULA.has(s.name)).map((s) => s.text));
 const WORDS = new Set("and or not sub cap cup act empty set sum par floor cases gen stab orb semi bin fall rise multi seq one stat trans rec dist pie norm".split(" "));

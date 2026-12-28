@@ -23,7 +23,7 @@ export function figureSnippet(paths: readonly string[], before: string, line: st
     "\t\\caption{${}}",
     `\t\\label{fig:\${${name}}}`,
     "\\end{figure}",
-    "",
+    "${}",
   ].join("\n");
 }
 

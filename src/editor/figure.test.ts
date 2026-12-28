@@ -10,7 +10,7 @@ it("knows when a figure is already there", () => {
 
 it("makes a whole figure on a line of its own", () => {
   expect(figureSnippet(["figures/plot-2.png"], "", "  ")).toBe(
-    "\\begin{figure}[htbp]\n\t\\centering\n\t\\includegraphics[width=0.8\\linewidth]{figures/plot-2.png}\n\t\\caption{${}}\n\t\\label{fig:${plot-2}}\n\\end{figure}\n",
+    "\\begin{figure}[htbp]\n\t\\centering\n\t\\includegraphics[width=0.8\\linewidth]{figures/plot-2.png}\n\t\\caption{${}}\n\t\\label{fig:${plot-2}}\n\\end{figure}\n${}",
   );
   expect(figureSnippet(["a.png", "b.png"], "\\begin{figure}", "")).toBe("\\includegraphics[width=0.47\\linewidth]{a.png}\n\\includegraphics[width=0.47\\linewidth]{b.png}");
   expect(figureSnippet(["a.png"], "Some", "Some").startsWith("\n\\begin")).toBe(true);

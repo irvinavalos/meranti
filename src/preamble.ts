@@ -22,6 +22,7 @@ const PACKAGES: [string, RegExp][] = [
   ["tikz-cd", /\\begin\{tikzcd\}/],
   ["tikz", /\\begin\{tikzpicture\}|\\tikz(?![A-Za-z])/],
   ["pgfplots", /\\begin\{(?:semilogx|semilogy|loglog)?axis\}/],
+  ["pgfplotstable", /\\pgfplotstable/],
   ["graphicx", /\\(?:includegraphics|scalebox|resizebox|rotatebox)(?![A-Za-z])/],
   ["xcolor", /\\(?:textcolor|color|colorbox|definecolor)(?![A-Za-z])/],
   ["hyperref", /\\(?:href|url|autoref|nameref)(?![A-Za-z])/],

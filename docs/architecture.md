@@ -60,6 +60,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/editor/lists.ts` | Enter in a list |
 | `src/documents.ts`, `documents()` in `project.rs` | Which document is compiled. Rust finds them and what they include, the UI picks; `compile` picks anew each time |
 | `src/explain.ts` | What to do about TeX's common errors |
+| `src/editor/insertFile.ts` | What a file of the project looks like in the text |
 | `src/editor/scriptLanguage.ts` | Colours and indentation for scripts |
 | `src-tauri/src/synctex.rs` | Source line to PDF place and back, from the `.synctex.gz` next to the PDF |
 | `src-tauri/src/git/run.rs` | Finds the repository, runs `git`, switches off the project's own programs |

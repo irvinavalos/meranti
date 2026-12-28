@@ -72,7 +72,10 @@ const atCursor = (view: EditorView): Snippet | null => {
 const put = (view: EditorView, which: Snippet, text: string, from: number, to: number) => {
   if (/\$\{\d/.test(text)) snippet(template(text))(view, null, from, to);
   // Like typing it, which leaves the places of a snippet around it.
-  else view.dispatch({ changes: { from, to, insert: view.state.toText(text) }, selection: { anchor: from + view.state.toText(text).length }, userEvent: "input.snippet", scrollIntoView: true });
+  else {
+    const insert = view.state.toText(text.replaceAll("\n", view.state.lineBreak));
+    view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.snippet", scrollIntoView: true });
+  }
   inserted(which);
   return true;
 };

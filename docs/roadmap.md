@@ -128,6 +128,7 @@ From a walk through a week of homework, looking for what gets in the way.
 - [x] A folder with several documents: the open one is compiled, or the one that the open file belongs to. Each keeps its own PDF, problems and place. The file menu can fix one with “Always compile this file”.
 - [x] Errors name the unknown command, and the common ones say in a sentence what to do, with the package if Underleaf knows it.
 - [x] Snippets are found by what they put in, in the palette, and by the start of their name with Ctrl+Space.
+- [x] The file menu puts a picture, a `.tex` file or a table of data into the text; snippets `tab`, `fig` and `plot`.
 - [x] Saving the PDF as a file (Ctrl+Shift+S), compiled anew if it is behind the text, with a warning about errors and question marks.
 
 Later, not started; ask before beginning:
