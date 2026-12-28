@@ -7,6 +7,7 @@ Rust owns files, processes and (later) git. The UI holds editor state and calls 
 | `src/api.ts` | Every command, its types, and the `files-changed` event |
 | `src/App.tsx` | Tabs, buffers, saving, compiling, shortcuts, layout |
 | `src/editor/setup.ts` | CodeMirror extensions, theme, line endings |
+| `src/editor/problems.ts` | Compile problems as marks on editor lines |
 | `src/pdf/PdfPane.tsx` | PDF.js viewer: lazy pages, fit width, zoom |
 | `src/ProblemsPanel.tsx`, `src/FileTree.tsx` | Presentational |
 | `src/layout.ts`, `src/Divider.tsx` | Pane sizes that fit the window; the draggable line between panes |

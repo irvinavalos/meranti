@@ -1,4 +1,4 @@
-// vinput click X Y | dbl X Y | ctrlclick X Y | scroll X Y N | drag X1 Y1 X2 Y2 | type TEXT | key [ctrl+][shift+]NAME | sleep MS  (chained)
+// vinput click X Y | dbl X Y | ctrlclick X Y | scroll X Y N | drag X1 Y1 X2 Y2 | move X Y | type TEXT | key [ctrl+][shift+]NAME | sleep MS  (chained)
 use std::{io::Write, os::fd::AsFd, thread::sleep, time::Duration, fmt::Write as _};
 use wayland_client::{globals::{registry_queue_init, GlobalListContents}, protocol::{wl_registry, wl_seat, wl_pointer::{ButtonState, Axis}}, Connection, Dispatch, QueueHandle, delegate_noop};
 use wayland_protocols_wlr::virtual_pointer::v1::client::{zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1 as PM, zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1 as P};
@@ -6,7 +6,7 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{zwp_virtual_keyboa
 struct A;
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for A { fn event(_:&mut A,_:&wl_registry::WlRegistry,_:wl_registry::Event,_:&GlobalListContents,_:&Connection,_:&QueueHandle<A>){} }
 delegate_noop!(A: ignore wl_seat::WlSeat); delegate_noop!(A: PM); delegate_noop!(A: P); delegate_noop!(A: KM); delegate_noop!(A: K);
-const NAMED:&[&str]=&["Return","BackSpace","Tab","Escape","Left","Right","Up","Down","Home","End","Delete","F5","space"];
+const NAMED:&[&str]=&["Return","BackSpace","Tab","Escape","Left","Right","Up","Down","Home","End","Delete","F5","F8","space"];
 fn main(){
   let c=Connection::connect_to_env().unwrap(); let (g,mut q)=registry_queue_init::<A>(&c).unwrap(); let h=q.handle();
   let seat:wl_seat::WlSeat=g.bind(&h,1..=5,()).unwrap();
@@ -31,6 +31,7 @@ fn main(){
       for _ in 0..(if op=="dbl"{2}else{1}){ p.button(t,0x110,ButtonState::Pressed); p.frame(); fl(30); t+=30; p.button(t,0x110,ButtonState::Released); p.frame(); fl(40); t+=40; }
       if op=="ctrlclick"{k.key(t,n as u32+1,0);k.modifiers(0,0,0,0);fl(30)} }
     "scroll"=>{ p.motion_absolute(t,num(&a[i+1]),num(&a[i+2]),1400,900);p.frame();fl(50); p.axis(t,Axis::VerticalScroll,a[i+3].parse().unwrap());p.frame();fl(200);t+=200;i+=4;}
+    "move"=>{ p.motion_absolute(t,num(&a[i+1]),num(&a[i+2]),1400,900);p.frame();fl(50);t+=50;i+=3;}
     "drag"=>{ let v:Vec<u32>=a[i+1..i+5].iter().map(num).collect(); i+=5;
       p.motion_absolute(t,v[0],v[1],1400,900);p.frame();fl(80); p.button(t,0x110,ButtonState::Pressed);p.frame();fl(30);
       for s in 1..=10i64 { let at=|a:u32,b:u32|(a as i64+(b as i64-a as i64)*s/10) as u32; t+=16; p.motion_absolute(t,at(v[0],v[2]),at(v[1],v[3]),1400,900);p.frame();fl(16); }

@@ -8,6 +8,7 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
+import { lintGutter, nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { EditorState, type Extension } from "@codemirror/state";
 import {
@@ -31,6 +32,21 @@ const theme = EditorView.theme({
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
     backgroundColor: "var(--selection)",
   },
+  // Replace the lint package's fixed-colour images with theme colours.
+  ".cm-lintRange": { backgroundImage: "none", textDecoration: "underline wavy 1px", textUnderlineOffset: "3px" },
+  ".cm-lintRange-error": { textDecorationColor: "var(--error)" },
+  ".cm-lintRange-warning": { textDecorationColor: "var(--syn-math)" },
+  ".cm-lintRange-active": { backgroundColor: "var(--selection)" },
+  ".cm-lintPoint:after": { borderBottomColor: "var(--error)" },
+  ".cm-lintPoint-warning:after": { borderBottomColor: "var(--syn-math)" },
+  ".cm-gutter-lint": { width: "12px" },
+  ".cm-gutter-lint .cm-gutterElement": { display: "flex", alignItems: "center", padding: "0 0 0 4px" },
+  ".cm-lint-marker": { width: "8px", height: "8px", borderRadius: "50%", content: "none" },
+  ".cm-lint-marker-error": { backgroundColor: "var(--error)" },
+  ".cm-lint-marker-warning": { backgroundColor: "var(--syn-math)" },
+  ".cm-diagnostic": { font: "13px/1.5 system-ui, sans-serif", padding: "4px 10px" },
+  ".cm-diagnostic-error": { borderLeftColor: "var(--error)" },
+  ".cm-diagnostic-warning": { borderLeftColor: "var(--syn-math)" },
   ".cm-panels": { backgroundColor: "var(--panel)", color: "var(--text)" },
   ".cm-tooltip": {
     backgroundColor: "var(--panel)",
@@ -63,6 +79,7 @@ export function createEditorState(path: string, text: string, extra: Extension):
     doc: text,
     extensions: [
       EditorState.lineSeparator.of(lineSeparatorOf(text)),
+      lintGutter(),
       lineNumbers(),
       highlightActiveLineGutter(),
       highlightActiveLine(),
@@ -77,6 +94,7 @@ export function createEditorState(path: string, text: string, extra: Extension):
       isTex ? StreamLanguage.define(stex) : [],
       syntaxHighlighting(highlight),
       keymap.of([
+        { key: "F8", run: nextDiagnostic, shift: previousDiagnostic },
         ...closeBracketsKeymap,
         ...defaultKeymap,
         ...searchKeymap,

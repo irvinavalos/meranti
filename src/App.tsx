@@ -5,6 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, type CompileResult, type Diagnostic, type Engine, type Entry, type ProjectInfo, type Settings } from "./api";
 import { Divider } from "./Divider";
+import { showProblems as markProblems } from "./editor/problems";
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
 import { DEFAULT_SIZES, MIN_SIDE, fitPanes, isSizes } from "./layout";
@@ -47,6 +48,8 @@ export default function App() {
   const activeRef = useRef<string | null>(null);
   const pdfPath = useRef<string | null>(null);
   pdfPath.current = pdf?.path ?? null;
+  /** What the last build found, for marking lines in every open file. */
+  const problems = useRef<readonly Diagnostic[]>([]);
   const liveRef = useRef(live);
   liveRef.current = live;
   const liveTimer = useRef(0);
@@ -91,14 +94,25 @@ export default function App() {
   }, [refreshDirty]);
 
   const makeState = useCallback(
-    (path: string, text: string) =>
-      createEditorState(
+    (path: string, text: string) => {
+      const state = createEditorState(
         path,
         text,
         EditorView.updateListener.of((u) => u.docChanged && onEdit()),
-      ),
+      );
+      return state.update(markProblems(state, path, problems.current)).state;
+    },
     [onEdit],
   );
+
+  const setProblems = useCallback((next: readonly Diagnostic[]) => {
+    problems.current = next;
+    for (const [path, buf] of buffers.current) {
+      const v = path === activeRef.current ? view.current : null;
+      if (v) v.dispatch(markProblems(v.state, path, next));
+      else buf.state = buf.state.update(markProblems(buf.state, path, next)).state;
+    }
+  }, []);
 
   const show = useCallback((path: string | null) => {
     const v = view.current;
@@ -198,6 +212,7 @@ export default function App() {
       const r = await api.compile();
       if (id !== buildId.current || r.cancelled) return;
       setResult(r);
+      setProblems(r.diagnostics);
       // Half-typed commands are often errors; don't open a panel over them.
       if (!quiet && (r.hint || r.diagnostics.some((d) => d.severity === "error"))) setShowProblems(true);
       // On failure keep showing the last good PDF.
@@ -210,7 +225,7 @@ export default function App() {
     } finally {
       if (id === buildId.current) setCompiling(false);
     }
-  }, [fail]);
+  }, [fail, setProblems]);
 
   const saveAllAndCompile = useCallback(async () => {
     if (await saveAll()) await compile();
@@ -301,6 +316,7 @@ export default function App() {
           const opened = await api.openProject(path);
           show(null);
           buffers.current.clear();
+          problems.current = [];
           return opened;
         });
         setTabs([]);
