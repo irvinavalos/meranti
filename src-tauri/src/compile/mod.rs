@@ -596,7 +596,7 @@ mod tests {
     #[test]
     #[ignore]
     fn samples_compile_with_tectonic() {
-        for name in ["article", "thesis", "tikz", "biblatex"] {
+        for name in ["article", "thesis", "tikz", "biblatex", "momentum"] {
             let r = compile_with(name, EngineKind::Tectonic);
             assert!(r.pdf.is_some(), "{name}: {}", r.log);
             assert!(!r.diagnostics.iter().any(|d| d.severity == Severity::Error), "{name}: {:?}", r.diagnostics);

@@ -1,0 +1,253 @@
+% Every number and every plot comes from data/, which scripts/collisions.py writes.
+\documentclass[11pt]{article}
+\usepackage[margin=2.7cm]{geometry}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepackage[style=numeric]{biblatex}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise]{cleveref}
+
+\addbibresource{refs.bib}
+\sisetup{separate-uncertainty}
+\pgfplotsset{
+  compat=1.17,
+  table/col sep=comma,
+  width=0.62\linewidth,
+  height=4.6cm,
+  axis lines=left,
+  legend style={draw=none, fill=none, font=\small},
+  label style={font=\small},
+  tick label style={font=\small},
+}
+\definecolor{first}{HTML}{0072B2}
+\definecolor{second}{HTML}{D55E00}
+\DeclareSIUnit\permille{\text{\textperthousand}}
+
+\input{data/numbers}
+
+\title{Conservation of Momentum,\\ Tested on Simulated Collisions}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  \noindent
+  We follow \num{\numRuns} collisions of two carts in small kinematic steps, knowing only the forces between them, and measure them as a motion sensor would.
+  The total momentum changes by \qty{\numLineMean \pm \numLineMeanError}{\gram\metre\per\second} on average, which agrees with zero, although up to \qty{\numEnergyMax}{\percent} of the kinetic energy is lost.
+  With friction the carts lose \qty{\numFrictionLost}{\percent} of their momentum, and the loss equals the impulse of the friction.
+  Deliberately breaking Newton's third law shows how sharp the test is: a mismatch of the two forces above about \qty{\numBreachLimit}{\permille} would be seen.
+  All data are simulated; nothing here was measured in a laboratory.
+\end{abstract}
+
+\section{What is being tested}
+
+For two bodies with momenta $\mathbf p_i = m_i \mathbf v_i$, Newton's second law gives
+\begin{equation}
+  \frac{\mathrm d}{\mathrm dt}(\mathbf p_1 + \mathbf p_2)
+  = \underbrace{\mathbf F_{12} + \mathbf F_{21}}_{\text{between the bodies}}
+  + \underbrace{\mathbf F_1^{\text{ext}} + \mathbf F_2^{\text{ext}}}_{\text{from outside}} .
+  \label{eq:total}
+\end{equation}
+By the third law $\mathbf F_{12} = -\mathbf F_{21}$, so the total momentum changes only by the impulse from outside~\cite{taylor2005}:
+\begin{equation}
+  \Delta \mathbf P = \int \bigl(\mathbf F_1^{\text{ext}} + \mathbf F_2^{\text{ext}}\bigr)\, \mathrm dt .
+  \label{eq:impulse}
+\end{equation}
+Kinematics alone does not say this: it describes how bodies move, not why.
+Conservation therefore rests on two assumptions, the third law and the absence of outside forces, and we remove each of them in turn.
+
+A simulation cannot prove a law of nature.
+It can show that the law follows from the forces, how well a real experiment could check it, and what a failure would look like.
+
+\section{Method}
+
+\subsection{Simulation}
+
+While the bodies overlap by $\delta > 0$ they repel each other like a damped spring~\cite{cundall1979},
+\begin{equation}
+  F = \max\bigl(0,\; k\,\delta + c\,\dot\delta\bigr),
+\end{equation}
+where $c = 0$ gives an elastic collision.
+Time advances in steps of $h = \qty{\numStep}{\milli\second}$ during the contact.
+Within a step the acceleration is taken as constant, so the usual kinematic equations apply~\cite{swope1982}:
+\begin{equation}
+  x_{n+1} = x_n + v_n h + \tfrac12 a_n h^2, \qquad
+  v_{n+1} = v_n + \tfrac12 (a_n + a_{n+1})\, h .
+  \label{eq:kinematic}
+\end{equation}
+Neither the formulas for the outcome of a collision nor conservation itself is put in.
+\Cref{fig:one} shows one collision.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+        xlabel={time since contact (\unit{\milli\second})},
+        ylabel={momentum (\unit{\kilo\gram\metre\per\second})},
+        xmin=-20, xmax=80, ymin=-0.2, ymax=0.5,
+        legend pos=outer north east, legend cell align=left,
+      ]
+      \addplot[first, thick] table[x=t, y=p1] {data/one.csv};
+      \addplot[second, thick] table[x=t, y=p2] {data/one.csv};
+      \addplot[black, thick, dashed] table[x=t, y=total] {data/one.csv};
+      \legend{cart 1, cart 2, total}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{One collision, without measurement noise. What one cart loses the other gains, at every moment of the contact.}
+  \label{fig:one}
+\end{figure}
+
+\subsection{Measurement}
+
+Positions are read \num{50} times a second with a noise of \qty{1}{\milli\metre}, and masses with a noise of \qty{0.5}{\gram}.
+A straight line fitted to the readings on each side of the contact gives the velocities.
+With $\sigma_u$ and $\sigma_v$ for the uncertainties of a velocity before and after, that of $\Delta P$ is~\cite{taylor1997}
+\begin{equation}
+  \sigma^2 = \sum_{i=1}^{2} \Bigl( m_i^2\,(\sigma_u^2 + \sigma_v^2) + \sigma_m^2\,(v_i - u_i)^2 \Bigr) .
+  \label{eq:sigma}
+\end{equation}
+If the law holds and \cref{eq:sigma} is right, $z = \Delta P/\sigma$ follows a standard normal distribution, and the mean of $z^2$ is \num{1}.
+
+\section{Results}
+
+\subsection{Collisions on a line}
+
+Masses, velocities, stiffness and damping vary at random over \num{\numRuns} runs.
+A typical $\sigma$ is \qty{\numLineSigma}{\gram\metre\per\second}, against momenta that add up to about \qty{\numLineTypical}{\kilo\gram\metre\per\second} without their signs.
+The mean of $z^2$ is \num{\numLineChi \pm \numLineChiError}, and \qty{\numLineWithin}{\percent} of the runs lie within $2\sigma$, where \qty{95.4}{\percent} are expected (\cref{fig:residuals}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[xlabel={$z = \Delta P / \sigma$}, ylabel={density}, xmin=-4, xmax=4, ymin=0, ymax=0.48, legend pos=outer north east, legend cell align=left]
+      \addplot[ybar, bar width=0.25, bar shift=0pt, fill=first!35, draw=first!60, area legend] table[x=z, y=density] {data/line-residuals.csv};
+      \addplot[black, thick, domain=-4:4, samples=80] {exp(-x^2/2)/sqrt(2*pi)};
+      \legend{\num{\numRuns} runs, standard normal}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{The measured changes of momentum are what noise alone would give.}
+  \label{fig:residuals}
+\end{figure}
+
+Kinetic energy behaves differently.
+On average \qty{\numEnergyMean}{\percent} of it is lost, and the loss depends on how strongly the carts bounce, given by the coefficient of restitution $e$ (\cref{fig:energy}).
+The momentum is the same in all of these runs, elastic or not.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[xlabel={coefficient of restitution $e$}, ylabel={kinetic energy lost}, xmin=0.15, xmax=1.05, ymin=-0.05, ymax=1.05]
+      \addplot[only marks, mark=*, mark size=1pt, first, opacity=0.5] table[x=restitution, y=energy] {data/line.csv};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Fraction of the kinetic energy lost in \num{400} of the runs. Momentum is conserved in every one of them.}
+  \label{fig:energy}
+\end{figure}
+
+\subsection{Pucks in the plane}
+
+Momentum is a vector, so both components have to be conserved.
+We let \num{\numPlaneRuns} pairs of round pucks collide off centre; the median deflection is \ang{\numPlaneTurned}.
+Over both components the mean of $z^2$ is \num{\numPlaneChi \pm \numPlaneChiError}.
+Of all runs \qty{\numPlaneInside}{\percent} fall inside the circle of radius $2\sigma$ in \cref{fig:plane}, where \qty{\numPlaneInsideExpected}{\percent} are expected.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[width=6.2cm, height=6.2cm, axis equal image, xlabel={$\Delta P_x / \sigma_x$}, ylabel={$\Delta P_y / \sigma_y$}, xmin=-4, xmax=4, ymin=-4, ymax=4]
+      \addplot[only marks, mark=*, mark size=0.9pt, first, opacity=0.5] table[x=x, y=y] {data/plane.csv};
+      \draw[black, thick] (axis cs:0,0) circle[radius=2];
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Changes of both components in \num{500} of the runs, with the circle of radius $2\sigma$.}
+  \label{fig:plane}
+\end{figure}
+
+\subsection{With a force from outside}
+
+Next the carts roll with friction, a constant force on each of them.
+Their momentum is no longer conserved: they lose \qty{\numFrictionLost}{\percent} of it on average, typically \num{\numFrictionNoises} times the uncertainty.
+\Cref{eq:impulse} predicts how much.
+Fitting $\Delta P = s J$ to the known impulse $J$ of the friction gives $s = \num{\numFrictionSlope \pm \numFrictionSlopeError}$ over \num{\numFrictionRuns} runs, and the mean of $z^2$ is \num{\numFrictionChi \pm \numFrictionChiError} once $J$ is subtracted (\cref{fig:friction}).
+The momentum has not vanished; it went into the track.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[xlabel={impulse of the friction (\unit{\newton\second})}, ylabel={$\Delta P$ (\unit{\kilo\gram\metre\per\second})}, xmin=-0.85, xmax=0, ymin=-0.85, ymax=0, legend pos=outer north east, legend cell align=left]
+      \addplot[only marks, mark=*, mark size=1pt, first, opacity=0.6] table[x=impulse, y=lost] {data/friction.csv};
+      \addplot[black, domain=-0.85:0, samples=2] {x};
+      \legend{measured, predicted}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{With friction, the carts lose the impulse of the outside force.}
+  \label{fig:friction}
+\end{figure}
+
+\subsection{Without the third law}
+
+Finally we make the force on the second cart too large by a fraction $\varepsilon$.
+Then $\Delta P = \varepsilon J$, with $J$ the impulse between the carts, so $\varepsilon$ can be read off from the measurements.
+\Cref{tab:breach} compares the $\varepsilon$ put in with the one found.
+For the true law we find $\varepsilon = \qty{\numBreachZero \pm \numBreachError}{\permille}$, so breaches above about \qty{\numBreachLimit}{\permille} would be noticed at the level of $2\sigma$.
+
+\begin{table}[htbp]
+  \centering
+  \pgfplotstabletypeset[
+    col sep=comma,
+    columns={put, found, error, ratio},
+    every head row/.style={before row=\toprule, after row=\midrule},
+    every last row/.style={after row=\bottomrule},
+    columns/put/.style={column name={$\varepsilon$ put in (\unit{\permille})}, fixed, precision=1},
+    columns/found/.style={column name={$\varepsilon$ found (\unit{\permille})}, fixed, fixed zerofill, precision=3},
+    columns/error/.style={column name={uncertainty (\unit{\permille})}, fixed, fixed zerofill, precision=3},
+    columns/ratio/.style={column name={found / uncertainty}, fixed, fixed zerofill, precision=1},
+  ]{data/third-law.csv}
+  \caption{Breaking the third law on purpose, with \num{\numRuns} runs for each row.}
+  \label{tab:breach}
+\end{table}
+
+\section{Is it the simulation?}
+
+The steps in \cref{eq:kinematic} are an approximation, so part of the result could be an error of the method.
+\Cref{fig:steps} repeats \num{200} elastic collisions with steps of different length.
+The energy, which should stay the same, is wrong by \qty{\numStepEnergyWorst}{\percent} for the longest step, and the error falls as $h^{\num{\numOrder}}$.
+The error of the momentum stays below \num{e\numStepMomentum} for every step, the rounding of the computer.
+The reason is \cref{eq:total}: in each step the two changes of momentum cancel, however coarse the step.
+Conservation of momentum here is a consequence of the third law, not of accurate arithmetic.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{loglogaxis}[xlabel={length of a step (\unit{\milli\second})}, ylabel={relative error}, legend pos=outer north east, legend cell align=left, ymin=1e-17, ymax=1]
+      \addplot[second, thick, mark=square*] table[x=step, y=energy] {data/steps.csv};
+      \addplot[first, thick, mark=*] table[x=step, y=momentum] {data/steps.csv};
+      \legend{energy, momentum}
+    \end{loglogaxis}
+  \end{tikzpicture}
+  \caption{Shorter steps improve the energy. The momentum is right from the start.}
+  \label{fig:steps}
+\end{figure}
+
+\section{Conclusion}
+
+Within the noise, momentum is conserved in collisions on a line and in the plane, whatever happens to the energy.
+It stops being conserved in exactly the two cases \cref{eq:total} allows: with a force from outside, by the impulse of that force, and without the third law, by the mismatch of the two forces.
+
+The model has limits.
+The noise is ideal: independent, normal and of known size, while real sensors also have offsets, and real tracks are not quite level.
+Such effects do not average out over many runs, so a laboratory would not reach the limit in \cref{tab:breach} merely by repeating the experiment.
+
+\paragraph{Reproducing the results.}
+Run \texttt{python3 scripts/collisions.py} in the folder of this project; it needs NumPy.
+The random numbers start from the seed \texttt{\numSeed}, so the results stay the same.
+
+\printbibliography
+
+\end{document}

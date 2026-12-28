@@ -60,7 +60,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/git/` | `useGit.ts` state and running of git actions; `GitPanel.tsx` the Git tab; `DiffView.tsx` changes of one file, over the editor, built by `diffState.ts`; `words.ts`, `chunks.ts` and `hunks.ts` are pure |
 | `src/merge/` | The merge view. `chunks.ts` compares three versions and `result.ts` tracks the decisions, both without a window; `panes.ts` shows three editors and keeps them level; `MergeView.tsx` also has the whole-file choice |
 | `src-tauri/binaries/` | Bundled tools; git-ignored, from `scripts/fetch-tools.sh` |
-| `samples/` | Projects used by the ignored Rust tests; `errors/` is broken on purpose |
+| `samples/` | Projects used by the ignored Rust tests; `errors/` is broken on purpose, and `momentum/` gets its data from `scripts/collisions.py` |
 
 New command: write it in Rust, register it in `lib.rs`, wrap it in `api.ts`.
 

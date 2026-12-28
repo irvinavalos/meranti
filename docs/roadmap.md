@@ -113,6 +113,9 @@ A project folder is the workspace: what is chosen for it is in its `underleaf.to
 - [x] What a snippet needs from the preamble is added, or offered, with a way back; where that could collide, Underleaf says what to do instead.
 - [x] New projects from templates: seven built in, others the user's own (saved from a project, or taken from any .tex file), each with its sets of snippets.
 
+## 11. Numbers from scripts
+- [x] A sample whose plots, table and numbers all come from a Python script (`samples/momentum`): conservation of momentum in simulated collisions.
+
 Later, not started; ask before beginning:
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1, KaTeX and its fonts MIT, spellbook MPL-2.0, ureq MIT or Apache-2.0, tex-fmt MIT, and the dictionaries, each with its licence beside it (German is GPL-2.0 or 3.0, Italian GPL-3.0; the others are freer). Check what is packed inside the binaries before any public release.
 - Arch package and AppImage. Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.
