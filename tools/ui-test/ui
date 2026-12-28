@@ -2,7 +2,8 @@
 # Drive the real app in an invisible sway session (1400x900), away from the
 # user's screen. Needs sway, grim and a debug build of the app.
 #   ui start <project>   start (stops an earlier session first)
-#                        UI_SIZE=800x500 for another size; GTK_THEME=Adwaita:dark for dark
+#                        UI_SIZE=800x500 for another size; GTK_THEME=Adwaita:dark for dark;
+#                        UI_APP=<path> for another build, such as an unpacked package
 #   ui restart           close and reopen the app, keeping its remembered choices
 #   ui do <actions...>   mouse/keyboard, chained; see vinput/src/main.rs
 #                        e.g. ui do click 60 58 type 'hi' key ctrl+s sleep 500
@@ -11,7 +12,7 @@
 #   ui stop
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-app="$here/../../src-tauri/target/debug/underleaf"
+app="${UI_APP:-$here/../../src-tauri/target/debug/underleaf}"
 st="$XDG_RUNTIME_DIR/underleaf-ui-test"
 
 stop() {

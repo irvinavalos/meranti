@@ -1,48 +1,72 @@
 # Underleaf
 
-An offline desktop editor for LaTeX projects, with the LaTeX engine built in.
+An offline desktop editor for LaTeX projects, with the LaTeX engine and git built into the interface.
+No account, no LaTeX setup, and your projects stay plain folders. For Linux (x86-64), in development.
+
+- Compiles with a bundled engine, or with your TeX Live
+- PDF beside the text, with jumps both ways and optional live compile
+- Suggestions for commands, citations and labels; problems marked in the text
+- Git without a terminal: commit single changes, branch, push, pull, and merge conflicts side by side
 
 ## Run it
 
+Needs [Rust](https://rustup.rs), Node.js with pnpm, and
+[Tauri's Linux libraries](https://tauri.app/start/prerequisites/#linux). The Git panel uses your installed `git`.
+
     pnpm install
-    pnpm fetch-tools     # downloads the bundled LaTeX engine (once)
-    pnpm tauri dev       # or: pnpm tauri build --debug --no-bundle
+    pnpm fetch-tools     # downloads the bundled tools (once)
+    pnpm tauri build --debug --no-bundle
+    src-tauri/target/debug/underleaf samples/article
 
-Pass a folder to open it straight away: `src-tauri/target/debug/underleaf samples/article`.
+The folder is optional. For work on Underleaf itself, `pnpm tauri dev` reloads as you edit.
+`pnpm tauri build --bundles deb` makes an optimised Debian package in `src-tauri/target/release/bundle/deb/`.
 
-Ctrl+S saves and compiles, Ctrl+O opens a folder, Ctrl+W closes a tab.
-F1 lists all shortcuts. Ctrl+, opens the settings: theme, text size, engine and main file.
-Ctrl+J shows the cursor's line in the PDF; double-click (or Ctrl+click) the PDF to go to its source.
-Commands, citations and labels are suggested as you type: Enter accepts, Ctrl+Space asks.
-Right-click the file list, or press F2 or Delete there, to add, rename or remove files; removed files go to the trash.
-The outline under the file list jumps to headings, figures and labelled equations.
-F8 and Shift+F8 step through compile problems in the open file.
+## Using it
 
-The status bar sets where the PDF goes (left, right or hidden) and has a **Live** switch,
-which saves and compiles shortly after you stop typing. Drag the lines between panes to
-resize them; double-click one to reset it.
+The icons at the left edge switch between **Files** and **Git**; shortcuts (F1) and settings (Ctrl+,) are below them.
+**Compile** is at the top right of the editor. The bar along the bottom shows the branch, the number of problems
+(click for the list) and the compile time, and sets live compile, the PDF's place and the engine.
+
+| | |
+|---|---|
+| Ctrl+S | Save and compile |
+| Ctrl+J | Show the cursor's line in the PDF |
+| Double-click or Ctrl+click the PDF | Go to its source |
+| F8, Shift+F8 | Next and previous problem |
+| Ctrl+Space | Suggest commands, citations and labels |
+| F1 | All shortcuts |
+
+Right-click the file list to add, rename or remove files; removed files go to the trash.
+Drag the lines between panes to resize them; double-click one to reset it.
 
 ## Git
 
-The **Git** tab beside the file list uses your installed `git`, with your own keys and logins.
-Tick files, or open one and tick single changes, then describe them and commit (Ctrl+K, Ctrl+Enter).
-F7 and Shift+F7 step through the changes of a file. The branch name opens the list of branches;
-the arrows pull and push. Conflicting changes can't be combined yet: such a pull changes nothing.
+The Git panel uses your own keys and logins. Tick files, or open one and tick single changes, then describe
+them and commit (Ctrl+K, Ctrl+Enter). The branch name opens the list of branches; the arrows pull and push.
+
+When a pull or merge conflicts, open each listed file to see your version, the result and their version side by side.
+Changes that don't clash are already combined; choose yours, theirs or both for the rest, or edit the result.
+You can abort at any time before finishing.
 
 Hooks, filters and other programs that came with a project stay switched off until you allow them.
 
 ## LaTeX engines
 
 - **Built-in** (Tectonic): downloads each package the first time it is used, then works offline.
+  To prepare for working offline, download the common ones in the settings (about 80 MB).
 - **TeX Live**: uses your installed `latexmk`. Put `% !TEX program = lualatex` (or `xelatex`)
   at the top of the main file to change program. Project `.latexmkrc` files are ignored,
   because they can run arbitrary code.
+
+The built-in engine can't include some EPS images or typeset languages such as Korean with their usual packages;
+use TeX Live for those. A document of hundreds of pages takes it about a minute each time.
 
 The choice is stored per project in `underleaf.toml`. Build output goes to `.underleaf/`,
 which git ignores automatically.
 
 ## Tests
 
+    pnpm test
     cd src-tauri
     cargo test                        # quick
-    cargo test -- --include-ignored   # also compiles samples with both engines
+    cargo test -- --include-ignored   # also compiles samples and downloads the common packages
