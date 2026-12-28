@@ -123,6 +123,7 @@ Left out on purpose: cells, a debugger, looking at variables, installing package
 ## 12. A sheet of homework, from start to finish
 From a walk through a week of homework, looking for what gets in the way.
 - [x] Typing `''` or a prime no longer leaves a second quote behind.
+- [x] Tab knows maths from prose: a formula from Underleaf's sets gets its dollar signs, and words such as “and” or “empty” stay words. Snippets work inside a solution or proof without losing the place.
 - [x] Saving the PDF as a file (Ctrl+Shift+S), compiled anew if it is behind the text, with a warning about errors and question marks.
 
 Later, not started; ask before beginning:

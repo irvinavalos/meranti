@@ -1,13 +1,18 @@
 // The user's own snippets, and putting commands and environments around text.
-import { snippet } from "@codemirror/autocomplete";
-import { EditorSelection } from "@codemirror/state";
+import { nextSnippetField, snippet } from "@codemirror/autocomplete";
+import { EditorSelection, type EditorState } from "@codemirror/state";
 import type { Command, EditorView } from "@codemirror/view";
+import { whereAt, type Where } from "./where";
 
 export interface Snippet {
   /** Typed before Tab. */
   name: string;
   /** With places to fill in as ${1} or ${1:text}, and ${0} for the end. */
   text: string;
+  /** Belongs in a formula. Not kept, but found out for those of Underleaf. */
+  maths?: boolean;
+  /** Its name is also a word, which in prose is meant as that. */
+  word?: boolean;
 }
 
 const isSnippet = (v: unknown): v is Snippet =>
@@ -50,6 +55,13 @@ let inserted: (which: Snippet) => void = () => {};
 /** `run` hears of every snippet the user puts in. */
 export const whenInserted = (run: typeof inserted) => void (inserted = run);
 
+/** With dollar signs around it, and one more place at the end of the formula to go on from. */
+export function asFormula(text: string): string {
+  const last = Math.max(0, ...[...text.matchAll(/\$\{(\d)/g)].map((m) => Number(m[1])));
+  const end = "${" + (last + 1) + "}";
+  return "$" + (text.includes("${0}") ? text.replace("${0}", () => end) : text + end) + "$${0}";
+}
+
 const atCursor = (view: EditorView): Snippet | null => {
   const { main, ranges } = view.state.selection;
   if (!main.empty || ranges.length > 1 || own.length === 0) return null;
@@ -57,29 +69,49 @@ const atCursor = (view: EditorView): Snippet | null => {
   return snippetBefore(line.text.slice(0, main.head - line.from), own);
 };
 
-const put = (view: EditorView, which: Snippet, from: number, to: number) => {
-  if (/\$\{\d/.test(which.text)) snippet(template(which.text))(view, null, from, to);
+const put = (view: EditorView, which: Snippet, text: string, from: number, to: number) => {
+  if (/\$\{\d/.test(text)) snippet(template(text))(view, null, from, to);
   // Like typing it, which leaves the places of a snippet around it.
-  else view.dispatch({ changes: { from, to, insert: view.state.toText(which.text) }, selection: { anchor: from + view.state.toText(which.text).length }, userEvent: "input.snippet", scrollIntoView: true });
+  else view.dispatch({ changes: { from, to, insert: view.state.toText(text) }, selection: { anchor: from + view.state.toText(text).length }, userEvent: "input.snippet", scrollIntoView: true });
   inserted(which);
   return true;
 };
 
+/** Where Tab would go in the snippet that is being filled in. */
+function nextPlace(state: EditorState): number | null {
+  let to: number | null = null;
+  nextSnippetField({ state, dispatch: (tr) => void (to = tr.newSelection.main.from) });
+  return to;
+}
+
+/** What Tab puts in for a name, or null if it should go to the next place instead. */
+export function expansion(which: Snippet, where: Where, place: "none" | "word" | "text"): string | null {
+  const symbol = !/\$\{\d/.test(which.text);
+  // One with places of its own would end the snippet around it. That is fine once a whole text was written there.
+  const fits = place !== "word" || symbol;
+  if (!which.maths || where === "maths") return fits ? which.text : null;
+  if (where === "other" || which.word) return null;
+  if (place !== "word") return asFormula(which.text);
+  return symbol ? `$${which.text.trim()}$` : null;
+}
+
+/** For Tab, before it goes to the next place of a snippet. */
 export const expandSnippet: Command = (view) => {
   const found = atCursor(view);
-  const { head } = view.state.selection.main;
-  return !!found && put(view, found, head - found.name.length, head);
-};
-
-/** Only those without places to fill in, such as symbols: they also work in the places of another one. */
-export const expandSymbol: Command = (view) => {
-  const found = atCursor(view);
-  return !!found && !/\$\{\d/.test(found.text) && expandSnippet(view);
+  if (!found) return false;
+  const { state } = view;
+  const { head } = state.selection.main;
+  const next = nextPlace(state);
+  // A place whose next is on another line is for text of any length, such as a proof.
+  const place = next === null ? "none" : state.doc.lineAt(head).number === state.doc.lineAt(next).number ? "word" : "text";
+  const text = expansion(found, whereAt(state.doc.toString(), head), place);
+  return text !== null && put(view, found, text, head - found.name.length, head);
 };
 
 export const insertSnippet = (which: Snippet): Command => (view) => {
   const { from, to } = view.state.selection.main;
-  return put(view, which, from, to);
+  const formula = which.maths && whereAt(view.state.doc.toString(), from) === "prose";
+  return put(view, which, formula ? asFormula(which.text) : which.text, from, to);
 };
 
 /** Puts a command around what is selected, or takes it away if it is already there. */

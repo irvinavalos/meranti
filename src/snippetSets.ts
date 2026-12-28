@@ -151,6 +151,12 @@ export const BUILT_IN: readonly SnippetSet[] = [
   }),
 ];
 
+/** Those of Underleaf that are no formulas, or that bring their own environment. */
+const NO_FORMULA = new Set(["ali", "eq", "cd", "graph", "chain", ...BUILT_IN.find((s) => s.id === "proofs")!.snippets.map((s) => s.name)]);
+/** By their texts, so that a copy in a set of the user's own counts too. */
+const FORMULAS = new Set(BUILT_IN.flatMap((s) => s.snippets).filter((s) => !NO_FORMULA.has(s.name)).map((s) => s.text));
+const WORDS = new Set("and or not sub cap cup act empty set sum par floor cases gen stab orb semi bin fall rise multi seq one stat trans rec dist pie norm".split(" "));
+
 /** Of a user who had snippets before there were sets, and the first for everyone. */
 export const MINE = "mine";
 
@@ -179,7 +185,10 @@ export function toggled(ids: readonly string[], id: string): string[] {
 export function active(sets: readonly SnippetSet[]): (Snippet & { set: string })[] {
   const found = new Map<string, Snippet & { set: string }>();
   for (const s of sets) {
-    for (const one of s.snippets) if (isUsable(one) && !found.has(one.name)) found.set(one.name, { ...one, set: s.name });
+    for (const one of s.snippets) if (isUsable(one) && !found.has(one.name)) {
+      const maths = FORMULAS.has(one.text);
+      found.set(one.name, { ...one, set: s.name, maths, word: maths && WORDS.has(one.name) });
+    }
   }
   return [...found.values()];
 }

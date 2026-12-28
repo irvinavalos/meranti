@@ -27,7 +27,7 @@ import { editorKeys, others } from "./keys";
 import { latex, latexTags } from "./latex";
 import { suggests, userOptions } from "./options";
 import { scriptLanguage } from "./scriptLanguage";
-import { expandSnippet, expandSymbol } from "./snippets";
+import { expandSnippet } from "./snippets";
 import { structureOf } from "./structure";
 import { vimKeys } from "./vim";
 
@@ -244,7 +244,7 @@ export function createEditorState(path: string, text: string, extra: Extension, 
       vimKeys(),
       editorKeys,
       // Before the Tab that goes to the next place of a snippet.
-      isTex ? Prec.highest(keymap.of([{ key: "Tab", run: expandSymbol }])) : [],
+      isTex ? Prec.highest(keymap.of([{ key: "Tab", run: expandSnippet }])) : [],
       EditorState.lineSeparator.of(lineSeparatorOf(text)),
       lintGutter(),
       // Before the user's options, for its own indentation.
@@ -262,7 +262,6 @@ export function createEditorState(path: string, text: string, extra: Extension, 
       syntaxHighlighting(highlight),
       keymap.of([
         ...others(defaultKeymap, searchKeymap, historyKeymap, foldKeymap, completionKeymap),
-        ...(isTex ? [{ key: "Tab", run: expandSnippet }] : []),
         indentWithTab,
       ]),
       theme,
