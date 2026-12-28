@@ -43,3 +43,11 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
 export function Twisty({ open }: { open: boolean }) {
   return <span className={"twisty" + (open ? " open" : "")}><Icon name="chevron" size={12} /></span>;
 }
+
+/** Picks the colour of a file's icon. */
+const fileKind = (name: string) =>
+  /\.(tex|ltx)$/i.test(name) ? "tex" : /\.(bib|bst)$/i.test(name) ? "bib" : /\.(sty|cls)$/i.test(name) ? "sty" : "";
+
+export function FileIcon({ name }: { name: string }) {
+  return <span className={"file-icon " + fileKind(name)}><Icon name="file" size={14} /></span>;
+}

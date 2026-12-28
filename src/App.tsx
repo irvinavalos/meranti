@@ -20,7 +20,7 @@ import { FileTree } from "./FileTree";
 import type { Shown } from "./git/DiffView";
 import { GitPanel } from "./git/GitPanel";
 import { useGit } from "./git/useGit";
-import { Icon } from "./Icon";
+import { FileIcon, Icon } from "./Icon";
 import { DEFAULT_SIZES, MIN_SIDE, EDGE, fitPanes, isSizes } from "./layout";
 import { Jumps, type Place } from "./jumps";
 import { Outline } from "./Outline";
@@ -865,6 +865,8 @@ export default function App() {
   };
 
   const merging = !!diff && !diff.commit && !!git.status?.files.find((f) => f.path === diff.path)?.conflict;
+  /** The PDF doesn't show the text as it is now. */
+  const behind = dirty.size > 0 || (!!result && (!result.pdf || !result.settled));
   // Three texts side by side need the room.
   const showPdf = pdfShown && !merging && !!project;
   const room = windowWidth - EDGE;
@@ -1015,6 +1017,7 @@ export default function App() {
             {tabs.map((p) => (
               <span key={p} className={"tab" + (p === active && !diff ? " active" : "")}>
                 <button onClick={() => (leave(), show(p))} title={p} onAuxClick={(e) => e.button === 1 && void closeTab(p)}>
+                  <FileIcon name={p} />
                   {p.split("/").pop()}
                   {dirty.has(p) && <span className="dot" title="Unsaved changes" />}
                 </button>
@@ -1045,11 +1048,15 @@ export default function App() {
           )}
           {project &&
             (compiling ? (
-              <button className="compile outlined" onClick={() => void api.cancelCompile()}>
+              <button className="compile due" onClick={() => void api.cancelCompile()}>
                 <Icon name="stop" size={12} /> Stop
               </button>
             ) : (
-              <button className="compile primary" title={tip("Save and compile", "compile")} onClick={() => void saveAllAndCompile()}>
+              <button
+                className={"compile" + (behind ? " due" : "")}
+                title={tip(behind ? "The PDF is out of date. Save and compile" : "Save and compile", "compile")}
+                onClick={() => void saveAllAndCompile()}
+              >
                 <Icon name="play" size={12} /> Compile
               </button>
             ))}

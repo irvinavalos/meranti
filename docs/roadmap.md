@@ -74,7 +74,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 ## 8. A restyle, after Terax, NvChad, Helix, Zed and Cursor
 - [x] Depth and colour: the frame is lighter than the panels in dark mode, the chrome is neutral, and the accent is for small signals.
 - [x] Side panel: a panel of its own, with Files, Search and Git at its foot instead of the icon bar; settings and shortcuts in the status bar.
-- [ ] Tabs and toolbar: underlined tabs with file icons, a quiet Compile button.
+- [x] Tabs and toolbar: underlined tabs with file icons, a quiet Compile button.
 - [ ] Status bar: Vim mode, branch, problems, cursor position, live compile, panel switches.
 - [ ] Editor: separate colours for sections, environments, references, maths and comments; a rounded current line.
 - [ ] Palette, menus, dialogs and welcome page in the same style; a preview beside the files in the palette.

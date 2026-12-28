@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import type { Entry } from "./api";
-import { Icon, Twisty } from "./Icon";
+import { FileIcon, Icon, Twisty } from "./Icon";
 import { folderOf, joinPath } from "./paths";
 import { SideHead } from "./SideHead";
 import { SHORTCUTS, matches } from "./shortcuts";
@@ -26,10 +26,6 @@ interface Menu {
   x: number;
   y: number;
 }
-
-/** Picks the colour of a file's icon. */
-const fileKind = (name: string) =>
-  /\.(tex|ltx)$/i.test(name) ? "tex" : /\.(bib|bst)$/i.test(name) ? "bib" : /\.(sty|cls)$/i.test(name) ? "sty" : "";
 
 const indent = (depth: number) => ({ paddingLeft: 10 + depth * 14 });
 
@@ -185,7 +181,7 @@ export function FileTree({ project, onOpenFolder, entries, active, dirty, onOpen
               onContextMenu={(e) => openMenu(e, entry)}
               onKeyDown={(e) => onKey(e, entry)}
             >
-              {entry.children ? <Twisty open={open} /> : <span className={"file-icon " + fileKind(entry.name)}><Icon name="file" size={14} /></span>}
+              {entry.children ? <Twisty open={open} /> : <FileIcon name={entry.name} />}
               <span className="name">{entry.name}</span>
               {dirty.has(entry.path) && <span className="dot" title="Unsaved changes" />}
             </button>
