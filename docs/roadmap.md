@@ -20,7 +20,7 @@ Not built: creating/renaming/deleting files in the UI (`create_file` exists in R
 ## 3. LaTeX smarts
 - [ ] texlab over LSP, relayed by Rust (`src-tauri/src/lsp.rs`): completion for commands, citations, labels; outline. Bundle texlab in `scripts/fetch-tools.sh`.
 - [x] Show compile diagnostics inline in the editor.
-- [ ] Source/PDF jumping both ways. Parse `.synctex.gz` in Rust (`src-tauri/src/synctex.rs`), no `synctex` command. Both engines already write it.
+- [x] Source/PDF jumping both ways. Parse `.synctex.gz` in Rust (`src-tauri/src/synctex.rs`), no `synctex` command. Both engines already write it.
 
 ## 4. Everyday git (`src-tauri/src/git/`, `src/git/`)
 - Status, stage by file and hunk, commit, diff, fetch/pull/push, branches, history.

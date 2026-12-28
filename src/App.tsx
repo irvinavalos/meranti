@@ -3,7 +3,7 @@ import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
-import { api, type CompileResult, type Diagnostic, type Engine, type Entry, type ProjectInfo, type Settings } from "./api";
+import { api, type CompileResult, type Diagnostic, type Engine, type Entry, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { Divider } from "./Divider";
 import { showProblems as markProblems } from "./editor/problems";
 import { createEditorState, docText } from "./editor/setup";
@@ -29,6 +29,8 @@ export default function App() {
   const [active, setActive] = useState<string | null>(null);
   const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
   const [pdf, setPdf] = useState<{ path: string; data: ArrayBuffer } | null>(null);
+  /** Place in the PDF to scroll to; a new object each time. */
+  const [spot, setSpot] = useState<PdfSpot | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [compiling, setCompiling] = useState(false);
@@ -257,7 +259,7 @@ export default function App() {
   );
 
   const jumpTo = useCallback(
-    async (d: Diagnostic) => {
+    async (d: { file: string | null; line: number | null }) => {
       if (!d.file) return;
       await openFile(d.file);
       const v = view.current;
@@ -269,6 +271,34 @@ export default function App() {
       });
     },
     [openFile],
+  );
+
+  const showInPdf = useCallback(async () => {
+    const [v, file, pdf] = [view.current, activeRef.current, pdfPath.current];
+    if (!v || !file || !pdf) return;
+    try {
+      const line = v.state.doc.lineAt(v.state.selection.main.head).number;
+      const found = await api.sourceToPdf(pdf, file, line);
+      if (!found) return setMessage(`Nothing in this PDF comes from ${file}.`);
+      setPdfShown(true);
+      setSpot(found);
+    } catch (e) {
+      fail(e);
+    }
+  }, [fail, setPdfShown]);
+
+  const showSource = useCallback(
+    async (page: number, x: number, y: number) => {
+      const pdf = pdfPath.current;
+      if (!pdf) return;
+      try {
+        const found = await api.pdfToSource(pdf, page, x, y);
+        if (found) await jumpTo(found);
+      } catch (e) {
+        fail(e);
+      }
+    },
+    [fail, jumpTo],
   );
 
   const closeTab = useCallback(
@@ -322,6 +352,7 @@ export default function App() {
         setTabs([]);
         setDirty(new Set());
         setPdf(null);
+        setSpot(null);
         setMessage(null);
         setConflict(null);
         clearTimeout(liveTimer.current);
@@ -420,6 +451,7 @@ export default function App() {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const key = e.key.toLowerCase();
       if (key === "s" || key === "enter") void saveAllAndCompile();
+      else if (key === "j") void showInPdf();
       else if (key === "o") void pickProject();
       else if (key === "w" && activeRef.current) void closeTab(activeRef.current);
       else return;
@@ -429,7 +461,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, pickProject, saveAllAndCompile]);
+  }, [closeTab, pickProject, saveAllAndCompile, showInPdf]);
 
   const errors = result?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
   const warnings = result?.diagnostics.filter((d) => d.severity === "warning").length ?? 0;
@@ -487,7 +519,13 @@ export default function App() {
           </div>
         )}
       </main>
-      <PdfPane data={pdf?.data ?? null} hidden={!pdfShown} />
+      <PdfPane
+        data={pdf?.data ?? null}
+        hidden={!pdfShown}
+        spot={spot}
+        onFindCursor={active ? showInPdf : null}
+        onPick={showSource}
+      />
       <Divider
         label="Resize file list"
         at={panes.side}

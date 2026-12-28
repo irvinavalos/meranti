@@ -420,8 +420,21 @@ pub fn set_settings(project: State<'_, ProjectState>, settings: Settings) -> Res
 }
 
 #[cfg(test)]
+pub use tests::compiled_sample;
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A temporary copy of a sample, already built.
+    pub fn compiled_sample(name: &str, engine: &str) -> (tempfile::TempDir, PathBuf) {
+        let engine = if engine == "texlive" { EngineKind::Texlive } else { EngineKind::Tectonic };
+        let (dir, root) = sample(name);
+        store_settings(&root, &Settings { engine, main: None }).unwrap();
+        let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
+        build(&root, &tools, &AtomicBool::new(false)).unwrap();
+        (dir, root)
+    }
 
     fn sample(name: &str) -> (tempfile::TempDir, PathBuf) {
         fn copy(from: &Path, to: &Path) {

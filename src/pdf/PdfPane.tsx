@@ -1,6 +1,7 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import type { PdfSpot } from "../api";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -10,11 +11,26 @@ interface Props {
   data: ArrayBuffer | null;
   /** Stays mounted while hidden, so zoom and scroll position survive. */
   hidden: boolean;
+  /** Scrolled to and briefly highlighted whenever it is replaced. */
+  spot: PdfSpot | null;
+  /** Null when no file is open. */
+  onFindCursor: (() => void) | null;
+  /** A place was double-clicked or Ctrl+clicked, in points from the top left. */
+  onPick: (page: number, x: number, y: number) => void;
 }
 
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 3];
 
-function Page({ doc, index, scale }: { doc: PDFDocumentProxy; index: number; scale: number }) {
+interface PageProps {
+  doc: PDFDocumentProxy;
+  index: number;
+  scale: number;
+  mark: PdfSpot | null;
+  onMarkEnd: () => void;
+  onPick: Props["onPick"];
+}
+
+function Page({ doc, index, scale, mark, onMarkEnd, onPick }: PageProps) {
   const holder = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 612, height: 792 });
 
@@ -63,17 +79,38 @@ function Page({ doc, index, scale }: { doc: PDFDocumentProxy; index: number; sca
     };
   }, [doc, index, scale]);
 
+  const pick = (e: MouseEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    onPick(index + 1, (e.clientX - box.left) / scale, (e.clientY - box.top) / scale);
+  };
+
   return (
     <div
-      ref={holder}
       className="pdf-page"
       style={{ width: size.width * scale, height: size.height * scale }}
-    />
+      onClick={(e) => (e.ctrlKey || e.metaKey) && pick(e)}
+      onDoubleClick={(e) => !(e.ctrlKey || e.metaKey) && pick(e)}
+    >
+      <div ref={holder} />
+      {mark && (
+        <div
+          key={`${mark.x} ${mark.y}`}
+          className="pdf-mark"
+          style={{
+            left: mark.x * scale - 4,
+            top: mark.y * scale - 3,
+            width: mark.width * scale + 8,
+            height: mark.height * scale + 6,
+          }}
+          onAnimationEnd={onMarkEnd}
+        />
+      )}
+    </div>
   );
 }
 
 /** Memoised so dragging a divider doesn't re-render every page. */
-export const PdfPane = memo(function PdfPane({ data, hidden }: Props) {
+export const PdfPane = memo(function PdfPane({ data, hidden, spot, onFindCursor, onPick }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   /** null fits the page to the pane. */
   const [fixed, setFixed] = useState<number | null>(null);
@@ -81,6 +118,20 @@ export const PdfPane = memo(function PdfPane({ data, hidden }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const zoom = fixed ?? fit;
   const [error, setError] = useState<string | null>(null);
+  const [mark, setMark] = useState<PdfSpot | null>(null);
+  const clearMark = useCallback(() => setMark(null), []);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+
+  useEffect(() => {
+    const el = scroller.current;
+    const page = spot && el?.children[spot.page - 1];
+    if (!spot || !el || !page) return;
+    const top = page.getBoundingClientRect().top - el.getBoundingClientRect().top + spot.y * zoomRef.current;
+    // Leave the view alone if the place is already comfortably visible.
+    if (top < 40 || top > el.clientHeight - 80) el.scrollBy({ top: top - el.clientHeight / 3 });
+    setMark(spot);
+  }, [spot]);
 
   useEffect(() => {
     if (!data) {
@@ -137,6 +188,9 @@ export const PdfPane = memo(function PdfPane({ data, hidden }: Props) {
     <section className="pdf" hidden={hidden} aria-label="PDF preview">
       <div className="bar">
         <span className="grow">{doc ? `${doc.numPages} page${doc.numPages === 1 ? "" : "s"}` : "PDF"}</span>
+        {doc && onFindCursor && (
+          <button title="Show the cursor's line in the PDF (Ctrl+J)" onClick={onFindCursor}>Find cursor</button>
+        )}
         <button aria-pressed={fixed === null} onClick={() => setFixed(null)}>Fit</button>
         <button onClick={() => step(-1)} aria-label="Zoom out">−</button>
         <span className="zoom">{Math.round(zoom * 100)}%</span>
@@ -145,7 +199,17 @@ export const PdfPane = memo(function PdfPane({ data, hidden }: Props) {
       {error && <p className="notice error">Can't show this PDF: {error}</p>}
       <div className="pdf-scroll" ref={scroller}>
         {doc ? (
-          Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} index={i} scale={zoom} />)
+          Array.from({ length: doc.numPages }, (_, i) => (
+            <Page
+              key={i}
+              doc={doc}
+              index={i}
+              scale={zoom}
+              mark={mark?.page === i + 1 ? mark : null}
+              onMarkEnd={clearMark}
+              onPick={onPick}
+            />
+          ))
         ) : (
           <p className="empty">Your PDF appears here after compiling.</p>
         )}

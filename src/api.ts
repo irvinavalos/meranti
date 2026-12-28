@@ -38,11 +38,30 @@ export interface Settings {
   main: string | null;
 }
 
+/** A line of text in the PDF, in points from the page's top left corner. */
+export interface PdfSpot {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface SourceSpot {
+  file: string;
+  line: number;
+}
+
 export const api = {
   compile: () => invoke<CompileResult>("compile"),
   cancelCompile: () => invoke<void>("cancel_compile"),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings: Settings) => invoke<void>("set_settings", { settings }),
+  /** Both resolve to null if nothing matches, and fail if the PDF has no SyncTeX file. */
+  sourceToPdf: (pdf: string, file: string, line: number) =>
+    invoke<PdfSpot | null>("source_to_pdf", { pdf, file, line }),
+  pdfToSource: (pdf: string, page: number, x: number, y: number) =>
+    invoke<SourceSpot | null>("pdf_to_source", { pdf, page, x, y }),
   startupProject: () => invoke<string | null>("startup_project"),
   openProject: (path: string) => invoke<ProjectInfo>("open_project", { path }),
   listFiles: () => invoke<Entry[]>("list_files"),

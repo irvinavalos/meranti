@@ -1,5 +1,6 @@
 mod compile;
 mod project;
+mod synctex;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -19,6 +20,8 @@ pub fn run() {
             compile::cancel_compile,
             compile::get_settings,
             compile::set_settings,
+            synctex::source_to_pdf,
+            synctex::pdf_to_source,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

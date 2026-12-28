@@ -16,6 +16,7 @@ Rust owns files, processes and (later) git. The UI holds editor state and calls 
 | `src-tauri/src/project.rs` | `resolve`, listing, `atomic_write`, main-file detection, watcher |
 | `src-tauri/src/compile/mod.rs` | `Engine` trait, `Tectonic`, `TexLive`, `build`, cancelling, settings |
 | `src-tauri/src/compile/log.rs` | Engine output to `Diagnostic`s; samples in `testdata/` |
+| `src-tauri/src/synctex.rs` | Source line to PDF place and back, from the `.synctex.gz` next to the PDF |
 | `src-tauri/binaries/` | Bundled tools; git-ignored, from `scripts/fetch-tools.sh` |
 | `samples/` | Projects used by the ignored Rust tests; `errors/` is broken on purpose |
 
