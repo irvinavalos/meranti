@@ -115,6 +115,9 @@ const colours = EditorView.theme({
     fontStyle: "normal",
     color: "var(--faint)",
   },
+  ".cm-tooltip.cm-formula": { maxWidth: "min(720px, 80vw)", maxHeight: "40vh", overflow: "auto", padding: "8px 14px", fontSize: "calc(var(--editor-size) * 1.05)" },
+  ".cm-formula.old": { opacity: "0.55" },
+  ".cm-formula .katex-display": { margin: "4px 0" },
   ".cm-about": { maxWidth: "460px", padding: "8px 12px", font: "13px/1.5 var(--sans)" },
   ".cm-about small": { display: "block", marginTop: "2px", color: "var(--faint)", fontSize: "11px" },
   ".cm-tooltip": {

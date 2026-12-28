@@ -17,6 +17,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { linkedNames } from "./environment";
+import { formulas } from "./formula";
 import { minimap } from "./minimap";
 
 /** Everything that can be chosen, the usual first. */
@@ -41,6 +42,8 @@ export const CHOICES = {
   linkEnds: [false, true],
   /** Marks misspelled words; in which language is chosen elsewhere. */
   spelling: [false, true],
+  /** A look at the formula the cursor is in. */
+  formula: [false, true],
   /** Marks references to nothing, and labels that aren't used. */
   references: [false, true],
   /** Saving without being asked, and without compiling; a pause includes leaving. */
@@ -145,6 +148,7 @@ function extension(o: EditorOptions): Extension {
     o.activeLine ? highlightActiveLine() : EditorView.theme({ ".cm-activeLineGutter": { backgroundColor: "transparent" } }),
     o.wrap ? EditorView.lineWrapping : roomBeside,
     o.ruler ? ruler(o.ruler) : [],
+    o.formula ? formulas : [],
     o.linkEnds ? linkedNames : [],
     o.guides ? indentGuides(o.indent === "tab" ? o.tabWidth : Number(o.indent)) : [],
     o.spaces === "all" ? [highlightWhitespace(), highlightTrailingWhitespace()] : o.spaces === "trailing" ? highlightTrailingWhitespace() : [],

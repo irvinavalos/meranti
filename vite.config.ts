@@ -6,7 +6,15 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      // KaTeX has each of its fonts in three formats. Every browser engine Tauri uses reads the first.
+      name: "katex-fonts",
+      enforce: "pre" as const,
+      transform: (code: string, id: string) => (/katex\.min\.css/.test(id) ? code.replace(/,url\([^)]*\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, "") : null),
+    },
+  ],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

@@ -137,6 +137,7 @@ function EditorSettings({ options, onOption, spell, look, vim, onVim }: Pick<Pro
       {toggle("activeLine", "Highlight the current line")}
       {choice("ruler", "Ruler", "A vertical line at a column")}
       {toggle("guides", "Indentation guides")}
+      {toggle("formula", "Show the formula at the cursor", "As it will look, in a box above it")}
       {choice("spaces", "Show spaces and tabs")}
       {toggle("pastEnd", "Scroll past the end", "So that the last line can be at the top")}
       {toggle("minimap", "Minimap", "A small picture of the whole file beside the text")}

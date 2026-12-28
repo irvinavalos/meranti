@@ -9,10 +9,11 @@ import { isChanged, makeBuffer, replaceText, setSaved, type Buffer } from "./buf
 import { CountDialog } from "./CountDialog";
 import { Crumbs } from "./Crumbs";
 import { Divider } from "./Divider";
-import { countDocument, countWords } from "./editor/count";
+import { countDocument, countWords, includes } from "./editor/count";
 import { EDITOR_COMMANDS } from "./editor/keys";
 import { keyAt, type Key } from "./editor/keyAt";
 import { insertFigure, takesPictures, typeOf, usable } from "./editor/figure";
+import { setDefinitions } from "./editor/formula";
 import { links } from "./editor/links";
 import { headingsAt, structureOf, type Heading } from "./editor/structure";
 import { changeMarks, compareWith } from "./editor/changes";
@@ -1111,6 +1112,11 @@ export default function App() {
     openSide("search");
     setSearchFor({ text: /[\r\n]/.test(picked) ? "" : picked });
   }, [openSide]);
+  /** As it is in the editor, if it is open there. */
+  const textOf = async (path: string) => {
+    const state = stateOf(path);
+    return state ? docText(state) : api.readText(path);
+  };
   const editedTexts = () =>
     Object.fromEntries([...buffers.current.keys()].filter(isDirty).map((path) => [path, docText(stateOf(path)!)]));
 
@@ -1119,14 +1125,26 @@ export default function App() {
     setReferences(options.references ? async () => (activeRef.current ? api.checkReferences(activeRef.current, editedTexts()) : []) : null);
   }, [options.references, tree]);
 
+  useEffect(() => {
+    const main = settings?.main ?? project?.mainFile;
+    setDefinitions(async () => {
+      if (!main) return [];
+      const there = pathsIn(tree);
+      const folder = main.slice(0, main.lastIndexOf("/") + 1);
+      const text = await textOf(main);
+      // The preamble, and what it loads from the project.
+      const packages = [...text.matchAll(/\\(?:usepackage|RequirePackage|documentclass)\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}/g)].flatMap(([, names]) => names.split(",").flatMap((n) => [`${folder}${n.trim()}.sty`, `${folder}${n.trim()}.cls`]));
+      const parts = includes(text, main, folder).map((maybe) => maybe.find((p) => there.has(p)));
+      const files = [...packages.filter((p) => there.has(p)), ...parts.filter((p) => p !== undefined)];
+      return [...(await Promise.all(files.map((p) => textOf(p).catch(() => "")))), text];
+    });
+  }, [project, settings, tree]);
+
   /** Of the document, as it is in the editor. */
   const countAll = async () => {
     const main = settings?.main ?? project?.mainFile;
     if (!main) throw new Error("There is no main file yet. Choose it in Settings, under Project.");
-    return countDocument(main, pathsIn(tree), async (path) => {
-      const state = stateOf(path);
-      return state ? docText(state) : api.readText(path);
-    });
+    return countDocument(main, pathsIn(tree), textOf);
   };
   const counted = () => {
     const state = view.current?.state;
@@ -1311,6 +1329,7 @@ export default function App() {
       { label: "Editor: Line numbers", on: options.numbers !== "off", run: () => setOption({ numbers: options.numbers === "off" ? "on" : "off" }) },
       { label: "Editor: Wrap long lines", on: options.wrap, run: () => setOption({ wrap: !options.wrap }) },
       { label: "Editor: Check spelling", on: options.spelling, run: () => setOption({ spelling: !options.spelling }) },
+      { label: "Editor: Show the formula at the cursor", on: options.formula, run: () => setOption({ formula: !options.formula }) },
       { label: "Editor: Check references", on: options.references, run: () => setOption({ references: !options.references }) },
       { label: "Editor: Show spaces and tabs", on: options.spaces === "all", run: () => setOption({ spaces: options.spaces === "all" ? "none" : "all" }) },
       { label: "Editor: Minimap", on: options.minimap, run: () => setOption({ minimap: !options.minimap }) },
