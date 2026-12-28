@@ -22,6 +22,7 @@ export const SHORTCUTS = {
   previousTab: { keys: ["Ctrl+Shift+Tab", "Ctrl+PageUp"], what: "Previous tab", group: "Project" },
   toggleSide: { keys: ["Ctrl+B"], what: "Show or hide the side panel", group: "Project" },
   open: { keys: ["Ctrl+O"], what: "Open a folder", group: "Project" },
+  reopenTab: { keys: ["Ctrl+Shift+T"], what: "Open the last closed tab again", group: "Project" },
   closeTab: { keys: ["Ctrl+W"], what: "Close the tab", group: "Project" },
   settings: { keys: ["Ctrl+,"], what: "Settings", group: "Project" },
   shortcuts: { keys: ["F1"], what: "Keyboard shortcuts", group: "Project" },

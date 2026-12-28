@@ -141,6 +141,8 @@ export default function App() {
   const view = useRef<EditorView | null>(null);
   const buffers = useRef(new Map<string, Buffer>());
   const activeRef = useRef<string | null>(null);
+  /** Tabs that were closed, the last at the end, with the place of the cursor. */
+  const closed = useRef<Place[]>([]);
   const pdfPath = useRef<string | null>(null);
   pdfPath.current = pdf?.path ?? null;
   /** What the last build found, for marking lines in every open file. */
@@ -714,6 +716,7 @@ export default function App() {
       }
       const order = [...buffers.current.keys()];
       const at = order.indexOf(path);
+      closed.current = [...closed.current.filter((c) => c.path !== path), { path, at: stateOf(path)?.selection.main.head ?? 0 }];
       if (activeRef.current === path) show(order[at + 1] ?? order[at - 1] ?? null);
       buffers.current.delete(path);
       void api.releaseText(path).catch(console.error);
@@ -721,8 +724,21 @@ export default function App() {
       setTabs((t) => t.filter((p) => p !== path));
       refreshDirty();
     },
-    [compile, isDirty, refreshDirty, saveAll, show],
+    [compile, isDirty, refreshDirty, saveAll, show, stateOf],
   );
+
+  const reopenTab = useCallback(async () => {
+    const there = pathsIn(await api.listFiles());
+    for (let last; (last = closed.current.pop()); ) {
+      const { path, at } = last;
+      if (buffers.current.has(path) || !there.has(path)) continue;
+      await openFile(path);
+      const v = view.current;
+      if (!v || activeRef.current !== path) return;
+      const anchor = Math.min(at, v.state.doc.length);
+      return v.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: "center" }) });
+    }
+  }, [openFile]);
 
   const createEntry = useCallback(
     async (path: string, folder: boolean) => {
@@ -760,6 +776,7 @@ export default function App() {
         const moved = (path: string) => movedPath(path, from, to) ?? path;
         const v = view.current;
         for (const path of inside()) void api.releaseText(path).catch(console.error);
+        closed.current = closed.current.map((c) => ({ ...c, path: moved(c.path) }));
         const follow = (d: Diagnostic) => (d.file ? { ...d, file: moved(d.file) } : d);
         problems.current = problems.current.map(follow);
         setResult((r) => r && { ...r, diagnostics: r.diagnostics.map(follow) });
@@ -852,6 +869,7 @@ export default function App() {
           buffers.current.clear();
           committed.current.clear();
           jumps.current.clear();
+          closed.current = [];
           problems.current = [];
           return opened;
         });
@@ -1123,6 +1141,7 @@ export default function App() {
       else if (matches(e, "biggerText")) resizeText.current(1);
       else if (matches(e, "smallerText")) resizeText.current(-1);
       else if (matches(e, "usualText")) resizeText.current(0);
+      else if (matches(e, "reopenTab") && projectRef.current) void reopenTab().catch(fail);
       else if (matches(e, "closeTab") && covered.current) show(activeRef.current);
       else if (matches(e, "closeTab") && activeRef.current) void closeTab(activeRef.current);
       else return;
@@ -1132,7 +1151,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, formatShown, pickProject, renameKey, replaceFiles, saveAllAndCompile, searchFiles, searchPdf, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
+  }, [closeTab, formatShown, pickProject, renameKey, reopenTab, replaceFiles, saveAllAndCompile, searchFiles, searchPdf, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
 
   /** One size up or down, or 0 for the usual size. */
   resizeText.current = (step) => {
@@ -1213,6 +1232,7 @@ export default function App() {
                     : []),
                 ]
               : []),
+            command("reopenTab", () => void reopenTab().catch(fail)),
             { label: "Count words", run: () => setPanel("count") },
             ...(pdf ? [command("findInPdf", searchPdf)] : []),
             command("toggleSide", () => setSideShown(!sideShown), "View: Side panel"),

@@ -36,6 +36,7 @@ settings.
 | Ctrl+P | Go to a file, with a preview; then `>` for commands, `@` for headings, `:` for a line |
 | Ctrl+Shift+P | Find any command |
 | Ctrl+= / Ctrl+- / Ctrl+0 | Bigger, smaller or usual text |
+| Ctrl+Shift+T | Open the last closed tab again |
 | Ctrl+Shift+F, Ctrl+Shift+H | Search or replace in all files |
 | Ctrl+Alt+F | Search in the PDF |
 | F2 | Rename the label or citation key at the cursor everywhere |
