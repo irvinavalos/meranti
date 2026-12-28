@@ -111,6 +111,18 @@ may be out of date, and Compile brings them up to date.
 The choice is stored per project in `underleaf.toml`. Build output goes to `.underleaf/`,
 which git ignores automatically.
 
+## Trying it out
+
+With [just](https://just.systems):
+
+    just try              # build, and open a copy of the sample `momentum`; run its script with F5
+    just try thesis       # another sample; `just samples` lists them
+    just fresh thesis     # the same, starting over
+    just open ~/thesis    # a folder of your own
+    just test             # the quick tests
+
+The copies are in `~/.cache/underleaf-samples` and keep your changes. `just` alone lists everything.
+
 ## Tests
 
     pnpm test
