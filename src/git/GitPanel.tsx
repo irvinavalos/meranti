@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { CommitBox } from "./CommitBox";
 import { api, type FileStatus, type GitError } from "../api";
 import type { Git } from "./useGit";
 
@@ -43,11 +44,44 @@ function Programs({ git }: { git: Git }) {
 
 const LETTERS = { added: "A", modified: "M", deleted: "D", renamed: "R" } as const;
 
-function ChangedFile({ file, active, onOpen }: { file: FileStatus; active: boolean; onOpen: () => void }) {
+const pathsOf = (f: FileStatus) => (f.from ? [f.path, f.from] : [f.path]);
+
+/** Ticked files go into the next commit; half-ticked ones with only part of their changes. */
+function Tick({ files, label, git }: { files: FileStatus[]; label: string; git: Git }) {
+  const all = files.length > 0 && files.every((f) => f.staged && !f.unstaged);
+  const some = files.some((f) => f.staged);
+  const toggle = () => {
+    const paths = files.flatMap(pathsOf);
+    void git.run("Staging", () => (all ? api.gitUnstage(paths) : api.gitStage(paths)));
+  };
+  return (
+    <input
+      type="checkbox"
+      aria-label={label}
+      title={label}
+      checked={all}
+      disabled={files.length === 0 || git.busy !== null}
+      ref={(el) => {
+        if (el) el.indeterminate = some && !all;
+      }}
+      onChange={toggle}
+    />
+  );
+}
+
+interface FileProps {
+  file: FileStatus;
+  git: Git;
+  active: boolean;
+  onOpen: () => void;
+}
+
+function ChangedFile({ file, git, active, onOpen }: FileProps) {
   const kind = file.conflict ? "conflict" : (file.staged ?? file.unstaged ?? "modified");
   const slash = file.path.lastIndexOf("/") + 1;
   return (
     <li className="row-line">
+      {file.conflict ? <span className="no-tick" /> : <Tick files={[file]} label={`Include ${file.path} in the commit`} git={git} />}
       <button
         className={"row" + (active ? " active" : "")}
         title={file.from ? `${file.from} → ${file.path}` : file.path}
@@ -66,15 +100,27 @@ function ChangedFile({ file, active, onOpen }: { file: FileStatus; active: boole
 
 export function GitPanel({ git, active, onOpen }: Props) {
   const { status, error } = git;
+  const init = (e: FormEvent) => {
+    e.preventDefault();
+    void git.run("Starting", api.gitInit);
+  };
   const errorNote = error && <ErrorNote key={error.message} error={error} onClose={() => git.setError(null)} />;
   if (!status) {
     return (
       <div className="git">
         {errorNote}
-        {status === null && <p className="git-note">This project isn't in a git repository.</p>}
+        {status === null && (
+          <form className="git-note" onSubmit={init}>
+            This project has no history yet. Git keeps every version you commit, on this computer.
+            <div>
+              <button className="primary" disabled={git.busy !== null}>Start using git</button>
+            </div>
+          </form>
+        )}
       </div>
     );
   }
+  const tickable = status.files.filter((f) => !f.conflict);
   return (
     <div className="git">
       <div className="bar">
@@ -90,12 +136,18 @@ export function GitPanel({ git, active, onOpen }: Props) {
           resolve conflicts yet.
         </p>
       )}
+      <div className="row-line all">
+        <Tick files={tickable} label="Include all changes in the commit" git={git} />
+        <span className="grow">Changes</span>
+        <span className="where">{git.busy && `${git.busy}…`}</span>
+      </div>
       <ul className="changes" aria-label="Changed files">
         {status.files.map((f) => (
-          <ChangedFile key={f.path} file={f} active={f.path === active} onOpen={() => onOpen(f.path)} />
+          <ChangedFile key={f.path} file={f} git={git} active={f.path === active} onOpen={() => onOpen(f.path)} />
         ))}
         {status.files.length === 0 && <li className="hint where">No changes since the last commit.</li>}
       </ul>
+      <CommitBox git={git} status={status} />
     </div>
   );
 }

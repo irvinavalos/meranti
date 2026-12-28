@@ -62,6 +62,8 @@ export default function App() {
   const problems = useRef<readonly Diagnostic[]>([]);
   const liveRef = useRef(live);
   liveRef.current = live;
+  const projectRef = useRef(project);
+  projectRef.current = project;
   const liveTimer = useRef(0);
   const liveCompile = useRef<() => Promise<void>>(async () => {});
 
@@ -487,7 +489,12 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const key = e.key.toLowerCase();
-      if (key === "s" || key === "enter") void saveAllAndCompile();
+      // In the commit message, Ctrl+Enter commits.
+      if (key === "enter" && (e.target as Element).closest?.(".commit")) return;
+      if (key === "k" && !e.shiftKey && projectRef.current) {
+        setSideTab("git");
+        setTimeout(() => document.querySelector<HTMLElement>(".commit textarea")?.focus());
+      } else if (key === "s" || key === "enter") void saveAllAndCompile();
       else if (key === "j") void showInPdf();
       else if (key === "o") void pickProject();
       else if (key === "w" && activeRef.current) void closeTab(activeRef.current);
@@ -498,7 +505,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, pickProject, saveAllAndCompile, showInPdf]);
+  }, [closeTab, pickProject, saveAllAndCompile, setSideTab, showInPdf]);
 
   const errors = result?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
   const warnings = result?.diagnostics.filter((d) => d.severity === "warning").length ?? 0;

@@ -1,5 +1,6 @@
 //! Everyday git, through the system's `git`.
 
+mod commit;
 mod run;
 mod status;
 
@@ -8,7 +9,7 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager, State};
 
-use crate::project::ProjectState;
+use crate::project::{self, ProjectState};
 use run::{Repo, Result};
 use status::GitStatus;
 
@@ -31,6 +32,18 @@ fn repo(app: &AppHandle, project: &ProjectState) -> Result<Repo> {
     open(app, project)?.ok_or("This project isn't a git repository.".into())
 }
 
+/// Check paths from the UI and make them relative to the repository's top folder.
+fn in_repo(repo: &Repo, project: &ProjectState, paths: &[String]) -> Result<Vec<String>> {
+    let root = project.root()?;
+    paths
+        .iter()
+        .map(|p| {
+            project::resolve(&root, p)?;
+            Ok(format!("{}{p}", repo.prefix))
+        })
+        .collect()
+}
+
 /// Null if the project isn't in a git repository.
 #[tauri::command(async)]
 pub fn git_status(app: AppHandle, project: State<'_, ProjectState>) -> Result<Option<GitStatus>> {
@@ -42,6 +55,38 @@ pub fn git_status(app: AppHandle, project: State<'_, ProjectState>) -> Result<Op
 pub fn git_allow_programs(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, allow: bool) -> Result<()> {
     let _writing = state.writing.lock().map_err(|e| e.to_string())?;
     repo(&app, &project)?.allow(&allowed_file(&app)?, allow)
+}
+
+#[tauri::command(async)]
+pub fn git_init(project: State<'_, ProjectState>) -> Result<()> {
+    run::init(&project.root()?)
+}
+
+#[tauri::command(async)]
+pub fn git_stage(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, paths: Vec<String>) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    let repo = repo(&app, &project)?;
+    commit::stage(&repo, &in_repo(&repo, &project, &paths)?)
+}
+
+#[tauri::command(async)]
+pub fn git_unstage(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, paths: Vec<String>) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    let repo = repo(&app, &project)?;
+    commit::unstage(&repo, &in_repo(&repo, &project, &paths)?)
+}
+
+#[tauri::command(async)]
+pub fn git_commit(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, message: String) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    commit::commit(&repo(&app, &project)?, &message)
+}
+
+/// Tell git the user's name and email, for this project.
+#[tauri::command(async)]
+pub fn git_set_identity(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, name: String, email: String) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    commit::set_identity(&repo(&app, &project)?, &name, &email)
 }
 
 #[cfg(test)]

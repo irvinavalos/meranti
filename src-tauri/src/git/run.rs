@@ -451,6 +451,22 @@ impl Repo {
     }
 }
 
+/// Make `root` a repository.
+pub fn init(root: &Path) -> Result<()> {
+    let run = |args: &[&str]| {
+        let mut cmd = git(root);
+        set_config(&mut cmd, &quiet());
+        cmd.args(args);
+        execute(cmd, None, &NEVER)
+    };
+    if run(&["config", "init.defaultBranch"])?.ok {
+        run(&["init", "-q"])?.check()?;
+    } else {
+        run(&["init", "-q", "-b", "main"])?.check()?;
+    }
+    Ok(())
+}
+
 fn read_allowed(file: &Path) -> std::collections::BTreeMap<String, String> {
     fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }

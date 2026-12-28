@@ -137,5 +137,11 @@ export const api = {
   /** Null if the project isn't in a git repository. */
   gitStatus: () => invoke<GitStatus | null>("git_status"),
   gitAllowPrograms: (allow: boolean) => invoke<void>("git_allow_programs", { allow }),
+  gitInit: () => invoke<void>("git_init"),
+  /** For a renamed file, pass both its paths. */
+  gitStage: (paths: string[]) => invoke<void>("git_stage", { paths }),
+  gitUnstage: (paths: string[]) => invoke<void>("git_unstage", { paths }),
+  gitCommit: (message: string) => invoke<void>("git_commit", { message }),
+  gitSetIdentity: (name: string, email: string) => invoke<void>("git_set_identity", { name, email }),
   onFilesChanged: (cb: () => void) => listen("files-changed", cb),
 };

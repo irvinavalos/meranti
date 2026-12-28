@@ -23,6 +23,9 @@ export function useGit({ project, saveAll, queued, syncFromDisk }: Editor) {
   /** What git is doing for the user right now, like "Pushing". */
   const [busy, setBusy] = useState<string | null>(null);
 
+  /** Kept here so that it survives closing the Git tab. */
+  const [draft, setDraft] = useState("");
+
   const asked = useRef(0);
   const refresh = useCallback(async () => {
     if (!project) return;
@@ -39,6 +42,7 @@ export function useGit({ project, saveAll, queued, syncFromDisk }: Editor) {
     asked.current++;
     setStatus(undefined);
     setError(null);
+    setDraft("");
     void refresh();
     // Commits made in a terminal don't touch the project's files.
     const onFocus = () => void refresh();
@@ -75,7 +79,7 @@ export function useGit({ project, saveAll, queued, syncFromDisk }: Editor) {
     [queued, refresh, saveAll, syncFromDisk],
   );
 
-  return { status, error, setError, busy, refresh, run };
+  return { status, error, setError, busy, draft, setDraft, refresh, run };
 }
 
 export type Git = ReturnType<typeof useGit>;

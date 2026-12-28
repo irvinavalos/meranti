@@ -110,7 +110,17 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .git-note pre { margin: 6px 0; max-height: 160px; overflow: auto; font: 11px/1.4 var(--mono); white-space: pre-wrap; user-select: text; }
 .git-note button { border-color: var(--border); margin: 4px 4px 0 0; }
 .changes { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; }
-.changes .row { gap: 6px; padding: 3px 10px; }
+.row-line { display: flex; align-items: center; padding-left: 10px; }
+.row-line.all { flex: none; height: 32px; gap: 8px; padding-right: 10px; border-bottom: 1px solid var(--border); }
+.row-line input, .no-tick { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+.changes .row { gap: 6px; min-width: 0; padding: 3px 10px 3px 8px; }
+.commit { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
+.commit textarea { height: 76px; resize: vertical; }
+.git input:not([type="checkbox"]), .commit textarea { width: 100%; min-width: 0; padding: 5px 7px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; }
+.git input:focus-visible, .commit textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.git button.primary { padding: 5px 12px; }
+.git button.primary:disabled { background: var(--border); color: var(--faint); }
+.commit p { margin: 0; }
 .letter { flex: none; width: 12px; text-align: center; font: 600 11px var(--mono); }
 .letter.added { color: var(--accent); }
 .letter.modified, .letter.renamed { color: var(--syn-command); }
