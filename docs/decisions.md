@@ -28,6 +28,10 @@
 - Stops at the first error unless given `-Z continue-on-errors`; with it, the exit code is 0 despite errors.
 - Errors with file:line are on stderr and repeat for every pass. Reference warnings are only in the `.log`.
 - Prints `\input{parts/x}` without `.tex` (handled by `project_path`).
+- Can't include some EPS images (no Ghostscript), and lacks the line-breaking data that Korean and similar packages ask for. `beyond_tectonic` explains both.
+- When XeTeX or xdvipdfmx gives up, the reason is on the `caused by:` line after the error.
+- A warning may have its text on the next line. Font sizes are reported as warnings; `is_chatter` drops them.
+- Always runs BibTeX and reruns TeX, even with `--keep-intermediates` and the old files on its search path, so that alone saves no time.
 - With no cache and no network it panics with "this bundle isn't cached".
 
 ## biber

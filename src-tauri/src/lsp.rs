@@ -280,7 +280,12 @@ fn outline_items(symbols: &Value) -> Vec<OutlineItem> {
         let children = outline_items(&s["children"]);
         let detail = s["detail"].as_str().filter(|d| !d.is_empty()).map(String::from);
         let kind = s["kind"].as_u64().unwrap_or(0);
-        if [BIB_FIELD, LIST, LIST_ITEM].contains(&kind) || (kind == EQUATION && detail.is_none()) {
+        // texlab lists every \newcommand, as "define \name".
+        let macro_definition = s["name"].as_str().is_some_and(|n| n.starts_with("define \\"));
+        if macro_definition
+            || [BIB_FIELD, LIST, LIST_ITEM].contains(&kind)
+            || (kind == EQUATION && detail.is_none())
+        {
             out.extend(children);
             continue;
         }
@@ -400,7 +405,7 @@ mod tests {
     #[ignore]
     fn outlines_a_file() {
         let (_d, root) = project(&[("main.tex", MAIN)]);
-        let text = "\\section{One}\\label{s}\n\\begin{itemize}\\item a \\begin{figure}\\caption{F}\\end{figure}\\end{itemize}\n\\subsection{Two}\n\\begin{equation}a\\end{equation}\n\\begin{equation}\\label{e}\\end{equation}\n";
+        let text = "\\newcommand{\\x}{y}\\section{One}\\label{s}\n\\begin{itemize}\\item a \\begin{figure}\\caption{F}\\end{figure}\\end{itemize}\n\\subsection{Two}\n\\begin{equation}a\\end{equation}\n\\begin{equation}\\label{e}\\end{equation}\n";
         let symbols = LspState::default().ask(&texlab(), &root, "main.tex", text, "textDocument/documentSymbol", json!({}));
         let item = |name: &str, detail: Option<&str>, line, children| OutlineItem {
             name: name.into(),

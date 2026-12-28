@@ -85,6 +85,18 @@ fn tectonic(tools: &Path) -> Command {
     cmd
 }
 
+/// What to do about things Tectonic can't do at all.
+fn beyond_tectonic(stderr: &str) -> Option<&'static str> {
+    if stderr.lines().any(|l| l.contains("image inclusion failed for") && l.to_lowercase().contains(".eps\"")) {
+        return Some(
+            "The built-in engine can't include this EPS image. Convert it to PDF, or switch this project to TeX Live.",
+        );
+    }
+    stderr.contains("failed to create linebreak iterator").then_some(
+        "The built-in engine can't break lines in this language (such as Korean, Chinese, Japanese or Thai). Switch this project to TeX Live, with its packages for that language installed.",
+    )
+}
+
 /// Whether Tectonic had nothing cached and no connection either.
 fn no_bundle(stderr: &str) -> bool {
     stderr.contains("this bundle isn't cached") || stderr.contains("couldn't get it from the internet")
@@ -387,6 +399,9 @@ fn build(root: &Path, tools: &Path, cancel: &AtomicBool) -> Result<CompileResult
     let mut hint = engine.hint(&output, &tex_log).map(String::from);
     // Tectonic says the same about a package that doesn't exist and one it can't reach.
     let offer_packages = settings.engine == EngineKind::Tectonic && hint.is_some();
+    if settings.engine == EngineKind::Tectonic {
+        hint = hint.or_else(|| beyond_tectonic(&output).map(String::from));
+    }
     if hint.is_none() && !has_pdf && !diagnostics.iter().any(|d| d.severity == Severity::Error) {
         hint = Some("Compiling failed without naming a line. The full log has the details.".into());
     }

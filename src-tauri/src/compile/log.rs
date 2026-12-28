@@ -30,7 +30,7 @@ macro_rules! re {
     };
 }
 re!(FILE_LINE, r"^(\S[^:]*):(\d+): (.+)$");
-re!(TECTONIC, r"^(error|warning): (?:(\S[^:]*):(\d+): )?(.+)$");
+re!(TECTONIC, r"^(error|warning): (?:(\S[^:]*):(\d+): )?(.*)$");
 re!(WARNING, r"^(?:LaTeX|Package|Class)(?: (\S+))? (?:Font )?Warning: (.*)$");
 re!(INPUT_LINE, r" on input line (\d+)");
 re!(BOX, r"^(?:Over|Under)full \\[hv]box .*?(?: at lines? (\d+)(?:--\d+)?)?$");
@@ -151,17 +151,37 @@ pub fn parse_tex_log(log: &str, include_errors: bool) -> Vec<Diagnostic> {
     out
 }
 
+/// Remarks nobody can act on, given for every size of every font.
+fn is_chatter(message: &str) -> bool {
+    message.starts_with("Requested font ")
+        || message.starts_with(" -> ")
+}
+
 /// Parse Tectonic's stderr. Only the last TeX pass counts, since earlier
 /// passes repeat the same errors.
 pub fn parse_tectonic(stderr: &str) -> Vec<Diagnostic> {
     let mut out = vec![];
-    for line in stderr.lines() {
+    let mut lines = stderr.lines().peekable();
+    while let Some(line) = lines.next() {
         if line.starts_with("note: Rerunning TeX") {
             out.clear();
         }
         let Some(c) = TECTONIC.captures(line) else { continue };
-        let message = c[4].trim_start_matches("! ").to_string();
-        if message.starts_with("errors were issued by the TeX engine") {
+        let mut message = c[4].trim_start_matches("! ").to_string();
+        if message.trim().is_empty() {
+            // The text is on the next line.
+            message = lines.next_if(|l| !l.starts_with("note: ")).unwrap_or("").trim().to_string();
+        } else if message.ends_with("engine had an unrecoverable error") {
+            // Tectonic's own words say nothing; the reason follows.
+            if let Some(cause) = lines.next_if(|l| l.starts_with("caused by: ")) {
+                message = cause["caused by: ".len()..].to_string();
+            }
+        }
+        if message.is_empty()
+            || message.starts_with("errors were issued by the TeX engine")
+            || message.starts_with("something bad happened inside")
+            || (&c[1] == "warning" && is_chatter(&message))
+        {
             continue;
         }
         let severity = match &c[1] {
@@ -205,6 +225,25 @@ mod tests {
         assert_eq!(d.len(), 2, "{d:?}");
         assert_eq!((d[0].file.as_deref(), d[0].line), (Some("main.tex"), Some(4)));
         assert_eq!(d[0].message, "Undefined control sequence");
+    }
+
+    #[test]
+    fn tectonic_fatal_error_gives_its_cause() {
+        let d = parse_tectonic(
+            "error: something bad happened inside xdvipdfmx; its output follows:\n\n===\nerror: the xdvipdfmx engine had an unrecoverable error\ncaused by: pdf: image inclusion failed for \"a.eps\" (page=1).\n",
+        );
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert_eq!(d[0].message, "pdf: image inclusion failed for \"a.eps\" (page=1).");
+    }
+
+    #[test]
+    fn tectonic_warnings_without_the_chatter() {
+        let d = parse_tectonic(
+            "warning: main.tex:3: Requested font \"cmr6\" at 5.0pt\nwarning: main.tex:3:  -> cmr6\nwarning: a.sty:11: \nInvalid UTF-8 byte or sequence at line 11 replaced by U+FFFD.\nwarning: a.sty:12: \nnote: Writing `x`\n",
+        );
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert_eq!((d[0].file.as_deref(), d[0].line), (Some("a.sty"), Some(11)));
+        assert!(d[0].message.starts_with("Invalid UTF-8"));
     }
 
     #[test]
