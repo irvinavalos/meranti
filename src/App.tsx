@@ -384,6 +384,12 @@ export default function App() {
   useLayoutEffect(() => inAllEditors(setVim(vim)), [inAllEditors, vim]);
   useLayoutEffect(() => inAllEditors(setOptions(options)), [inAllEditors, options]);
 
+  // `show` can't give the editor the focus while it is still hidden, as after opening a project.
+  const visible = active !== null && !diff && !picture;
+  useLayoutEffect(() => {
+    if (visible) view.current?.focus();
+  }, [visible]);
+
   const show = useCallback((path: string | null) => {
     const v = view.current;
     if (!v) return;
