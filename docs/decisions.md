@@ -17,7 +17,7 @@
 - An empty merge driver silently drops their side, so drivers are replaced by `git merge-file`.
 - Submodules are run without our overrides, so we never look inside them.
 - Pushing to a remote that is a folder runs that folder's hooks, so a folder that may have come with the project (inside it, or a relative path) counts as one of its programs.
-- Pull tries the merge with `git merge-tree` first, which touches no files. It always merges and ignores `pull.rebase`.
+- Pull always merges and ignores `pull.rebase`. A merge without conflicts is committed at once; one with conflicts waits for the merge view.
 - `git merge --abort` deletes files staged during the merge, and `git rebase --abort` discards every uncommitted edit (both confirmed by test). `merge.rs` prevents both.
 - An unfinished rebase may have `exec` steps, so those count as the project's own programs.
 - Git starts without a terminal (`setsid`), so ssh and gpg fail or use a graphical prompt instead of waiting unseen.

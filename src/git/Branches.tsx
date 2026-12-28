@@ -43,6 +43,15 @@ export function Branches({ git, onDone }: { git: Git; onDone: () => void }) {
         <span className="grow">{b.name}</span>
         {b.remote && <span className="where">{b.remote}</span>}
       </button>
+      {!b.current && status?.branch && (
+        <button
+          title={`Merge ${b.name} into ${status.branch}`}
+          disabled={git.busy !== null || status.merge !== null}
+          onClick={() => void git.mergeBranch(b.name, b.remote).then((ok) => ok && onDone())}
+        >
+          Merge
+        </button>
+      )}
       {!b.current && !b.remote && (
         <button aria-label={`Delete ${b.name}`} title="Delete branch" disabled={git.busy !== null} onClick={() => void remove(b)}>
           ×

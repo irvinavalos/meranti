@@ -28,8 +28,8 @@ Not built: discarding changes and amending a commit in the Git tab; creating/ren
 - [x] Stage by file (a tick per file), commit, start a repository, ask for name and email
 - [x] Diff: click a changed file. Changed words are marked inside the line.
 - [x] Stage by hunk: a tick beside each change in the diff
-- [x] Branches: switch, start, delete if nothing is lost. Merging one into another waits for step 5.
-- [x] Fetch, pull, push. Pulling merges if both sides have commits; if that would conflict it changes nothing and says so, until step 5.
+- [x] Branches: switch, start, delete if nothing is lost, merge one into the current one.
+- [x] Fetch, pull, push. Pulling merges if both sides have commits.
 - [x] History: commits of the current branch, their files and changes. Later: the history of one file.
 
 - Use the system `git` with machine-readable output (`--porcelain=v2 -z`), so SSH keys, credential helpers and hooks work.
@@ -43,7 +43,7 @@ Not built: discarding changes and amending a commit in the Git tab; creating/ren
 - [x] Notice an unfinished merge, rebase or stash pop; finish or abort it from the Git tab (`merge.rs`).
 - [x] The merge view: yours (read-only) | result (editable) | theirs (read-only), scrolling together.
 - [x] Whole-file choice for binary files and missing stages.
-- [ ] Pull starts a conflicting merge; merge a branch from the branch list.
+- [x] Pull starts a conflicting merge; merge a branch from the branch list.
 
 - Read base/ours/theirs from index stages 1/2/3. A missing stage (add/add, delete/modify) or a binary file gets a whole-file choice.
 - Apply non-conflicting changes automatically; per conflict offer yours / theirs / both / manual edit. Word-level highlighting.

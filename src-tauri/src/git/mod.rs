@@ -19,8 +19,7 @@ use crate::project::{self, ProjectState};
 use branch::Branch;
 use diff::{FileDiff, Source};
 use history::{Commit, CommitFile};
-use merge::{Drafts, MergeFile, Outcome, Resolution};
-use remote::Pulled;
+use merge::{Drafts, MergeFile, Outcome, Resolution, Started};
 use run::{Repo, Result};
 use status::GitStatus;
 
@@ -162,6 +161,19 @@ fn drafts(app: &AppHandle) -> Result<Drafts> {
     Ok(Drafts(app.path().app_data_dir().map_err(|e| e.to_string())?.join("merges")))
 }
 
+/// Merge another branch into the current one. `remote` is null for a branch that is here.
+#[tauri::command(async)]
+pub fn git_merge_branch(
+    app: AppHandle,
+    project: State<'_, ProjectState>,
+    state: State<'_, GitState>,
+    name: String,
+    remote: Option<String>,
+) -> Result<Started> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    merge::start_branch(&repo(&app, &project)?, &drafts(&app)?, &name, remote.as_deref())
+}
+
 /// The versions of a file in conflict.
 #[tauri::command(async)]
 pub fn git_merge_open(app: AppHandle, project: State<'_, ProjectState>, path: String) -> Result<MergeFile> {
@@ -224,9 +236,9 @@ pub fn git_fetch(app: AppHandle, project: State<'_, ProjectState>, state: State<
 
 /// Bring fetched commits into the current branch: the second half of a pull.
 #[tauri::command(async)]
-pub fn git_merge_upstream(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>) -> Result<Pulled> {
+pub fn git_merge_upstream(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>) -> Result<Started> {
     let _writing = state.writing.lock().map_err(|e| e.to_string())?;
-    remote::merge_upstream(&repo(&app, &project)?)
+    remote::merge_upstream(&repo(&app, &project)?, &drafts(&app)?)
 }
 
 #[tauri::command(async)]

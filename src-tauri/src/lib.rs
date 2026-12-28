@@ -38,6 +38,7 @@ pub fn run() {
             git::git_delete_branch,
             git::git_fetch,
             git::git_merge_upstream,
+            git::git_merge_branch,
             git::git_merge_open,
             git::git_merge_draft,
             git::git_merge_resolve,

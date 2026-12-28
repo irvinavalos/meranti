@@ -176,6 +176,9 @@ export interface Version {
   text: string | null;
 }
 
+/** With "conflicts", the merge waits until its files are resolved. "nothing" means it was all there already. */
+export type MergeStarted = "nothing" | "merged" | "conflicts";
+
 export interface MergeFile {
   /** Names this conflict when saving a draft or resolving. */
   key: string;
@@ -248,8 +251,10 @@ export const api = {
   gitDeleteBranch: (name: string) => invoke<void>("git_delete_branch", { name }),
   /** Get new commits from the remote, without changing any file. */
   gitFetch: () => invoke<void>("git_fetch"),
-  /** The second half of a pull. If the two sides conflict it fails and changes nothing. */
-  gitMergeUpstream: () => invoke<"nothing" | "updated">("git_merge_upstream"),
+  /** The second half of a pull. */
+  gitMergeUpstream: () => invoke<MergeStarted>("git_merge_upstream"),
+  /** Merge another branch into the current one. */
+  gitMergeBranch: (name: string, remote: string | null) => invoke<MergeStarted>("git_merge_branch", { name, remote }),
   gitPush: () => invoke<void>("git_push"),
   /** Connect to an online repository, or correct its address. */
   gitSetRemote: (url: string) => invoke<void>("git_set_remote", { url }),

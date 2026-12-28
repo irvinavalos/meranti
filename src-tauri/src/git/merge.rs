@@ -505,6 +505,57 @@ pub fn reopen(repo: &Repo, path: &str) -> Result<()> {
 
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub enum Started {
+    /// The current branch has all of it already.
+    Nothing,
+    Merged,
+    /// The merge waits for the user to resolve files, and is committed by `finish`.
+    Conflicts,
+}
+
+/// Bring the commit `theirs` into the current branch: move forward, or merge
+/// if both sides have new commits. `name` is for the message.
+pub fn start(repo: &Repo, drafts: &Drafts, theirs: &str, name: &str) -> Result<Started> {
+    if operation(repo, &unmerged(repo)?)?.is_some() {
+        return Err("Something else is unfinished in this repository. Finish or abort it first, in the Git tab.".into());
+    }
+    let contains = |a: &str, b: &str| Ok::<_, super::run::GitError>(repo.read(&["merge-base", "--is-ancestor", a, b])?.ok);
+    let head = lookup(repo, "HEAD")?.is_some();
+    if head && contains(theirs, "HEAD")? {
+        return Ok(Started::Nothing);
+    }
+    // `--ff-only` also overrides a setting that asks for a merge commit every time.
+    let how = if !head || contains("HEAD", theirs)? { "--ff-only" } else { "--ff" };
+    let message = format!("Merge {name}");
+    drafts.clear(repo)?;
+    let args = ["merge", "-q", how, "--commit", "--no-squash", "--no-stat", "--no-autostash", "--no-rerere-autoupdate", "-m", &message, theirs];
+    let done = repo.write(&args, None)?;
+    if done.ok {
+        return Ok(Started::Merged);
+    }
+    if !unmerged(repo)?.is_empty() {
+        return Ok(Started::Conflicts);
+    }
+    if repo.git_dir.join("MERGE_HEAD").exists() {
+        // For example a hook that said no. Go back to where we were.
+        abort(repo, drafts)?;
+    }
+    done.check()?;
+    Ok(Started::Merged)
+}
+
+/// Merge another branch into the current one. `remote` is as in `Branch`.
+pub fn start_branch(repo: &Repo, drafts: &Drafts, name: &str, remote: Option<&str>) -> Result<Started> {
+    let (full, name) = match remote {
+        Some(remote) => (format!("refs/remotes/{remote}/{name}"), format!("{remote}/{name}")),
+        None => (format!("refs/heads/{name}"), name.to_string()),
+    };
+    let id = lookup(repo, &full)?.ok_or(format!("There is no branch \"{name}\" any more."))?;
+    start(repo, drafts, &id, &name)
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub enum Outcome {
     Done,
     /// There are files to resolve now.
@@ -714,6 +765,52 @@ mod tests {
         assert_eq!(t.git(&["status", "--porcelain"]), " M mine.tex\n");
         assert_eq!(t.git(&["log", "-1", "--format=%s|%p"]).split(' ').count(), 3);
         assert!(status(&t.repo()).unwrap().merge.is_none());
+    }
+
+    #[test]
+    fn merges_a_branch() {
+        let t = diverged();
+        let start = |name: &str| start_branch(&t.repo(), &drafts(&t), name, None);
+        t.git(&["switch", "-qc", "side", "HEAD~2"]);
+        t.commit("side.tex", "x\n");
+        t.git(&["switch", "-q", "main"]);
+        t.write("mine.tex", "uncommitted\n");
+        assert_eq!(start("side").unwrap(), Started::Merged);
+        assert_eq!(t.git(&["log", "-1", "--format=%s"]), "Merge side\n");
+        assert_eq!(start("side").unwrap(), Started::Nothing);
+        assert!(start("nowhere").is_err());
+
+        // Changes ticked for the next commit would end up in the merge.
+        t.git(&["add", "mine.tex"]);
+        assert!(start("other").unwrap_err().message.contains("Commit them first"));
+        t.git(&["reset", "-q"]);
+        // Nor may an uncommitted edit be overwritten.
+        t.write("clean.tex", "uncommitted\n");
+        assert!(start("other").is_err());
+        assert_eq!(read(&t, "clean.tex"), "uncommitted\n");
+        t.git(&["checkout", "-q", "clean.tex"]);
+        assert_eq!(start("other").unwrap(), Started::Conflicts);
+        assert_eq!(merge(&t).message, "Merge other");
+        abort(&t.repo(), &drafts(&t)).unwrap();
+        assert_eq!(t.git(&["status", "--porcelain"]), " M mine.tex\n");
+    }
+
+    #[test]
+    fn a_merge_that_a_hook_refuses_leaves_nothing_behind() {
+        use std::os::unix::fs::PermissionsExt;
+        let t = TestRepo::new();
+        t.commit("a.tex", "one\n");
+        t.git(&["switch", "-qc", "other"]);
+        t.commit("b.tex", "x\n");
+        t.git(&["switch", "-q", "main"]);
+        t.commit("c.tex", "x\n");
+        t.write(".git/hooks/pre-merge-commit", "#!/bin/sh\necho refused >&2; exit 1\n");
+        let hook = t.root.join(".git/hooks/pre-merge-commit");
+        fs::set_permissions(hook, fs::Permissions::from_mode(0o755)).unwrap();
+        t.repo().allow(&t.allowed(), true).unwrap();
+        let e = start_branch(&t.repo(), &drafts(&t), "other", None).unwrap_err();
+        assert!(e.detail.unwrap().contains("refused"));
+        assert_eq!((t.git(&["status", "--porcelain"]), t.root.join("b.tex").exists()), (String::new(), false));
     }
 
     #[test]

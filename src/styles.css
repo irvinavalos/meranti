@@ -143,6 +143,8 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .branches h3 { margin: 8px 10px 2px; font: inherit; color: var(--faint); }
 .branches .row { padding: 4px 10px; }
 .branches .row-line { padding: 0; }
+.branches .row { min-width: 0; }
+.branches .row-line > button:not(.row) { flex: none; color: var(--faint); }
 .branches .row:disabled { color: inherit; }
 .panel-foot { flex: none; padding: 7px 10px; border-top: 1px solid var(--border); color: var(--faint); }
 .commit { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }

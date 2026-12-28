@@ -110,12 +110,28 @@ export function useGit({ project, saveAll, queued, reload, showConflict }: Edito
           await api.gitFetch();
           if (!(await saveAll())) return;
           const result = await queued(api.gitMergeUpstream);
-          setNote(result === "nothing" ? "Up to date" : "Pulled");
+          if (result !== "conflicts") setNote(result === "nothing" ? "Up to date" : "Pulled");
+          return result;
         },
         true,
         false,
       ),
     [queued, run, saveAll],
+  );
+
+  /** Merge another branch into the current one. */
+  const mergeBranch = useCallback(
+    (name: string, remote: string | null) =>
+      run(
+        "Merging",
+        async () => {
+          const result = await api.gitMergeBranch(name, remote);
+          if (result !== "conflicts") setNote(result === "nothing" ? `${name} has nothing new` : `Merged ${name}`);
+          return result;
+        },
+        true,
+      ),
+    [run],
   );
 
   const push = useCallback(
@@ -127,7 +143,7 @@ export function useGit({ project, saveAll, queued, reload, showConflict }: Edito
     [run],
   );
 
-  return { view, setView, status, error, setError, note, busy, pull, push, draft, setDraft, mergeDraft, setMergeDraft, refresh, run };
+  return { view, setView, status, error, setError, note, busy, pull, push, mergeBranch, draft, setDraft, mergeDraft, setMergeDraft, refresh, run };
 }
 
 export type Git = ReturnType<typeof useGit>;

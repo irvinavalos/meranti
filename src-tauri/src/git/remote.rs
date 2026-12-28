@@ -1,10 +1,9 @@
-//! Fetching, pulling and pushing. Never forces, never leaves a half-done merge.
+//! Fetching, pulling and pushing. Never forces.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-use serde::Serialize;
-
+use super::merge::{self, Drafts, Started};
 use super::run::{Repo, Result, explain};
 
 /// The current branch and where it is pushed to and pulled from.
@@ -63,53 +62,14 @@ pub fn fetch(repo: &Repo, cancel: &AtomicBool) -> Result<()> {
     Ok(())
 }
 
-#[derive(Serialize, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub enum Pulled {
-    Nothing,
-    Updated,
-}
-
-/// Bring in what was fetched: move forward, or merge if both sides have new
-/// commits. A merge that would conflict isn't started.
-pub fn merge_upstream(repo: &Repo) -> Result<Pulled> {
+/// Bring in what was fetched: the second half of a pull.
+pub fn merge_upstream(repo: &Repo, drafts: &Drafts) -> Result<Started> {
     let known = repo.read(&["rev-parse", "--verify", "-q", "@{upstream}"])?;
     if !known.ok {
         return Err("This branch isn't on the remote, so there is nothing to pull.".into());
     }
-    let theirs = known.text().trim().to_string();
-    let contains = |a: &str, b: &str| Ok::<_, super::run::GitError>(repo.read(&["merge-base", "--is-ancestor", a, b])?.ok);
-    let head = repo.read(&["rev-parse", "--verify", "-q", "HEAD"])?.ok;
-    if head && contains(&theirs, "HEAD")? {
-        return Ok(Pulled::Nothing);
-    }
-    let forward = !head || contains("HEAD", &theirs)?;
-    if !forward {
-        let trial = repo.write(&["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "HEAD", &theirs], None)?;
-        let text = trial.text();
-        // The first field is the merged tree, the rest are files in conflict.
-        let files: Vec<_> = text.split('\0').skip(1).filter(|f| !f.is_empty()).collect();
-        if !trial.ok && !files.is_empty() {
-            return Err(format!(
-                "You and the remote changed the same places in {}. Underleaf can't combine those yet, so nothing was changed.",
-                files.join(", ")
-            )
-            .into());
-        }
-        trial.check()?;
-    }
     let name = repo.read(&["rev-parse", "--abbrev-ref", "@{upstream}"])?.text();
-    let message = format!("Merge {}", name.trim());
-    let merging = || repo.git_dir.join("MERGE_HEAD").exists();
-    let already = merging();
-    let how = if forward { "--ff-only" } else { "--ff" };
-    let done = repo.write(&["merge", "-q", how, "--commit", "--no-squash", "--no-stat", "--no-autostash", "-m", &message, &theirs], None)?;
-    if !done.ok && !already && merging() {
-        // For example a hook that said no. Go back to where we were.
-        repo.write(&["merge", "--abort"], None)?.check()?;
-    }
-    done.check()?;
-    Ok(Pulled::Updated)
+    merge::start(repo, drafts, known.text().trim(), name.trim())
 }
 
 pub fn push(repo: &Repo, cancel: &AtomicBool) -> Result<()> {
@@ -182,6 +142,14 @@ mod tests {
         }
     }
 
+    fn drafts(t: &TestRepo) -> Drafts {
+        Drafts(t.dir.path().join("drafts"))
+    }
+
+    fn pull(t: &TestRepo) -> Result<Started> {
+        merge_upstream(&t.repo(), &drafts(t))
+    }
+
     fn read(t: &TestRepo, path: &str) -> String {
         std::fs::read_to_string(t.root.join(path)).unwrap()
     }
@@ -200,31 +168,34 @@ mod tests {
         let t = TestRepo::with_remote();
         colleague(&t, "a.tex", "one\ntheirs\n");
         fetch(&t.repo(), &GO).unwrap();
-        assert_eq!(merge_upstream(&t.repo()).unwrap(), Pulled::Updated);
+        assert_eq!(pull(&t).unwrap(), Started::Merged);
         assert_eq!(read(&t, "a.tex"), "one\ntheirs\n");
-        assert_eq!(merge_upstream(&t.repo()).unwrap(), Pulled::Nothing);
+        assert_eq!(pull(&t).unwrap(), Started::Nothing);
 
         colleague(&t, "b.tex", "theirs");
         t.commit("c.tex", "mine");
         let e = push(&t.repo(), &GO).unwrap_err();
         assert!(e.message.contains("Pull first"), "{e:?}");
         fetch(&t.repo(), &GO).unwrap();
-        merge_upstream(&t.repo()).unwrap();
+        pull(&t).unwrap();
         assert_eq!((read(&t, "b.tex"), read(&t, "c.tex")), ("theirs".into(), "mine".into()));
         assert_eq!(t.git(&["log", "-1", "--format=%s"]), "Merge origin/main\n");
         push(&t.repo(), &GO).unwrap();
     }
 
     #[test]
-    fn a_pull_that_would_conflict_changes_nothing() {
+    fn a_pull_that_conflicts_starts_a_merge_that_can_be_undone() {
         let t = TestRepo::with_remote();
         colleague(&t, "a.tex", "theirs\n");
         t.commit("a.tex", "mine\n");
         t.write("notes.tex", "not committed");
         fetch(&t.repo(), &GO).unwrap();
         let before = t.git(&["rev-parse", "HEAD"]);
-        let e = merge_upstream(&t.repo()).unwrap_err();
-        assert!(e.message.contains("a.tex"), "{e:?}");
+        assert_eq!(pull(&t).unwrap(), Started::Conflicts);
+        let s = super::super::status::status(&t.repo()).unwrap();
+        assert_eq!(s.merge.unwrap().title, "Merging origin/main into main");
+        assert!(pull(&t).unwrap_err().message.contains("unfinished"));
+        merge::abort(&t.repo(), &drafts(&t)).unwrap();
         assert_eq!((t.git(&["rev-parse", "HEAD"]), read(&t, "a.tex")), (before, "mine\n".into()));
         assert_eq!(t.git(&["status", "--porcelain"]), "?? notes.tex\n");
     }
@@ -235,7 +206,7 @@ mod tests {
         colleague(&t, "a.tex", "theirs\n");
         t.write("a.tex", "not committed\n");
         fetch(&t.repo(), &GO).unwrap();
-        let e = merge_upstream(&t.repo()).unwrap_err();
+        let e = pull(&t).unwrap_err();
         assert!(e.message.contains("Commit"), "{e:?}");
         assert_eq!(read(&t, "a.tex"), "not committed\n");
     }
