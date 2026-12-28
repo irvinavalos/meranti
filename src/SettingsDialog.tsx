@@ -10,6 +10,8 @@ import type { Packages } from "./usePackages";
 
 interface Props {
   appearance: Appearance;
+  vim: boolean;
+  onVim: (on: boolean) => void;
   live: boolean;
   onLive: () => void;
   pdf: Side | "hidden";
@@ -118,6 +120,9 @@ export function SettingsDialog(p: Props) {
       </Setting>
       <Setting label="Ligatures" note="Joined letters, if the font has them, such as one long dash for ---">
         <button role="switch" aria-checked={look.ligatures} aria-label="Ligatures" className="switch" onClick={() => look.setLigatures(!look.ligatures)} />
+      </Setting>
+      <Setting label="Vim mode" note="Vim's keys in the editor. :w saves and compiles, :q closes the tab.">
+        <button role="switch" aria-checked={p.vim} aria-label="Vim mode" className="switch" onClick={() => p.onVim(!p.vim)} />
       </Setting>
       <h2>PDF and compiling</h2>
       <Setting label="PDF position">

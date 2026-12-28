@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -6,6 +6,7 @@ import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, type CompileResult, type Diagnostic, type Entry, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { Divider } from "./Divider";
 import { showProblems as markProblems } from "./editor/problems";
+import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
 import { DiffView, type Shown } from "./git/DiffView";
@@ -63,6 +64,7 @@ export default function App() {
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
   const appearance = useAppearance();
+  const [vim, setVimOn] = usePref("editor.vim", false, isBoolean);
   /** Shown over the app. */
   const [panel, setPanel] = useState<"settings" | "shortcuts" | null>(null);
   const packages = usePackages();
@@ -165,6 +167,14 @@ export default function App() {
       else buf.state = buf.state.update(markProblems(buf.state, path, next)).state;
     }
   }, []);
+
+  useLayoutEffect(() => {
+    const effects = setVim(vim);
+    for (const [path, buf] of buffers.current) {
+      if (path === activeRef.current && view.current) view.current.dispatch({ effects });
+      else buf.state = buf.state.update({ effects }).state;
+    }
+  }, [vim]);
 
   const show = useCallback((path: string | null) => {
     const v = view.current;
@@ -634,7 +644,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open]") || vimWants(e)) return;
       if (matches(e, "commitBox") && projectRef.current) {
         setSideTab("git");
         git.setView("changes");
@@ -655,6 +665,14 @@ export default function App() {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [closeTab, git.setView, pickProject, saveAllAndCompile, setSideTab, show, showInPdf]);
+
+  vimActions.save = async () => {
+    const saved = await saveAll();
+    if (saved) void compile();
+    return saved;
+  };
+  vimActions.close = () => void (activeRef.current && closeTab(activeRef.current));
+  vimActions.open = () => void pickProject();
 
   const errors = result?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
   const warnings = result?.diagnostics.filter((d) => d.severity === "warning").length ?? 0;
@@ -918,6 +936,8 @@ export default function App() {
       {panel === "settings" && (
         <SettingsDialog
           appearance={appearance}
+          vim={vim}
+          onVim={setVimOn}
           live={live}
           onLive={toggleLive}
           pdf={pdfPlace}

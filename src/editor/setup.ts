@@ -22,6 +22,7 @@ import {
 import { tags as t } from "@lezer/highlight";
 import { editorKey } from "../shortcuts";
 import { completeFrom } from "./complete";
+import { vimKeys } from "./vim";
 
 const colours = EditorView.theme({
   "&.cm-focused": { outline: "none" },
@@ -54,6 +55,11 @@ const colours = EditorView.theme({
   ".cm-diagnostic-warning": { borderLeftColor: "var(--syn-math)" },
   ".cm-panels": { backgroundColor: "var(--panel)", color: "var(--text)" },
   ".cm-panels-bottom": { borderTop: "1px solid var(--border)" },
+  // !important, as the Vim package colours its cursor with fixed colours the same way.
+  "&.cm-focused .cm-fat-cursor": { background: "var(--accent) !important", color: "var(--on-accent) !important" },
+  "&:not(.cm-focused) .cm-fat-cursor": { background: "none !important", outline: "1px solid var(--accent) !important", color: "transparent !important" },
+  ".cm-vim-panel": { minHeight: "28px", padding: "4px 16px", fontFamily: "var(--mono)", fontSize: "12px", color: "var(--faint)" },
+  ".cm-vim-panel input": { padding: "0", border: "0", outline: "none !important", font: "inherit", color: "var(--text)", background: "none" },
   ".cm-panel.cm-search": { padding: "8px 28px 8px 10px", fontSize: "13px" },
   ".cm-panel.cm-search input, .cm-panel.cm-search button, .cm-panel.cm-search label": { fontSize: "12px", accentColor: "var(--accent)" },
   ".cm-textfield:focus-visible, .cm-button:focus-visible": { outline: "2px solid var(--accent)", outlineOffset: "-1px" },
@@ -155,6 +161,7 @@ export function createEditorState(path: string, text: string, extra: Extension, 
   const isTex = isTexFile(path);
   const config = {
     extensions: [
+      vimKeys(),
       EditorState.lineSeparator.of(lineSeparatorOf(text)),
       lintGutter(),
       lineNumbers(),

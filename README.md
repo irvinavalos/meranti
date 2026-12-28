@@ -49,6 +49,12 @@ To make your own theme, choose **New theme from this one**. It creates a CSS fil
 `~/.config/io.github.irvinavalos.underleaf/themes/` and shows the folder. Edit the file in any editor; each save shows
 in Underleaf at once. The file lists the colours, and any other CSS works too. If your theme is only dark, add `color-scheme: dark;`. To share a theme, share the file.
 
+## Vim mode
+
+Switch it on in the settings. `:w` saves and compiles, `:q` closes the tab (asking first about unsaved changes, also
+for `:q!`), `:wq` does both, and `:e` opens a folder. In the editor, Ctrl+O and Ctrl+W then do what they do in Vim;
+Underleaf's other shortcuts stay. The result pane of a merge keeps the ordinary keys.
+
 ## Git
 
 The Git panel uses your own keys and logins. Tick files, or open one and tick single changes, then describe

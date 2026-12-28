@@ -20,6 +20,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src-tauri/src/lib.rs` | Command registration and managed state |
 | `src-tauri/src/project.rs` | `resolve`, listing, `atomic_write`, main-file detection, watcher |
 | `src-tauri/src/appearance.rs` | The user's themes (`themes/*.css` in the app's config folder, watched) and the list of fonts. In the UI: `src/useAppearance.ts`, `src/themes.ts` |
+| `src/editor/vim.ts` | Vim mode: switching it for open files, its file commands, the keys the app leaves to it |
 | `src-tauri/src/compile/mod.rs` | `Engine` trait, `Tectonic`, `TexLive`, `build`, cancelling, settings |
 | `src-tauri/src/compile/log.rs` | Engine output to `Diagnostic`s; samples in `testdata/` |
 | `src-tauri/src/lsp.rs` | Runs texlab; typed questions that carry the file's current text |
