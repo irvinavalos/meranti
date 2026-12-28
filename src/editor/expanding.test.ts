@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { BUILT_IN, active } from "../snippetSets";
-import { asFormula, expansion } from "./snippets";
+import { asFormula, expansion, preview, setSnippets, snippetsFor } from "./snippets";
 
 const all = active(BUILT_IN);
 const get = (name: string) => all.find((s) => s.name === name)!;
@@ -30,4 +30,13 @@ it("leaves the user's own as they are, but knows copies of Underleaf's", () => {
   const own = active([{ id: "x", name: "x", snippets: [{ name: "hi", text: "\\alpha" }, { name: "every", text: "\\forall " }] }]);
   expect(expansion(own[0], "prose", "none")).toBe("\\alpha");
   expect(expansion(own[1], "prose", "none")).toBe("$\\forall ${1}$${0}");
+});
+
+it("finds snippets by name, and by the command they put in", () => {
+  setSnippets(all);
+  expect(snippetsFor("fra").map((s) => s.name)[0]).toBe("frac");
+  expect(snippetsFor("forall").map((s) => s.name)).toEqual(["fa"]);
+  expect(snippetsFor("curvearrow").map((s) => s.name)).toEqual(["act"]);
+  expect(preview(get("frac").text)).toBe("\\frac{}{}");
+  expect(preview(get("ali").text)).toContain("\\begin{align*} &= \\\\ &=");
 });

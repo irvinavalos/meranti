@@ -4,6 +4,8 @@ import type { EditorView } from "@codemirror/view";
 import { type Completion as Found, api } from "../api";
 import { partnerOf, tagAt } from "./environment";
 import { docText } from "./setup";
+import { insertSnippet, preview, snippetsFor } from "./snippets";
+import { whereAt } from "./where";
 
 /** Everyday commands, offered before texlab's thousands of obscure ones. */
 const COMMON = (
@@ -16,6 +18,7 @@ const COMMON = (
 // A lone or doubled backslash is a line break, not the start of a command.
 const COMMAND = /(?<!\\)(?:\\\\)*\\([A-Za-z@]+)$/;
 const ARGUMENT = /\\[A-Za-z@]+\*?(?:\[[^\]]*\])*\{[^{}]*$/;
+const WORD = /(?<![\\\w])[A-Za-z]\w*$/;
 const BIB_ENTRY = /^\s*@\w*$/;
 
 /** Whether typing at the end of `before` should bring up suggestions unasked. */
@@ -84,6 +87,15 @@ export function completeFrom(path: string) {
     const line = state.doc.lineAt(context.pos);
     const before = line.text.slice(0, context.pos - line.from);
     if (!context.explicit && !wantsCompletion(before, bib)) return null;
+    const word = context.explicit && !bib && !ARGUMENT.test(before) && WORD.exec(before)?.[0];
+    const snippets = word ? snippetsFor(word) : [];
+    if (word && snippets.length > 0 && whereAt(docText(state), context.pos) !== "other") {
+      return {
+        from: context.pos - word.length,
+        filter: false,
+        options: snippets.map((s) => ({ label: s.name, detail: preview(s.text), apply: (view, _, from, to) => void insertSnippet(s, { from, to })(view) })),
+      };
+    }
     let found: Found[] = [];
     try {
       found = await api.complete(path, docText(state), line.number - 1, before.length);

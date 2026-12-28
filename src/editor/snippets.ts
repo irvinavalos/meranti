@@ -108,8 +108,20 @@ export const expandSnippet: Command = (view) => {
   return text !== null && put(view, found, text, head - found.name.length, head);
 };
 
-export const insertSnippet = (which: Snippet): Command => (view) => {
-  const { from, to } = view.state.selection.main;
+/** Its text on one line, as far as it says something. */
+export function preview(text: string): string {
+  const plain = text.replace(/\$\{\d(?::([^{}]*))?\}/g, "$1").replace(/\s+/g, " ").trim();
+  return plain.length > 40 ? `${plain.slice(0, 39)}…` : plain;
+}
+
+/** Those whose name starts with a word, and then those that put in a command that does. */
+export function snippetsFor(word: string): Snippet[] {
+  const named = own.filter((s) => s.name.startsWith(word));
+  return [...named, ...own.filter((s) => !named.includes(s) && word.length > 1 && s.text.includes(`\\${word}`))];
+}
+
+export const insertSnippet = (which: Snippet, at?: { from: number; to: number }): Command => (view) => {
+  const { from, to } = at ?? view.state.selection.main;
   const formula = which.maths && whereAt(view.state.doc.toString(), from) === "prose";
   return put(view, which, formula ? asFormula(which.text) : which.text, from, to);
 };

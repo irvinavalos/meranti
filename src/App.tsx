@@ -25,7 +25,7 @@ import { references, setReferences } from "./editor/references";
 import { misspelledAt, spelling, type Misspelled } from "./editor/spelling";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
-import { insertSnippet, whenInserted, type Snippet } from "./editor/snippets";
+import { insertSnippet, preview, whenInserted, type Snippet } from "./editor/snippets";
 import { chooseMain, passedOver } from "./documents";
 import { doubts, pdfName } from "./handIn";
 import { FileTree } from "./FileTree";
@@ -1590,7 +1590,7 @@ export default function App() {
             inEditor("wrapCommand"),
             inEditor("wrapEnvironment"),
             ...snippets.active.map((s) => ({
-              label: `Snippet: ${s.name} (${s.set})`,
+              label: `Snippet: ${s.name}  ${preview(s.text)}  (${s.set})`,
               run: () => {
                 view.current?.focus();
                 if (view.current) insertSnippet(s)(view.current);
