@@ -128,6 +128,13 @@ export interface Unsaved {
   saved: string;
 }
 
+/** A reference to a label or entry that doesn't exist, or a label nothing refers to. */
+export interface ReferenceMark {
+  from: number;
+  to: number;
+  what: "label" | "cite" | "unused";
+}
+
 export interface FileHits {
   path: string;
   hits: Hit[];
@@ -317,6 +324,7 @@ export const api = {
     invoke<FileChange[]>("replace_all", { query, skip, edited }),
   renameKey: (kind: "label" | "cite", from: string, to: string, edited: Record<string, string>) =>
     invoke<FileChange[]>("rename_key", { kind, from, to, edited }),
+  checkReferences: (path: string, edited: Record<string, string>) => invoke<ReferenceMark[]>("check_references", { path, edited }),
   /** `line` and `column` count from 0. `text` is the file as edited, saved or not. */
   complete: (path: string, text: string, line: number, column: number) =>
     invoke<Completion[]>("complete", { path, text, line, column }),

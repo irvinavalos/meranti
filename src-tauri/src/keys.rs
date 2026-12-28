@@ -20,16 +20,18 @@ pub enum Kind {
 
 /// A label or key in a file.
 #[derive(Debug, PartialEq)]
-struct Spot {
-    kind: Kind,
-    at: Range<usize>,
+pub struct Spot {
+    pub kind: Kind,
+    pub at: Range<usize>,
     /// Where it is made, not used.
-    defines: bool,
+    pub defines: bool,
 }
 
 static COMMAND: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\\([A-Za-z]*label|[A-Za-z]*ref(?:range|s)?|(?:[A-Za-z]*)[Cc]ite[A-Za-z]*|bibitem)(?:\*|\b)").unwrap()
 });
+/// Named alike, but their arguments are links, text or styles.
+const NO_KEYS: [&str; 7] = ["href", "makelabel", "citestyle", "setcitestyle", "citetext", "defcitealias", "citereset"];
 /// As in the options of a listing.
 static LABEL_OPTION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\[,\s]label\s*=\s*(?:\{([^{}]*)\}|([^,\]{}\s]+))").unwrap());
 static ENTRY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@([A-Za-z]+)\s*[{(]\s*([^\s,{}()]+)\s*,").unwrap());
@@ -70,12 +72,11 @@ fn in_tex(text: &str) -> Vec<Spot> {
     let mut found = vec![];
     for m in COMMAND.captures_iter(text) {
         let name = &m[1];
-        // Whose arguments are a link and the text for it.
-        if name == "href" {
+        if NO_KEYS.contains(&name) {
             continue;
         }
         let kind = if name.to_lowercase().contains("cite") || name == "bibitem" { Kind::Cite } else { Kind::Label };
-        let defines = name == "label" || name == "bibitem";
+        let defines = name.ends_with("label") || name == "bibitem";
         let mut at = m.get(0).unwrap().end();
         // Only \cites, \crefrange and the like take several.
         let mut arguments = if name.ends_with("cites") || name.ends_with("range") { 9 } else { 1 };
@@ -111,7 +112,7 @@ fn in_bib(text: &str) -> Vec<Spot> {
     found
 }
 
-fn spots(path: &str, text: &str) -> Vec<Spot> {
+pub fn spots(path: &str, text: &str) -> Vec<Spot> {
     let ending = path.rsplit('.').next().unwrap_or_default().to_lowercase();
     match ending.as_str() {
         "bib" => in_bib(text),

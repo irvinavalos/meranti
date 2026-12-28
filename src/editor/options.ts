@@ -41,6 +41,8 @@ export const CHOICES = {
   linkEnds: [false, true],
   /** Marks misspelled words; in which language is chosen elsewhere. */
   spelling: [false, true],
+  /** Marks references to nothing, and labels that aren't used. */
+  references: [false, true],
   /** Saving without being asked, and without compiling; a pause includes leaving. */
   autosave: ["off", "pause", "leave"],
   /** These happen when the user saves, not when Underleaf does it by itself. */

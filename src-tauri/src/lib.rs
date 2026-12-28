@@ -7,6 +7,7 @@ mod images;
 mod keys;
 mod lsp;
 mod project;
+mod references;
 mod search;
 mod spell;
 mod unsaved;
@@ -114,6 +115,7 @@ pub fn run() {
             search::search,
             search::replace_all,
             keys::rename_key,
+            references::check_references,
             images::add_image,
             dropped::read_dropped,
             unsaved::lost_text,

@@ -159,6 +159,8 @@ function EditorSettings({ options, onOption, spell, look, vim, onVim }: Pick<Pro
       </Setting>
       <WordList label="My words" words={spell.words.personal} onRemove={(w) => spell.remove(w, false)} />
       <WordList label="This project's words" words={spell.words.project} onRemove={(w) => spell.remove(w, true)} />
+      <h2>References</h2>
+      {toggle("references", "Check references", "Marks those to labels and entries that don't exist, and fades labels nothing refers to")}
       <h2>Saving</h2>
       {choice("autosave", "Save by itself", "Without compiling. A file that also changed outside Underleaf is never replaced without asking.")}
       <h2>When you save</h2>

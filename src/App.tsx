@@ -19,6 +19,7 @@ import { changeMarks, compareWith } from "./editor/changes";
 import { showProblems as markProblems } from "./editor/problems";
 import { readOptions, setOptions, tidy, type EditorOptions } from "./editor/options";
 import { cursorPlace, placeOf } from "./editor/place";
+import { references, setReferences } from "./editor/references";
 import { misspelledAt, spelling, type Misspelled } from "./editor/spelling";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
@@ -350,6 +351,7 @@ export default function App() {
             (to) => (to ? void goTo.current(to) : setMessage("There is nothing to go to from here.")),
           ),
           IS_LATEX.test(path) ? takesPictures((files) => void addPictures.current(files)) : [],
+          IS_LATEX.test(path) ? references : [],
           IS_LATEX.test(path) ? spelling((word) => askSpelling.current(word)) : [],
           changeMarks(() => activeRef.current && void showChanges.current({ path: activeRef.current })),
         ],
@@ -1112,6 +1114,11 @@ export default function App() {
   const editedTexts = () =>
     Object.fromEntries([...buffers.current.keys()].filter(isDirty).map((path) => [path, docText(stateOf(path)!)]));
 
+  // Also after other files changed, which is when there is a new tree.
+  useEffect(() => {
+    setReferences(options.references ? async () => (activeRef.current ? api.checkReferences(activeRef.current, editedTexts()) : []) : null);
+  }, [options.references, tree]);
+
   /** Of the document, as it is in the editor. */
   const countAll = async () => {
     const main = settings?.main ?? project?.mainFile;
@@ -1304,6 +1311,7 @@ export default function App() {
       { label: "Editor: Line numbers", on: options.numbers !== "off", run: () => setOption({ numbers: options.numbers === "off" ? "on" : "off" }) },
       { label: "Editor: Wrap long lines", on: options.wrap, run: () => setOption({ wrap: !options.wrap }) },
       { label: "Editor: Check spelling", on: options.spelling, run: () => setOption({ spelling: !options.spelling }) },
+      { label: "Editor: Check references", on: options.references, run: () => setOption({ references: !options.references }) },
       { label: "Editor: Show spaces and tabs", on: options.spaces === "all", run: () => setOption({ spaces: options.spaces === "all" ? "none" : "all" }) },
       { label: "Editor: Minimap", on: options.minimap, run: () => setOption({ minimap: !options.minimap }) },
       { label: "Editor: Indentation guides", on: options.guides, run: () => setOption({ guides: !options.guides }) },

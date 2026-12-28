@@ -44,6 +44,11 @@ pub struct Hit {
     pub new: Option<String>,
 }
 
+/// How long a text is in the editor, which counts every line break as one.
+pub fn units(text: &str) -> usize {
+    text.encode_utf16().count() - text.matches("\r\n").count()
+}
+
 /// A match the user doesn't want replaced.
 #[derive(Deserialize, PartialEq, Eq, Hash)]
 pub struct Place {
@@ -67,8 +72,6 @@ impl FileChange {
     pub fn new(path: &str, old: &str, spots: &[(std::ops::Range<usize>, String)]) -> Option<FileChange> {
         let (mut new, mut edits) = (String::with_capacity(old.len()), vec![]);
         let (mut byte, mut unit) = (0, 0);
-        // The editor counts every line break as one.
-        let units = |text: &str| text.encode_utf16().count() - text.matches("\r\n").count();
         for (range, insert) in spots {
             new.push_str(&old[byte..range.start]);
             new.push_str(insert);
