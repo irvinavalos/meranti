@@ -23,6 +23,7 @@ pub fn run() {
             compile::get_settings,
             compile::set_settings,
             lsp::complete,
+            lsp::outline,
             lsp::release_text,
             synctex::source_to_pdf,
             synctex::pdf_to_source,

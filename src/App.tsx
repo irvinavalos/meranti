@@ -3,18 +3,20 @@ import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
-import { api, type CompileResult, type Diagnostic, type Engine, type Entry, type PdfSpot, type ProjectInfo, type Settings } from "./api";
+import { api, type CompileResult, type Diagnostic, type Engine, type Entry, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { Divider } from "./Divider";
 import { showProblems as markProblems } from "./editor/problems";
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
 import { DEFAULT_SIZES, MIN_SIDE, fitPanes, isSizes } from "./layout";
+import { Outline } from "./Outline";
 import { PdfPane } from "./pdf/PdfPane";
 import { isBoolean, isSide, usePref, type Side } from "./prefs";
 import { ProblemsPanel } from "./ProblemsPanel";
 
 /** How long typing must pause before a live compile. */
 const LIVE_DELAY = 800;
+const OUTLINE_DELAY = 400;
 
 interface Buffer {
   state: EditorState;
@@ -35,6 +37,9 @@ export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [compiling, setCompiling] = useState(false);
   const [result, setResult] = useState<CompileResult | null>(null);
+  /** Null while a newly shown file is being read. */
+  const [outline, setOutline] = useState<OutlineItem[] | null>(null);
+  const [showOutline, setShowOutline] = usePref("outline", true, isBoolean);
   const [showProblems, setShowProblems] = useState(false);
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
@@ -88,12 +93,29 @@ export default function App() {
     return run;
   }, []);
 
+  const outlineTimer = useRef(0);
+  const refreshOutline = useCallback((delay = 0) => {
+    clearTimeout(outlineTimer.current);
+    outlineTimer.current = window.setTimeout(async () => {
+      const path = activeRef.current;
+      const state = path && stateOf(path);
+      if (!state || !/\.(tex|ltx|bib)$/i.test(path)) return setOutline([]);
+      try {
+        const items = await api.outline(path, docText(state));
+        if (path === activeRef.current) setOutline(items);
+      } catch (e) {
+        console.error(e); // A stale outline is better than an interruption.
+      }
+    }, delay);
+  }, [stateOf]);
+
   const onEdit = useCallback(() => {
     refreshDirty();
+    refreshOutline(OUTLINE_DELAY);
     if (!liveRef.current) return;
     clearTimeout(liveTimer.current);
     liveTimer.current = window.setTimeout(() => void liveCompile.current(), LIVE_DELAY);
-  }, [refreshDirty]);
+  }, [refreshDirty, refreshOutline]);
 
   const makeState = useCallback(
     (path: string, text: string) => {
@@ -121,14 +143,16 @@ export default function App() {
     if (!v) return;
     const prev = activeRef.current && buffers.current.get(activeRef.current);
     if (prev) prev.state = v.state;
+    if (path !== activeRef.current) setOutline(null);
     activeRef.current = path;
     setActive(path);
+    refreshOutline();
     const next = path && buffers.current.get(path);
     if (next) {
       v.setState(next.state);
       v.focus();
     }
-  }, []);
+  }, [refreshOutline]);
 
   const openFile = useCallback(
     async (path: string) => {
@@ -399,7 +423,10 @@ export default function App() {
           buf.state = next.update({ selection: { anchor } }).state;
           buf.saved = disk;
           void api.releaseText(path).catch(console.error);
-          if (path === activeRef.current) view.current?.setState(buf.state);
+          if (path === activeRef.current) {
+            view.current?.setState(buf.state);
+            refreshOutline();
+          }
         });
       }
       // Compiled PDFs are loaded when the build finishes, not half-written.
@@ -412,7 +439,7 @@ export default function App() {
     } catch (e) {
       fail(e);
     }
-  }, [fail, makeState, queued, refreshDirty, stateOf]);
+  }, [fail, makeState, queued, refreshDirty, refreshOutline, stateOf]);
 
   useEffect(() => {
     const v = new EditorView({ parent: host.current! });
@@ -484,6 +511,14 @@ export default function App() {
           <button onClick={pickProject}>Open…</button>
         </div>
         <FileTree entries={tree} active={active} dirty={dirty} onOpen={openFile} />
+        {active && (
+          <Outline
+            items={outline}
+            open={showOutline}
+            onToggle={() => setShowOutline(!showOutline)}
+            onJump={(line) => void jumpTo({ file: active, line })}
+          />
+        )}
       </nav>
       <main className="center">
         <div className="bar tabs">

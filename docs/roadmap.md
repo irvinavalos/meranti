@@ -4,8 +4,8 @@
 - [x] 1. Skeleton: open folder, edit, save, PDF rendering
 - [x] 2. Compile and preview: both engines, problems panel, engine switch
 - [x] 2.5 Preview layout and live compile
-- [ ] **3. LaTeX smarts (next)**
-- [ ] 4. Everyday git
+- [x] 3. LaTeX smarts
+- [ ] **4. Everyday git (next)**
 - [ ] 5. 3-way merge view
 - [ ] 6. Polish and packaging
 
@@ -19,7 +19,7 @@ Not built: creating/renaming/deleting files in the UI (`create_file` exists in R
 
 ## 3. LaTeX smarts
 - [x] texlab, bundled and relayed by Rust (`src-tauri/src/lsp.rs`): completion for commands, citations, labels.
-- [ ] Outline of the open file, from texlab.
+- [x] Outline of the open file, from texlab. Later: one outline across `\include`d files.
 - [x] Show compile diagnostics inline in the editor.
 - [x] Source/PDF jumping both ways. Parse `.synctex.gz` in Rust (`src-tauri/src/synctex.rs`), no `synctex` command. Both engines already write it.
 

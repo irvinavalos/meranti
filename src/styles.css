@@ -87,7 +87,12 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 }
 .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.tree { overflow: auto; padding: 6px 0; }
+.tree { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; }
+.outline { flex: none; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--border); }
+.outline.open { flex: 1; }
+.outline > .row { flex: none; height: 32px; padding: 0 10px; }
+.outline-items { flex: 1; min-height: 0; overflow: auto; padding-bottom: 6px; }
+.outline .hint { margin: 0; padding: 2px 24px; }
 .row { display: flex; align-items: center; width: 100%; border-radius: 0; text-align: left; white-space: nowrap; }
 .row.active { background: var(--selection); }
 .twisty { width: 14px; flex: none; color: var(--faint); }

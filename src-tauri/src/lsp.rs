@@ -32,6 +32,17 @@ pub struct Completion {
     pub from: u32,
 }
 
+/// A heading, figure, theorem or the like.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct OutlineItem {
+    pub name: String,
+    /// Its label, if it has one.
+    pub detail: Option<String>,
+    /// Counted from 1.
+    pub line: u32,
+    pub children: Vec<OutlineItem>,
+}
+
 #[derive(Default)]
 pub struct LspState(Mutex<Slot>);
 
@@ -257,6 +268,32 @@ fn completions(answer: &Value) -> Vec<Completion> {
     items.into_iter().flatten().filter_map(read).collect()
 }
 
+/// Keep what helps to find your way; what is inside a dropped item moves up.
+fn outline_items(symbols: &Value) -> Vec<OutlineItem> {
+    // LSP symbol kinds, as texlab uses them.
+    const BIB_FIELD: u64 = 8;
+    const LIST: u64 = 10;
+    const EQUATION: u64 = 14;
+    const LIST_ITEM: u64 = 22;
+    let mut out = vec![];
+    for s in symbols.as_array().into_iter().flatten() {
+        let children = outline_items(&s["children"]);
+        let detail = s["detail"].as_str().filter(|d| !d.is_empty()).map(String::from);
+        let kind = s["kind"].as_u64().unwrap_or(0);
+        if [BIB_FIELD, LIST, LIST_ITEM].contains(&kind) || (kind == EQUATION && detail.is_none()) {
+            out.extend(children);
+            continue;
+        }
+        out.push(OutlineItem {
+            name: s["name"].as_str().unwrap_or("").to_string(),
+            detail,
+            line: s["range"]["start"]["line"].as_u64().unwrap_or(0) as u32 + 1,
+            children,
+        });
+    }
+    out
+}
+
 fn program(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app.path().resource_dir().map_err(|e| e.to_string())?.join("binaries/texlab"))
 }
@@ -275,6 +312,18 @@ pub fn complete(
     let at = json!({"position": {"line": line, "character": column}});
     let answer = lsp.ask(&program(&app)?, &project.root()?, &path, &text, "textDocument/completion", at)?;
     Ok(completions(&answer))
+}
+
+#[tauri::command(async)]
+pub fn outline(
+    app: AppHandle,
+    project: State<'_, ProjectState>,
+    lsp: State<'_, LspState>,
+    path: String,
+    text: String,
+) -> Result<Vec<OutlineItem>, String> {
+    let symbols = lsp.ask(&program(&app)?, &project.root()?, &path, &text, "textDocument/documentSymbol", json!({}))?;
+    Ok(outline_items(&symbols))
 }
 
 #[tauri::command(async)]
@@ -345,6 +394,23 @@ mod tests {
         assert!(has(&refs, "sec:first") && !has(&refs, "sec:unsaved"));
 
         assert!(lsp.ask(&texlab(), &root, "../x.tex", "", "textDocument/completion", json!({})).is_err());
+    }
+
+    #[test]
+    #[ignore]
+    fn outlines_a_file() {
+        let (_d, root) = project(&[("main.tex", MAIN)]);
+        let text = "\\section{One}\\label{s}\n\\begin{itemize}\\item a \\begin{figure}\\caption{F}\\end{figure}\\end{itemize}\n\\subsection{Two}\n\\begin{equation}a\\end{equation}\n\\begin{equation}\\label{e}\\end{equation}\n";
+        let symbols = LspState::default().ask(&texlab(), &root, "main.tex", text, "textDocument/documentSymbol", json!({}));
+        let item = |name: &str, detail: Option<&str>, line, children| OutlineItem {
+            name: name.into(),
+            detail: detail.map(String::from),
+            line,
+            children,
+        };
+        let two = item("Two", None, 3, vec![item("Equation", Some("e"), 5, vec![])]);
+        let expected = vec![item("One", Some("s"), 1, vec![item("Figure: F", None, 2, vec![]), two])];
+        assert_eq!(outline_items(&symbols.unwrap()), expected);
     }
 
     #[test]

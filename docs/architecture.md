@@ -10,7 +10,7 @@ Rust owns files, processes and (later) git. The UI holds editor state and calls 
 | `src/editor/complete.ts` | When to suggest, ranking, inserting; texlab does the matching |
 | `src/editor/problems.ts` | Compile problems as marks on editor lines |
 | `src/pdf/PdfPane.tsx` | PDF.js viewer: lazy pages, fit width, zoom |
-| `src/ProblemsPanel.tsx`, `src/FileTree.tsx` | Presentational |
+| `src/ProblemsPanel.tsx`, `src/FileTree.tsx`, `src/Outline.tsx` | Presentational |
 | `src/layout.ts`, `src/Divider.tsx` | Pane sizes that fit the window; the draggable line between panes |
 | `src/prefs.ts` | Layout choices kept per computer in `localStorage`, not in the project |
 | `src-tauri/src/lib.rs` | Command registration and managed state |

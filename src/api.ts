@@ -60,6 +60,14 @@ export interface Completion {
   from: number;
 }
 
+export interface OutlineItem {
+  name: string;
+  /** Its label, if it has one. */
+  detail: string | null;
+  line: number;
+  children: OutlineItem[];
+}
+
 export const api = {
   compile: () => invoke<CompileResult>("compile"),
   cancelCompile: () => invoke<void>("cancel_compile"),
@@ -73,7 +81,8 @@ export const api = {
   /** `line` and `column` count from 0. `text` is the file as edited, saved or not. */
   complete: (path: string, text: string, line: number, column: number) =>
     invoke<Completion[]>("complete", { path, text, line, column }),
-  /** Forget edited text passed to `complete`; the file on disk counts again. */
+  outline: (path: string, text: string) => invoke<OutlineItem[]>("outline", { path, text }),
+  /** Forget edited text passed to `complete` or `outline`; the file on disk counts again. */
   releaseText: (path: string) => invoke<void>("release_text", { path }),
   startupProject: () => invoke<string | null>("startup_project"),
   openProject: (path: string) => invoke<ProjectInfo>("open_project", { path }),
