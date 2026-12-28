@@ -1,0 +1,123 @@
+note: "version 2" Tectonic command-line interface activated
+note: Running TeX ...
+error: main.tex:5: Undefined control sequence
+error: main.tex:5: Missing $ inserted
+error: main.tex:5: Undefined control sequence
+error: main.tex:5: Undefined control sequence
+error: parts/one:2: Undefined control sequence
+error: parts/one:2: Misplaced alignment tab character &
+error: parts/one:3: LaTeX Error: Can be used only in preamble.
+
+See the LaTeX manual or LaTeX Companion for explanation.
+Type  H <return>  for immediate help
+error: parts/one:4: LaTeX Error: Command \bad already defined.
+               Or name \end... illegal, see p.192 of the manual.
+
+See the LaTeX manual or LaTeX Companion for explanation.
+Type  H <return>  for immediate help
+error: main.tex:7: LaTeX Error: Environment solution undefined.
+
+See the LaTeX manual or LaTeX Companion for explanation.
+Type  H <return>  for immediate help
+error: main.tex:7: LaTeX Error: \begin{document} ended by \end{solution}.
+
+See the LaTeX manual or LaTeX Companion for explanation.
+Type  H <return>  for immediate help
+error: main.tex:8: Missing $ inserted
+error: !File ended while scanning use of \frac 
+error: !Emergency stop
+*** (job aborted, no legal \end found)
+note: Writing `out/main.log` (7.80859375 KiB)
+error: something bad happened inside XeTeX; its output follows:
+
+===============================================================================
+(main.tex
+LaTeX2e <2021-11-15> patch level 1
+L3 programming layer <2022-02-24> (article.cls
+Document Class: article 2021/10/04 v1.4n Standard LaTeX document class
+(size10.clo)) (amsmath.sty
+For additional information on amsmath, use the `?' option.
+(amstext.sty (amsgen.sty)) (amsbsy.sty) (amsopn.sty)) (l3backend-xetex.def)
+No file main.aux.
+(ts1cmr.fd)
+! Undefined control sequence.
+\bad ->x \nosuch 
+                 y
+l.5 \bad
+         and \lambda \nope and \nope
+! Missing $ inserted.
+<inserted text> 
+                $
+l.5 \bad and \lambda
+                     \nope and \nope
+! Undefined control sequence.
+l.5 \bad and \lambda \nope
+                           and \nope
+! Undefined control sequence.
+l.5 \bad and \lambda \nope and \nope
+                                    
+(parts/one
+! Undefined control sequence.
+l.2 \foo
+        {a} & b
+! Misplaced alignment tab character &.
+l.2 \foo{a} &
+              b
+
+! LaTeX Error: Can be used only in preamble.
+
+See the LaTeX manual or LaTeX Companion for explanation.
+Type  H <return>  for immediate help.
+ ...                                              
+                                                  
+l.3 \usepackage
+               {x}
+
+! LaTeX Error: Command \bad already defined.
+               Or name \end... illegal, see p.192 of the manual.
+
+See the LaTeX manual or LaTeX Companion for explanation.
+Type  H <return>  for immediate help.
+ ...                                              
+                                                  
+l.4 \newcommand{\bad}{}
+                       
+)
+
+! LaTeX Error: Environment solution undefined.
+
+See the LaTeX manual or LaTeX Companion for explanation.
+Type  H <return>  for immediate help.
+ ...                                              
+                                                  
+l.7 \begin{solution}
+                     x \end{solution}
+
+! LaTeX Error: \begin{document} ended by \end{solution}.
+
+See the LaTeX manual or LaTeX Companion for explanation.
+Type  H <return>  for immediate help.
+ ...                                              
+                                                  
+l.7 \begin{solution} x \end{solution}
+                                     
+! Missing $ inserted.
+<inserted text> 
+                $
+l.8 a_
+      1 and $\frac{1}{2$
+)
+Runaway argument?
+{2$ \begin {align} a & b \\ \end {align} \begin {itemize} x \end {ite\ETC.
+! File ended while scanning use of \frac .
+<inserted text> 
+                \par 
+<*> 
+    
+! Emergency stop
+*** (job aborted, no legal \end found)
+No pages of output.
+Transcript written on main.log.
+===============================================================================
+error: the XeTeX engine had an unrecoverable error
+caused by: *** (job aborted, no legal \end found)

@@ -126,6 +126,7 @@ From a walk through a week of homework, looking for what gets in the way.
 - [x] Tab knows maths from prose: a formula from Underleaf's sets gets its dollar signs, and words such as “and” or “empty” stay words. Snippets work inside a solution or proof without losing the place.
 - [x] Enter after an `\item` starts the next one; on an empty one it ends the list. Shift+Enter makes a plain line.
 - [x] A folder with several documents: the open one is compiled, or the one that the open file belongs to. Each keeps its own PDF, problems and place. The file menu can fix one with “Always compile this file”.
+- [x] Errors name the unknown command, and the common ones say in a sentence what to do, with the package if Underleaf knows it.
 - [x] Saving the PDF as a file (Ctrl+Shift+S), compiled anew if it is behind the text, with a warning about errors and question marks.
 
 Later, not started; ask before beginning:

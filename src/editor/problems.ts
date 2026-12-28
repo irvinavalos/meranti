@@ -1,6 +1,7 @@
 import { type Diagnostic as Mark, setDiagnostics } from "@codemirror/lint";
 import type { EditorState, Text, TransactionSpec } from "@codemirror/state";
 import type { Diagnostic } from "../api";
+import { explain } from "../explain";
 
 /** Editor marks for the compile problems in one file. Layout remarks stay in the panel. */
 export function marksFor(doc: Text, path: string, problems: readonly Diagnostic[]): Mark[] {
@@ -14,7 +15,7 @@ export function marksFor(doc: Text, path: string, problems: readonly Diagnostic[
       from: line.from + (indent === line.length ? 0 : indent),
       to: line.to,
       severity: d.severity,
-      message: d.message,
+      message: [d.message, d.severity === "error" && explain(d.message)].filter(Boolean).join("\n"),
     });
   }
   return marks;

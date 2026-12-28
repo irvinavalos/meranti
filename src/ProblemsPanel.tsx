@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { CompileResult, Diagnostic } from "./api";
+import { explain } from "./explain";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -45,6 +46,7 @@ export function ProblemsPanel({ result, onJump, onClose, onSettings, onDownloadP
                 <span className="grow" title={d.message}>{d.message}</span>
                 {d.file && <span className="where">{d.file}{d.line ? `:${d.line}` : ""}</span>}
               </button>
+              {d.severity === "error" && explain(d.message) && <p className="why">{explain(d.message)}</p>}
             </li>
           ))}
           {!result.hint && result.diagnostics.length === 0 && <li className="hint">No problems found.</li>}

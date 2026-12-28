@@ -435,6 +435,7 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 .problems pre .link { display: inline; height: auto; margin: 0; padding: 0; font: inherit; }
 .problems pre .said { color: var(--faint); white-space: pre-wrap; }
 .problems .row { gap: 8px; }
+.problems .why { margin: 0; padding: 0 10px 6px 34px; font-size: 12px; color: var(--muted); -webkit-user-select: text; user-select: text; }
 .problems .where { font-size: 12px; }
 .mark { flex: none; width: 16px; text-align: center; color: var(--faint); }
 .mark.error, .note.error { color: var(--error); }

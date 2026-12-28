@@ -150,7 +150,7 @@ impl Engine for Tectonic {
     }
 
     fn diagnostics(&self, stderr: &str, tex_log: &str) -> Vec<Diagnostic> {
-        let mut d = log::parse_tectonic(stderr);
+        let mut d = log::parse_tectonic(stderr, tex_log);
         d.extend(log::parse_tex_log(tex_log, false));
         d
     }

@@ -35,6 +35,24 @@ re!(WARNING, r"^(?:LaTeX|Package|Class)(?: (\S+))? (?:Font )?Warning: (.*)$");
 re!(INPUT_LINE, r" on input line (\d+)");
 re!(BOX, r"^(?:Over|Under)full \\[hv]box .*?(?: at lines? (\d+)(?:--\d+)?)?$");
 re!(CONTEXT_LINE, r"^l\.(\d+) ");
+re!(LAST_COMMAND, r"\\(?:[A-Za-z@]+|[^A-Za-z@\s])\s*$");
+
+const UNDEFINED: &str = "Undefined control sequence";
+
+/// The message with the command it is about, which TeX has at the end of the
+/// first line it shows after it.
+fn named(message: &str, next: Option<&&str>) -> String {
+    let command = next.filter(|_| message.starts_with(UNDEFINED)).and_then(|l| LAST_COMMAND.find(l));
+    command.map_or_else(|| message.to_string(), |c| format!("{UNDEFINED} {}", c.as_str().trim()))
+}
+
+/// The undefined commands in a log, in order, with their lines.
+fn undefined(log: &str) -> Vec<(u32, String)> {
+    let lines: Vec<&str> = log.lines().collect();
+    let context = |at: usize| lines[at..].iter().take(12).find_map(|l| CONTEXT_LINE.captures(l)).and_then(|c| c[1].parse().ok());
+    let found = lines.iter().enumerate().filter(|(_, l)| l.strip_prefix("! ").is_some_and(|m| m.starts_with(UNDEFINED)));
+    found.filter_map(|(i, _)| Some((context(i + 1)?, named(UNDEFINED, lines.get(i + 1))))).collect()
+}
 
 fn push(out: &mut Vec<Diagnostic>, d: Diagnostic) {
     if !out.contains(&d) {
@@ -120,7 +138,7 @@ pub fn parse_tex_log(log: &str, include_errors: bool) -> Vec<Diagnostic> {
                             severity: Severity::Error,
                             file: Some(c[1].trim_start_matches("./").to_string()),
                             line: c[2].parse().ok(),
-                            message: c[3].to_string(),
+                            message: named(&c[3], lines.get(i)),
                         },
                     );
                 }
@@ -139,7 +157,7 @@ pub fn parse_tex_log(log: &str, include_errors: bool) -> Vec<Diagnostic> {
                             severity: Severity::Error,
                             file: current,
                             line: line_no,
-                            message: message.to_string(),
+                            message: named(message, lines.get(i)),
                         },
                     );
                 }
@@ -158,13 +176,17 @@ fn is_chatter(message: &str) -> bool {
 }
 
 /// Parse Tectonic's stderr. Only the last TeX pass counts, since earlier
-/// passes repeat the same errors.
-pub fn parse_tectonic(stderr: &str) -> Vec<Diagnostic> {
+/// passes repeat the same errors. The log, which is of that pass, has the
+/// names of undefined commands.
+pub fn parse_tectonic(stderr: &str, log: &str) -> Vec<Diagnostic> {
     let mut out = vec![];
+    let all = undefined(log);
+    let mut names = all.iter();
     let mut lines = stderr.lines().peekable();
     while let Some(line) = lines.next() {
         if line.starts_with("note: Rerunning TeX") {
             out.clear();
+            names = all.iter();
         }
         let Some(c) = TECTONIC.captures(line) else { continue };
         let mut message = c[4].trim_start_matches("! ").to_string();
@@ -184,6 +206,13 @@ pub fn parse_tectonic(stderr: &str) -> Vec<Diagnostic> {
         {
             continue;
         }
+        let line: Option<u32> = c.get(3).and_then(|m| m.as_str().parse().ok());
+        if message == UNDEFINED
+            && let Some((_, name)) = names.clone().next().filter(|(l, _)| Some(*l) == line)
+        {
+            names.next();
+            message = name.clone();
+        }
         let severity = match &c[1] {
             "error" => Severity::Error,
             _ if message.starts_with("Overfull") || message.starts_with("Underfull") => Severity::Info,
@@ -194,7 +223,7 @@ pub fn parse_tectonic(stderr: &str) -> Vec<Diagnostic> {
             Diagnostic {
                 severity,
                 file: c.get(2).map(|m| m.as_str().trim_start_matches("./").to_string()),
-                line: c.get(3).and_then(|m| m.as_str().parse().ok()),
+                line,
                 message,
             },
         );
@@ -221,16 +250,27 @@ mod tests {
 
     #[test]
     fn tectonic_output_reports_each_error_once() {
-        let d = parse_tectonic(include_str!("testdata/tectonic.stderr"));
+        let d = parse_tectonic(include_str!("testdata/tectonic.stderr"), "");
         assert_eq!(d.len(), 2, "{d:?}");
         assert_eq!((d[0].file.as_deref(), d[0].line), (Some("main.tex"), Some(4)));
         assert_eq!(d[0].message, "Undefined control sequence");
     }
 
     #[test]
+    fn undefined_commands_have_their_names() {
+        let d = parse_tectonic(include_str!("testdata/mistakes.stderr"), include_str!("testdata/mistakes.log"));
+        let found: Vec<_> = d.iter().filter_map(|d| Some((d.file.as_deref()?, d.line?, d.message.strip_prefix("Undefined control sequence ")?))).collect();
+        // One inside of a macro, two on a line, and one in another file.
+        assert_eq!(found, [("main.tex", 5, r"\nosuch"), ("main.tex", 5, r"\nope"), ("parts/one", 2, r"\foo")]);
+        let d = parse_tex_log(include_str!("testdata/latexmk.log"), true);
+        assert!(d.iter().any(|d| d.message.starts_with(r"Undefined control sequence \")), "{d:?}");
+    }
+
+    #[test]
     fn tectonic_fatal_error_gives_its_cause() {
         let d = parse_tectonic(
             "error: something bad happened inside xdvipdfmx; its output follows:\n\n===\nerror: the xdvipdfmx engine had an unrecoverable error\ncaused by: pdf: image inclusion failed for \"a.eps\" (page=1).\n",
+            "",
         );
         assert_eq!(d.len(), 1, "{d:?}");
         assert_eq!(d[0].message, "pdf: image inclusion failed for \"a.eps\" (page=1).");
@@ -240,6 +280,7 @@ mod tests {
     fn tectonic_warnings_without_the_chatter() {
         let d = parse_tectonic(
             "warning: main.tex:3: Requested font \"cmr6\" at 5.0pt\nwarning: main.tex:3:  -> cmr6\nwarning: a.sty:11: \nInvalid UTF-8 byte or sequence at line 11 replaced by U+FFFD.\nwarning: a.sty:12: \nnote: Writing `x`\n",
+            "",
         );
         assert_eq!(d.len(), 1, "{d:?}");
         assert_eq!((d[0].file.as_deref(), d[0].line), (Some("a.sty"), Some(11)));

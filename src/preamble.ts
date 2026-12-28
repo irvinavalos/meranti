@@ -81,6 +81,11 @@ export function needsOf(text: string): Need[] {
   ];
 }
 
+/** The packages that have a command such as \\binom, or \\begin{…} for an environment, and what defines one of the usual environments. */
+export function sourceOf(use: string): string | null {
+  return needsOf(`${use}{`).at(-1)?.line ?? needsOf(use).at(-1)?.line ?? null;
+}
+
 /** With comments as spaces, so that places stay the same. */
 const live = (text: string) => text.replace(/(^|[^\\])((?:\\\\)*)(%.*)/g, (_, a: string, b: string, c: string) => a + b + " ".repeat(c.length));
 
