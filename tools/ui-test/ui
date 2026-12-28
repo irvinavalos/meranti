@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Drive the real app in an invisible sway session (1400x900), away from the
+# user's screen. Needs sway, grim and a debug build of the app.
+#   ui start <project>   start (stops an earlier session first)
+#   ui do <actions...>   mouse/keyboard, chained; see vinput/src/main.rs
+#                        e.g. ui do click 60 58 type 'hi' key ctrl+s sleep 500
+#   ui shot <file.png>   screenshot
+#   ui log               the app's stdout/stderr
+#   ui stop
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+app="$here/../../src-tauri/target/debug/underleaf"
+st="$XDG_RUNTIME_DIR/underleaf-ui-test"
+
+stop() {
+  for p in app sway; do
+    [ -f "$st/$p.pid" ] && kill "$(cat "$st/$p.pid")" 2>/dev/null || true
+  done
+  rm -rf "$st"
+}
+
+case "${1:-}" in
+  start)
+    project=$(realpath "$2")
+    stop; mkdir -p "$st"
+    printf 'output HEADLESS-1 resolution 1400x900\ndefault_border none\nexec sh -c "echo $WAYLAND_DISPLAY > %s/display"\n' "$st" > "$st/sway.cfg"
+    env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
+      WLR_RENDERER=pixman setsid sway -c "$st/sway.cfg" >"$st/sway.log" 2>&1 &
+    echo $! > "$st/sway.pid"
+    for _ in $(seq 50); do [ -s "$st/display" ] && break; sleep 0.1; done
+    # Own data folder, so tests never touch the user's app settings.
+    env -u DISPLAY WAYLAND_DISPLAY="$(cat "$st/display")" GDK_BACKEND=wayland \
+      XDG_DATA_HOME="$st/data" XDG_CONFIG_HOME="$st/config" \
+      setsid "$app" "$project" >"$st/app.log" 2>&1 &
+    echo $! > "$st/app.pid"
+    ;;
+  do)
+    shift
+    cargo build -q --manifest-path "$here/vinput/Cargo.toml"
+    WAYLAND_DISPLAY="$(cat "$st/display")" "$here/vinput/target/debug/vinput" "$@"
+    ;;
+  shot) WAYLAND_DISPLAY="$(cat "$st/display")" grim "$2" ;;
+  log) cat "$st/app.log" ;;
+  stop) stop ;;
+  *) sed -n '2,10p' "$0"; exit 1 ;;
+esac
