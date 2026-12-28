@@ -1,5 +1,5 @@
 import { Compartment, type Extension, type StateEffect } from "@codemirror/state";
-import { ViewPlugin } from "@codemirror/view";
+import { EditorView, ViewPlugin } from "@codemirror/view";
 import { Vim, getCM, vim } from "@replit/codemirror-vim";
 import { VIM_KEYS, comboOf } from "../shortcuts";
 import { vimStatus } from "./place";
@@ -38,7 +38,16 @@ const report = ViewPlugin.define((view) => {
   return { destroy: () => events.forEach((e) => cm?.off(e, soon)) };
 });
 
-const extension = (): Extension => (on ? [vim(), report] : []);
+/** Outside of insert mode Tab would still indent, or expand a snippet. */
+const quietTab = EditorView.domEventHandlers({
+  keydown(e, view) {
+    if (e.key !== "Tab" || e.ctrlKey || e.altKey || getCM(view)?.state.vim?.insertMode) return false;
+    e.preventDefault();
+    return true;
+  },
+});
+
+const extension = (): Extension => (on ? [vim(), quietTab, report] : []);
 
 /** Belongs before every other key binding. */
 export const vimKeys = (): Extension => mark.of(extension());
