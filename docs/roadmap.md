@@ -115,6 +115,9 @@ A project folder is the workspace: what is chosen for it is in its `underleaf.to
 
 ## 11. Numbers from scripts
 - [x] A sample whose plots, table and numbers all come from a Python script (`samples/momentum`): conservation of momentum in simulated collisions.
+- [x] Running a script (Python, R, Julia, Octave) with a button or F5: its output below the text, errors that lead to their line, Stop, and a fresh PDF if it changed any files. Never by itself, and only in projects where the user allowed it.
+
+Left out on purpose: cells, a debugger, looking at variables, installing packages.
 
 Later, not started; ask before beginning:
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1, KaTeX and its fonts MIT, spellbook MPL-2.0, ureq MIT or Apache-2.0, tex-fmt MIT, and the dictionaries, each with its licence beside it (German is GPL-2.0 or 3.0, Italian GPL-3.0; the others are freer). Check what is packed inside the binaries before any public release.

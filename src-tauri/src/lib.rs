@@ -9,6 +9,7 @@ mod keys;
 mod lsp;
 mod project;
 mod references;
+mod scripts;
 mod search;
 mod spell;
 mod templates;
@@ -16,6 +17,8 @@ mod unsaved;
 mod synctex;
 
 use std::path::{Path, PathBuf};
+
+use tauri::Manager;
 
 /// The app's id names its data folder: settings and half-resolved merges.
 const OLD_ID: &str = "io.github.underleaf.app";
@@ -61,6 +64,7 @@ pub fn run() {
         .manage(unsaved::UnsavedState::default())
         .manage(project::ProjectState::default())
         .manage(compile::CompileState::default())
+        .manage(scripts::ScriptState::default())
         .manage(compile::packages::PackagesState::default())
         .manage(appearance::ThemeWatch::default())
         .manage(lsp::LspState::default())
@@ -86,6 +90,10 @@ pub fn run() {
             compile::packages::cancel_packages,
             compile::get_settings,
             compile::set_settings,
+            scripts::scripts_allowed,
+            scripts::allow_scripts,
+            scripts::run_script,
+            scripts::stop_script,
             git::git_status,
             git::git_allow_programs,
             git::git_init,
@@ -145,8 +153,14 @@ pub fn run() {
             synctex::source_to_pdf,
             synctex::pdf_to_source,
         ])
-        .run(context)
-        .expect("error while running tauri application");
+        .build(context)
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            // Without a window there is no way to stop it.
+            if let tauri::RunEvent::Exit = event {
+                app.state::<scripts::ScriptState>().finish();
+            }
+        });
 }
 
 #[cfg(test)]

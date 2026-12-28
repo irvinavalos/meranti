@@ -15,7 +15,7 @@ use tauri::{AppHandle, Emitter, State};
 
 /// Folder for build output inside a project. Never shown in the tree.
 pub const BUILD_DIR: &str = ".underleaf";
-const HIDDEN: &[&str] = &[".git", BUILD_DIR, "node_modules"];
+const HIDDEN: &[&str] = &[".git", BUILD_DIR, "node_modules", ".venv", "__pycache__"];
 
 #[derive(Default)]
 pub struct ProjectState(pub Mutex<Option<OpenProject>>);
@@ -95,6 +95,10 @@ pub fn list_dir(dir: &Path, rel: &str) -> Vec<Entry> {
             } else {
                 format!("{rel}/{name}")
             };
+            // A Python environment under any name, with its thousands of files.
+            if e.path().join("pyvenv.cfg").is_file() {
+                return None;
+            }
             // file_type() does not follow symlinks, so link cycles can't recurse.
             let children = e
                 .file_type()
@@ -365,6 +369,19 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
         (dir, root)
+    }
+
+    #[test]
+    fn environments_of_python_are_not_listed() {
+        let (_d, root) = project();
+        for dir in [".venv/lib", "env/lib", "scripts/__pycache__"] {
+            fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        fs::write(root.join("env/pyvenv.cfg"), "").unwrap();
+        fs::write(root.join("scripts/a.py"), "").unwrap();
+        let tree = list_dir(&root, "");
+        assert_eq!(tree.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(), ["scripts"]);
+        assert_eq!(tree[0].children.as_ref().unwrap().len(), 1);
     }
 
     #[test]

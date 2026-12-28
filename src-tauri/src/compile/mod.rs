@@ -335,7 +335,7 @@ fn carried(out: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     found
 }
 
-fn kill_tree(child: &mut Child) {
+pub fn kill_tree(child: &mut Child) {
     // latexmk and tectonic start helpers, so signal the whole group.
     #[cfg(unix)]
     // SAFETY: plain syscall; the child leads its own group and isn't reaped yet.

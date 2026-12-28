@@ -26,6 +26,7 @@ import { completeFrom } from "./complete";
 import { editorKeys, others } from "./keys";
 import { latex, latexTags } from "./latex";
 import { suggests, userOptions } from "./options";
+import { scriptLanguage } from "./scriptLanguage";
 import { expandSnippet, expandSymbol } from "./snippets";
 import { structureOf } from "./structure";
 import { vimKeys } from "./vim";
@@ -208,7 +209,7 @@ export function readOnlySetup(path: string): Extension {
     lineNumbers(),
     drawSelection(),
     EditorView.lineWrapping,
-    isTexFile(path) ? latex : [],
+    isTexFile(path) ? latex : scriptLanguage(path),
     syntaxHighlighting(highlight),
     keymap.of(others(defaultKeymap, searchKeymap)),
     theme,
@@ -227,7 +228,7 @@ export function mergeSetup(path: string): Extension {
     bracketMatching(),
     closeBrackets(),
     EditorView.lineWrapping,
-    isTexFile(path) ? latex : [],
+    isTexFile(path) ? latex : scriptLanguage(path),
     syntaxHighlighting(highlight),
     keymap.of([...closeBracketsKeymap, ...others(defaultKeymap, searchKeymap, historyKeymap), indentWithTab]),
     theme,
@@ -246,6 +247,8 @@ export function createEditorState(path: string, text: string, extra: Extension, 
       isTex ? Prec.highest(keymap.of([{ key: "Tab", run: expandSymbol }])) : [],
       EditorState.lineSeparator.of(lineSeparatorOf(text)),
       lintGutter(),
+      // Before the user's options, for its own indentation.
+      isTex ? [] : scriptLanguage(path),
       userOptions(),
       isTex ? folding : [],
       manyCursors,

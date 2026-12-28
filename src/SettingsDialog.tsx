@@ -1,10 +1,11 @@
-import { useEffect, type ReactNode } from "react";
-import type { Engine, Settings } from "./api";
+import { useEffect, useState, type ReactNode } from "react";
+import { api, type Engine, type Settings } from "./api";
 import { Dialog } from "./Dialog";
 import { CHOICES, type EditorOptions } from "./editor/options";
 import { Icon } from "./Icon";
 import { FontPicker } from "./FontPicker";
 import { EDITOR_SIZES, isCorners, isLineSpacing, isRowSpacing, isSide, isTheme, type Side } from "./prefs";
+import { ALL_LANGUAGES, LANGUAGES, type Programs } from "./scripts";
 import { SnippetSettings } from "./SnippetSettings";
 import { keyOf, tip } from "./shortcuts";
 import { colourOf } from "./themes";
@@ -34,6 +35,8 @@ interface Props {
   texFiles: string[];
   projectName: string | null;
   snippets: Snippets;
+  programs: Programs;
+  onPrograms: (next: Programs) => void;
   onShortcuts: () => void;
   onClose: () => void;
 }
@@ -69,7 +72,7 @@ const NAMES = {
   tabWidth: { 2: "2 columns", 4: "4 columns", 8: "8 columns" },
 } satisfies { [K in keyof EditorOptions]?: Record<EditorOptions[K] & (string | number), string> };
 
-export type Section = "look" | "editor" | "snippets" | "pdf" | "project";
+export type Section = "look" | "editor" | "snippets" | "pdf" | "scripts" | "project";
 
 /** The words the user added, each with a button to take it off the list. */
 function WordList({ label, words, onRemove }: { label: string; words: string[]; onRemove: (word: string) => void }) {
@@ -214,11 +217,43 @@ function ThemeChoice({ look }: { look: Appearance }) {
   );
 }
 
+/** What runs scripts, and whether those of this project may run. */
+function ScriptSettings({ programs, onPrograms, project }: { programs: Programs; onPrograms: (next: Programs) => void; project: string | null }) {
+  const [allowed, setAllowed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (project !== null) api.scriptsAllowed().then(setAllowed, (e) => setError(String(e)));
+  }, [project]);
+  const allow = (next: boolean) => api.allowScripts(next).then(() => setAllowed(next), (e) => setError(String(e)));
+  return (
+    <>
+      <p className="note">
+        Open a script and press {keyOf("runScript") || "Run"}. It runs in the project folder, and the PDF is updated if it changed any files. Underleaf never runs one by itself.
+      </p>
+      {ALL_LANGUAGES.map((l) => (
+        <Setting key={l} label={LANGUAGES[l].name} note={l === "python" ? "A .venv folder in the project goes first, unless you name a program here" : undefined}>
+          <input
+            type="text"
+            spellCheck={false}
+            aria-label={`Program for ${LANGUAGES[l].name}`}
+            placeholder={LANGUAGES[l].program}
+            value={programs[l] ?? ""}
+            onChange={(e) => onPrograms({ ...programs, [l]: e.target.value })}
+          />
+        </Setting>
+      ))}
+      <p className="note">The name of a program, or the path to it, without options.</p>
+      {project !== null && <Toggle label={`Allow the scripts in ${project}`} note="A script can do anything you can do on this computer, so only allow those you trust" on={allowed} onClick={() => void allow(!allowed)} />}
+      {error && <p className="note error" role="alert">{error}</p>}
+    </>
+  );
+}
+
 export function SettingsDialog(p: Props) {
   const { settings, packages, appearance: look } = p;
   useEffect(look.loadFonts, [look.loadFonts]);
   const { progress } = packages;
-  const sections: [Section, string][] = [["look", "Appearance"], ["editor", "Editor"], ["snippets", "Snippets"], ["pdf", "PDF and compiling"]];
+  const sections: [Section, string][] = [["look", "Appearance"], ["editor", "Editor"], ["snippets", "Snippets"], ["pdf", "PDF and compiling"], ["scripts", "Scripts"]];
   if (p.projectName !== null) sections.push(["project", p.projectName]);
   const section = sections.some(([id]) => id === p.section) ? p.section : "look";
   const missing = settings?.main && !p.texFiles.includes(settings.main) ? settings.main : null;
@@ -293,6 +328,7 @@ export function SettingsDialog(p: Props) {
         </button>
       </div>
       </>}
+      {section === "scripts" && <ScriptSettings programs={p.programs} onPrograms={p.onPrograms} project={p.projectName} />}
       {section === "project" && (
         <>
           {settings ? (

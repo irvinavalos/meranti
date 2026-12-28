@@ -4,7 +4,7 @@
 - **Works without an account or a connection.** Anything needing the network says so and offers a way forward.
 - **Works on first launch.** No LaTeX setup.
 - **Your files stay yours.** Plain folders and plain git; no database or proprietary format.
-- **Only LaTeX.** Not a general code editor; leave out features that don't serve writing LaTeX or its git workflow.
+- **Only LaTeX.** Not a general code editor; leave out features that don't serve writing LaTeX or its git workflow. Scripts are there to make a document's numbers and plots: they can be run, not developed in depth.
 - **IntelliJ is the reference for git.** Commit, branch, merge and resolve without a terminal.
 
 ## Interface

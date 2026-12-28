@@ -18,7 +18,7 @@ Offline desktop LaTeX IDE (Tauri 2: Rust + React/TS) with a built-in engine and,
 ## Rules
 - UI calls Rust only through `src/api.ts`. Every path from the UI goes through `project::resolve`.
 - Never lose user text: no overwriting, discarding or force-pushing without in-app confirmation.
-- Opening a project must never run its code (no shell escape, no `.latexmkrc`).
+- Opening or compiling a project must never run its code (no shell escape, no `.latexmkrc`). Its scripts run only on request, after the user allowed them for that project.
 - Run external tools with argument arrays, never a shell string.
 - Colours come from CSS variables: themes in `src/themes.ts` set them for light and dark, `src/styles.css` derives the rest.
 - Stay on Tauri 2.x. Bundled biber stays at 2.17.

@@ -54,6 +54,8 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/editor/figure.ts`, `src-tauri/src/images.rs`, `src-tauri/src/dropped.rs` | Pictures pasted or dropped in: the figure to write, saving the file without replacing any, and reading what was dropped. The page gets no paths of files outside the project |
 | `src-tauri/src/keys.rs`, `src/editor/keyAt.ts`, `src/RenameKeyDialog.tsx` | Where labels and citation keys are used, and renaming them |
 | `src-tauri/src/lsp.rs` | Runs texlab; typed questions that carry the file's current text |
+| `src-tauri/src/scripts.rs`, `src/scripts.ts`, `src/ScriptPanel.tsx` | Running the project's scripts: one at a time, in the project folder, ended with the app. Output comes as `script-output` events, limited so that a flood can't stall the window. Which projects may do so is in the app's config folder; `runScript` in `App.tsx` asks |
+| `src/editor/scriptLanguage.ts` | Colours and indentation for scripts |
 | `src-tauri/src/synctex.rs` | Source line to PDF place and back, from the `.synctex.gz` next to the PDF |
 | `src-tauri/src/git/run.rs` | Finds the repository, runs `git`, switches off the project's own programs |
 | `src-tauri/src/git/` | `mod.rs` commands, `status.rs` parsing, `commit.rs` staging and committing, `diff.rs` both versions of a changed file, `branch.rs`, `remote.rs` fetch, pull and push, `history.rs`, `merge.rs` conflicts, finishing and aborting |

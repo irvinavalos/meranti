@@ -42,6 +42,8 @@ import { DEFAULT_EDITOR_SIZE, EDITOR_SIZES, isBoolean, isRecord, isSide, isSideT
 import { IS_PICTURE, Picture } from "./Picture";
 import { insertions, missing, needsOf, readPreamble } from "./preamble";
 import { ProblemsPanel } from "./ProblemsPanel";
+import { LANGUAGES, addOutput, languageOf, programOf, readPrograms } from "./scripts";
+import { ScriptPanel, failed, outcome, type ScriptRun } from "./ScriptPanel";
 import { keepSession, openedProject, recentProjects } from "./session";
 import { Welcome } from "./Welcome";
 import { RenameKeyDialog, extent } from "./RenameKeyDialog";
@@ -75,7 +77,7 @@ const OUTLINE_DELAY = 400;
 const KEEP_DELAY = 2000;
 
 /** Files that make sense in the editor or the PDF pane; all others are only in the file list. */
-const OPENABLE = /(\.(tex|ltx|bib|sty|cls|bst|bbx|cbx|def|cfg|clo|tikz|pgf|txt|md|csv|dat|toml|pdf|png|jpe?g|gif|webp|bmp|svg)|(^|\/)[^.]+|(^|\/)\.git(ignore|attributes))$/i;
+const OPENABLE = /(\.(tex|ltx|bib|sty|cls|bst|bbx|cbx|def|cfg|clo|tikz|pgf|txt|md|csv|dat|toml|py|r|jl|m|pdf|png|jpe?g|gif|webp|bmp|svg)|(^|\/)[^.]+|(^|\/)\.git(ignore|attributes))$/i;
 
 
 
@@ -118,6 +120,11 @@ export default function App() {
   /** Path of a picture shown in place of the editor. */
   const [picture, setPicture] = useState<string | null>(null);
   const [showProblems, setShowProblems] = useState(false);
+  /** The last script that was run, or is running. */
+  const [script, setScript] = useState<ScriptRun | null>(null);
+  const [showScript, setShowScript] = useState(false);
+  const [storedPrograms, storePrograms] = usePref<Record<string, unknown>>("scripts.programs", {}, isRecord);
+  const programs = useMemo(() => readPrograms(storedPrograms), [storedPrograms]);
   const [pdfSide, setPdfSide] = usePref<Side>("pdf.side", "right", isSide);
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
   const appearance = useAppearance();
@@ -390,6 +397,8 @@ export default function App() {
     if (visible) view.current?.focus();
   }, [visible]);
 
+  useEffect(() => document.querySelector(".tab.active")?.scrollIntoView({ block: "nearest", inline: "nearest" }), [active, diff, picture, tabs]);
+
   const show = useCallback((path: string | null) => {
     const v = view.current;
     if (!v) return;
@@ -623,6 +632,16 @@ export default function App() {
     [queued, refreshDirty, stateOf],
   );
 
+  /** There is room for one panel below the text. */
+  const toggleProblems = useCallback((on: boolean) => {
+    setShowProblems(on);
+    if (on) setShowScript(false);
+  }, []);
+  const toggleScript = useCallback((on: boolean) => {
+    setShowScript(on);
+    if (on) setShowProblems(false);
+  }, []);
+
   const buildId = useRef(0);
   /** Whether the last full build took long. */
   const slow = useRef(false);
@@ -640,7 +659,7 @@ export default function App() {
       setResult(r);
       setProblems(r.diagnostics);
       // Half-typed commands are often errors; don't open a panel over them.
-      if (!quiet && (r.hint || r.diagnostics.some((d) => d.severity === "error"))) setShowProblems(true);
+      if (!quiet && (r.hint || r.diagnostics.some((d) => d.severity === "error"))) toggleProblems(true);
       // On failure keep showing the last good PDF.
       if (r.pdf) {
         const data = await api.readBinary(r.pdf);
@@ -651,11 +670,60 @@ export default function App() {
     } finally {
       if (id === buildId.current) setCompiling(false);
     }
-  }, [fail, setProblems]);
+  }, [fail, setProblems, toggleProblems]);
 
   const saveAllAndCompile = useCallback(async () => {
     if (await saveAll()) await compile();
   }, [compile, saveAll]);
+
+  const scriptRef = useRef(script);
+  scriptRef.current = script;
+  const startingScript = useRef(false);
+  /** The script in front of the user, or else the last one again. */
+  const runScript = useCallback(
+    async (again = false) => {
+      const root = projectRef.current?.root;
+      const last = scriptRef.current;
+      const shown = !again && !covered.current && activeRef.current && languageOf(activeRef.current) ? activeRef.current : null;
+      const path = shown ?? last?.path;
+      if (!root || startingScript.current) return;
+      if (last && !last.result && !last.error) return toggleScript(true);
+      if (!path) return setMessage(`Open a script first, such as a .py file. Underleaf can run ${Object.values(LANGUAGES).map((l) => l.name).join(", ")}.`);
+      const program = programOf(languageOf(path)!, programs);
+      startingScript.current = true;
+      try {
+        if (!(await api.scriptsAllowed())) {
+          const yes = await ask(`Run the scripts of ${projectRef.current!.name}? A script can do anything you can do on this computer, such as changing or deleting files. Only allow this if you trust everything in this project. You can take it back in Settings > Scripts.`, { title: "Allow scripts", kind: "warning", okLabel: "Allow and run", cancelLabel: "Cancel" });
+          if (!yes || projectRef.current?.root !== root) return;
+          await api.allowScripts(true);
+        }
+        if (!(await saveAll()) || projectRef.current?.root !== root) return;
+        setScript({ path, program, output: "", result: null });
+        toggleScript(true);
+      } catch (e) {
+        return fail(e);
+      } finally {
+        startingScript.current = false;
+      }
+      let changed = false;
+      try {
+        const result = await api.runScript(path, program);
+        if (projectRef.current?.root !== root) return;
+        setScript((s) => s && { ...s, result });
+        changed = result.code === 0 && result.changed.length > 0;
+      } catch (e) {
+        if (projectRef.current?.root === root) setScript((s) => s && { ...s, error: String(e) });
+      }
+      // Quietly, as the user asked for the script. What they typed meanwhile stays unsaved.
+      if (changed && (settings?.main ?? projectRef.current?.mainFile)) await compile(true);
+    },
+    [compile, fail, programs, saveAll, settings, toggleScript],
+  );
+  useEffect(() => {
+    // The last of it can come after the result.
+    const un = api.onScriptOutput((text) => setScript((s) => s && { ...s, output: addOutput(s.output, text) }));
+    return () => void un.then((f) => f());
+  }, []);
 
   liveCompile.current = async () => {
     if (await saveAll(true)) await compile(true);
@@ -905,6 +973,7 @@ export default function App() {
       try {
         if (!(await confirmDiscardAll())) return;
         // Queued, so no save from the old project can land in the new one.
+        await api.stopScript();
         const info = await queued(async () => {
           const opened = await api.openProject(path);
           show(null);
@@ -935,6 +1004,8 @@ export default function App() {
         setCompiling(false);
         setResult(null);
         setShowProblems(false);
+        setScript(null);
+        setShowScript(false);
         const loaded = await api.getSettings().catch((e) => (fail(e), null));
         setSettings(loaded);
         const main = loaded?.main ?? info.mainFile;
@@ -1305,6 +1376,7 @@ export default function App() {
       else if (matches(e, "previousTab")) switchTab(-1);
       else if (matches(e, "toggleSide")) setSideShown(!sideShown);
       else if (matches(e, "compile")) void saveAllAndCompile();
+      else if (matches(e, "runScript") && projectRef.current) void runScript();
       else if (matches(e, "spelling") && activeRef.current && !covered.current) askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head));
       else if (matches(e, "findInPdf") && pdfPath.current) searchPdf();
       else if (matches(e, "format")) formatShown();
@@ -1326,7 +1398,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, formatShown, pickProject, renameKey, reopenTab, replaceFiles, saveAllAndCompile, searchFiles, searchPdf, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
+  }, [closeTab, formatShown, pickProject, renameKey, reopenTab, replaceFiles, runScript, saveAllAndCompile, searchFiles, searchPdf, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
 
   /** One size up or down, or 0 for the usual size. */
   resizeText.current = (step) => {
@@ -1355,6 +1427,7 @@ export default function App() {
     setPdfShown(place !== "hidden");
   };
 
+  const scriptRuns = !!script && !script.result && !script.error;
   const merging = !!diff && !diff.commit && !!git.status?.files.find((f) => f.path === diff.path)?.conflict;
   /** The PDF doesn't show the text as it is now. */
   const behind = dirty.size > 0 || unbuilt || (!!result && (!result.pdf || !result.settled));
@@ -1373,7 +1446,8 @@ export default function App() {
     });
     const withFile = active !== null && !diff && !picture;
     return [
-      ...(project ? [command("compile", () => void saveAllAndCompile())] : []),
+      ...(project ? [command("compile", () => void saveAllAndCompile()), command("runScript", () => void runScript())] : []),
+      ...(scriptRuns ? [{ label: "Stop the script", run: () => void api.stopScript() }] : []),
       ...(withFile
         ? [
             command("findCursor", () => void showInPdf()),
@@ -1425,7 +1499,8 @@ export default function App() {
             ...(pdf ? [command("findInPdf", searchPdf)] : []),
             command("toggleSide", () => setSideShown(!sideShown), "View: Side panel"),
             { label: "View: PDF", on: pdfShown, run: () => setPdfShown(!pdfShown) },
-            { label: "View: Problems", on: showProblems, run: () => setShowProblems(!showProblems) },
+            { label: "View: Problems", on: showProblems, run: () => toggleProblems(!showProblems) },
+            ...(script ? [{ label: "View: Script output", on: showScript, run: () => toggleScript(!showScript) }] : []),
             { label: "Live compile", on: live, run: toggleLive },
           ]
         : []),
@@ -1580,6 +1655,11 @@ export default function App() {
               </span>
             )}
           </div>
+          {active && !diff && !picture && languageOf(active) && (
+            <button className="compile run" disabled={scriptRuns} title={tip("Save and run this script", "runScript")} onClick={() => void runScript()}>
+              <Icon name="command" size={12} /> {scriptRuns ? "Running…" : "Run"}
+            </button>
+          )}
           {project &&
             (compiling ? (
               <button className="compile due" onClick={() => void api.cancelCompile()}>
@@ -1627,6 +1707,17 @@ export default function App() {
             onClose={() => setShowProblems(false)}
             onSettings={() => openSettings("project")}
             onDownloadPackages={packages.progress ? null : () => (packages.download(), openSettings("pdf"))}
+          />
+        )}
+        {showScript && script && project && (
+          <ScriptPanel
+            run={script}
+            root={project.root}
+            onJump={(at) => void jumpTo(at)}
+            onRun={() => void runScript(true)}
+            onStop={() => void api.stopScript()}
+            onSettings={() => openSettings("scripts")}
+            onClose={() => setShowScript(false)}
           />
         )}
         {!active && !diff && !picture && (
@@ -1706,7 +1797,7 @@ export default function App() {
                   aria-expanded={showProblems}
                   aria-label={`${result.pdf ? "" : "No PDF made: "}${count(errors, "error")}, ${count(warnings, "warning")}`}
                   title="Show or hide the problems"
-                  onClick={() => setShowProblems((s) => !s)}
+                  onClick={() => toggleProblems(!showProblems)}
                 >
                   <span className={errors ? "error" : ""}><Icon name="error" size={13} /> {errors}</span>
                   <span className={warnings ? "warning" : ""}><Icon name="warning" size={13} /> {warnings}</span>
@@ -1720,6 +1811,11 @@ export default function App() {
               </button>
             )}
           </span>
+        )}
+        {script && (
+          <button aria-expanded={showScript} title="Show or hide what the script printed" onClick={() => toggleScript(!showScript)}>
+            <span className={scriptRuns ? "busy" : failed(script) ? "error" : ""}>{script.path.split("/").pop()}: {outcome(script).toLowerCase()}</span>
+          </button>
         )}
         {packages.progress && (
           <button onClick={() => openSettings("pdf")}>
@@ -1822,6 +1918,8 @@ export default function App() {
           texFiles={texFiles}
           projectName={project?.name ?? null}
           snippets={snippets}
+          programs={programs}
+          onPrograms={storePrograms}
           onShortcuts={() => setPanel("shortcuts")}
           onClose={() => setPanel((p) => (p === "settings" ? null : p))}
         />

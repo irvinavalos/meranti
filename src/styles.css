@@ -420,6 +420,11 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 .problems ul { padding: 0 8px 8px; }
 .problems .hint { padding: 4px 10px 10px; }
 .problems pre { padding: 4px 18px 12px; font: 12px/1.6 var(--mono); -webkit-user-select: text; user-select: text; }
+.problems .bar strong { padding-left: 10px; }
+.problems .bar strong + .grow { padding-left: 8px; font-size: 12px; color: var(--faint); }
+.problems .bar strong + .error { color: var(--error); }
+.problems pre .link { display: inline; height: auto; margin: 0; padding: 0; font: inherit; }
+.problems pre .said { color: var(--faint); white-space: pre-wrap; }
 .problems .row { gap: 8px; }
 .problems .where { font-size: 12px; }
 .mark { flex: none; width: 16px; text-align: center; color: var(--faint); }
@@ -469,6 +474,7 @@ dialog.wide { width: min(760px, calc(100vw - 40px)); }
 .setting + .setting { border-top: 1px solid var(--border); }
 .setting .grow { white-space: normal; }
 .setting select { max-width: 240px; }
+.dialog .setting input[type="text"][aria-label^="Program for"] { flex: none; width: 240px; }
 .setting .switch { padding-right: 0; }
 .note { color: var(--faint); }
 .setting .note { display: block; font-size: 12px; }

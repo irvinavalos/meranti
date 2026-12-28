@@ -22,6 +22,15 @@ export interface Diagnostic {
   message: string;
 }
 
+export interface ScriptResult {
+  stopped: boolean;
+  /** Null if it was killed. */
+  code: number | null;
+  millis: number;
+  /** Files in the project that are new or different. */
+  changed: string[];
+}
+
 export interface CompileResult {
   cancelled: boolean;
   pdf: string | null;
@@ -309,6 +318,13 @@ export const api = {
   /** `quick` does a single pass after an earlier build; numbering can be a step behind. */
   compile: (quick: boolean) => invoke<CompileResult>("compile", { quick }),
   cancelCompile: () => invoke<void>("cancel_compile"),
+  /** Whether the user lets the scripts of this project run. */
+  scriptsAllowed: () => invoke<boolean>("scripts_allowed"),
+  allowScripts: (allow: boolean) => invoke<void>("allow_scripts", { allow }),
+  /** Resolves when it has ended; `program` is a name or path, without arguments. */
+  runScript: (path: string, program: string) => invoke<ScriptResult>("run_script", { path, program }),
+  stopScript: () => invoke<void>("stop_script"),
+  onScriptOutput: (cb: (text: string) => void) => listen<string>("script-output", (e) => cb(e.payload)),
   /** Takes minutes. `failed` names what couldn't be downloaded. */
   downloadPackages: () => invoke<{ cancelled: boolean; failed: string[] }>("download_packages"),
   cancelPackages: () => invoke<void>("cancel_packages"),
