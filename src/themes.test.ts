@@ -21,7 +21,10 @@ describe("built-in themes", () => {
         const colour = (name: Parameters<typeof colourOf>[1]) => colourOf(theme, name).match(/#[0-9a-f]{6}/g)![mode];
         for (const name of ["text", "faint", "error", "syn-command", "syn-arg", "syn-math"] as const)
           expect.soft(contrast(colour(name), colour("bg")), name).toBeGreaterThanOrEqual(4.5);
-        expect.soft(contrast(colour("faint"), colour("shell")), "faint on shell").toBeGreaterThanOrEqual(4.5);
+        // The status bar is on the frame.
+        for (const name of ["text", "faint", "error", "syn-math"] as const)
+          expect.soft(contrast(colour(name), colour("shell")), `${name} on shell`).toBeGreaterThanOrEqual(4.5);
+        expect.soft(contrast(colour("strong"), colour("bg")), "main button").toBeGreaterThanOrEqual(4.5);
         expect.soft(contrast(colour("on-accent"), colour("accent")), "on-accent").toBeGreaterThanOrEqual(4.5);
         expect.soft(contrast(colour("text"), colour("selection")), "selection").toBeGreaterThanOrEqual(4.5);
       });

@@ -71,6 +71,15 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] Hide the side panel (Ctrl+B); switch tabs from the keyboard.
 - [x] A project reopens with its tabs and cursors as they were; recent projects on the welcome page and in the palette.
 
+## 8. A restyle, after Terax, NvChad, Helix, Zed and Cursor
+- [x] Depth and colour: the frame is lighter than the panels in dark mode, the chrome is neutral, and the accent is for small signals.
+- [ ] Side panel: a panel of its own, with Files, Search and Git at its foot instead of the icon bar; settings and shortcuts in the status bar.
+- [ ] Tabs and toolbar: underlined tabs with file icons, a quiet Compile button.
+- [ ] Status bar: Vim mode, branch, problems, cursor position, live compile, panel switches.
+- [ ] Editor: separate colours for sections, environments, references, maths and comments; a rounded current line.
+- [ ] Palette, menus, dialogs and welcome page in the same style; a preview beside the files in the palette.
+- [ ] Git, diff and merge views to match.
+
 Later, not started; ask before beginning:
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1. Check what is packed inside the binaries before any public release.
 - Arch package and AppImage. Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.
