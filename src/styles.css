@@ -177,9 +177,10 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .changes, .history, .branches { flex: 1; min-height: 90px; overflow: auto; padding: 4px 0; }
 .changes h3, .branches h3 { margin: 10px 10px 4px; }
 .row-line { display: flex; align-items: center; padding-left: 10px; }
-.row-line.all { flex: none; height: 40px; gap: 8px; }
+.row-line.all { flex: none; height: 34px; gap: 8px; }
 .row-line input, .no-tick { flex: none; width: 14px; height: 14px; margin: 0; }
-.changes .row { gap: 6px; min-width: 0; margin-left: 6px; padding-left: 8px; }
+.changes .row, .history .details .row { gap: 0; }
+.changes .row { min-width: 0; margin-left: 6px; padding-left: 8px; }
 .git button.primary { padding: 6px 14px; }
 /* Two or three views to choose from */
 .row-line .views { display: flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--hover); }
@@ -195,7 +196,7 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .history .ref { margin-right: 6px; padding: 0 6px; border-radius: 5px; background: var(--active); color: var(--text); }
 .history .details { margin: 2px 0 8px; padding: 4px 0 6px; border-radius: var(--r-m); background: var(--hover); }
 .history .details p { margin: 0; padding: 4px 10px; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
-.history .details .row { gap: 6px; padding-left: 18px; }
+.history .details .row { padding-left: 18px; }
 .branches form { display: flex; gap: 6px; padding: 4px 1px 8px; }
 .branches form input:not([type="checkbox"]) { flex: 1; }
 .branches .row { min-width: 0; }
@@ -234,7 +235,8 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .editor, .diff, .diff-text { flex: 1; min-height: 0; }
 .diff { display: flex; flex-direction: column; }
 .diff .hint { margin: 0; color: var(--faint); }
-.diff > .bar, .merge .bar { height: 40px; padding-left: 16px; }
+.diff > .bar, .merge .bar { height: 34px; padding-left: 16px; }
+.diff > .bar button, .merge .bar button { height: 26px; padding-top: 0; padding-bottom: 0; }
 .empty { margin: auto; padding: 24px; text-align: center; color: var(--faint); }
 .empty h1 { color: var(--strong); margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.025em; }
 .keys { margin: 24px auto 0; width: 260px; }
@@ -331,8 +333,8 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 .palette .tips button { padding: 2px 8px; }
 
 /* Problems */
-.problems { flex: none; height: 210px; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
-.problems .bar { height: 40px; border: 0; }
+.problems { flex: none; height: 200px; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.problems .bar { height: 36px; border: 0; }
 .problems ul, .problems pre { flex: 1; overflow: auto; margin: 0; }
 .problems ul { padding: 0 8px 8px; }
 .problems .hint { padding: 4px 10px 10px; }

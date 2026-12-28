@@ -1031,7 +1031,10 @@ export default function App() {
             ))}
             {diff && (
               <span className="tab active">
-                <button title={diff.path}>{merging ? "Merging" : "Changes in"} {diff.path.split("/").pop()}</button>
+                <button title={diff.path}>
+                  <span className="file-icon"><Icon name="branch" size={14} /></span>
+                  {merging ? "Merging" : "Changes in"} {diff.path.split("/").pop()}
+                </button>
                 <button className="tool" aria-label="Close changes" onClick={() => show(activeRef.current)}>
                   <Icon name="close" size={12} />
                 </button>
