@@ -3,10 +3,11 @@ import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
-import { api, type Entry, type ProjectInfo } from "./api";
+import { api, type CompileResult, type Diagnostic, type Engine, type Entry, type ProjectInfo, type Settings } from "./api";
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
 import { PdfPane } from "./pdf/PdfPane";
+import { ProblemsPanel } from "./ProblemsPanel";
 
 interface Buffer {
   state: EditorState;
@@ -22,6 +23,10 @@ export default function App() {
   const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
   const [pdf, setPdf] = useState<{ path: string; data: ArrayBuffer } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [compiling, setCompiling] = useState(false);
+  const [result, setResult] = useState<CompileResult | null>(null);
+  const [showProblems, setShowProblems] = useState(false);
 
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -126,6 +131,60 @@ export default function App() {
     [fail, refreshDirty, stateOf],
   );
 
+  const buildId = useRef(0);
+  const compile = useCallback(async () => {
+    const id = ++buildId.current;
+    setCompiling(true);
+    try {
+      const r = await api.compile();
+      if (id !== buildId.current || r.cancelled) return;
+      setResult(r);
+      if (r.hint || r.diagnostics.some((d) => d.severity === "error")) setShowProblems(true);
+      // On failure keep showing the last good PDF.
+      if (r.pdf) {
+        const data = await api.readBinary(r.pdf);
+        if (id === buildId.current) setPdf({ path: r.pdf, data });
+      }
+    } catch (e) {
+      if (id === buildId.current) fail(e);
+    } finally {
+      if (id === buildId.current) setCompiling(false);
+    }
+  }, [fail]);
+
+  const saveAllAndCompile = useCallback(async () => {
+    for (const path of [...buffers.current.keys()]) if (!(await save(path))) return;
+    await compile();
+  }, [compile, save]);
+
+  const changeSettings = useCallback(
+    async (next: Settings) => {
+      try {
+        await api.setSettings(next);
+        setSettings(next);
+        await saveAllAndCompile();
+      } catch (e) {
+        fail(e);
+      }
+    },
+    [fail, saveAllAndCompile],
+  );
+
+  const jumpTo = useCallback(
+    async (d: Diagnostic) => {
+      if (!d.file) return;
+      await openFile(d.file);
+      const v = view.current;
+      if (!v || !d.line || activeRef.current !== d.file) return;
+      const line = v.state.doc.line(Math.min(d.line, v.state.doc.lines));
+      v.dispatch({
+        selection: { anchor: line.from },
+        effects: EditorView.scrollIntoView(line.from, { y: "center" }),
+      });
+    },
+    [openFile],
+  );
+
   const closeTab = useCallback(
     async (path: string) => {
       const buf = buffers.current.get(path);
@@ -176,12 +235,22 @@ export default function App() {
         setMessage(null);
         setProject(info);
         setTree(info.tree);
-        if (info.mainFile) await openFile(info.mainFile);
+        buildId.current++;
+        setCompiling(false);
+        setResult(null);
+        setShowProblems(false);
+        const loaded = await api.getSettings().catch((e) => (fail(e), null));
+        setSettings(loaded);
+        const main = loaded?.main ?? info.mainFile;
+        if (main) {
+          await openFile(main);
+          if (loaded) void compile();
+        }
       } catch (e) {
         fail(e);
       }
     },
-    [confirmDiscardAll, fail, openFile, show],
+    [compile, confirmDiscardAll, fail, openFile, show],
   );
 
   const pickProject = useCallback(async () => {
@@ -204,7 +273,8 @@ export default function App() {
         buf.saved = disk;
         if (path === activeRef.current) view.current?.setState(buf.state);
       }
-      if (pdfPath.current) {
+      // Compiled PDFs are loaded when the build finishes, not half-written.
+      if (pdfPath.current && !pdfPath.current.startsWith(".underleaf/")) {
         const path = pdfPath.current;
         const data = await api.readBinary(path).catch(() => null);
         if (data && pdfPath.current === path) setPdf({ path, data });
@@ -247,15 +317,21 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const key = e.key.toLowerCase();
-      if (key === "s" && activeRef.current) void save(activeRef.current);
+      if (key === "s" || key === "enter") void saveAllAndCompile();
       else if (key === "o") void pickProject();
       else if (key === "w" && activeRef.current) void closeTab(activeRef.current);
       else return;
       e.preventDefault();
+      e.stopPropagation();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [closeTab, pickProject, save]);
+    // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [closeTab, pickProject, saveAllAndCompile]);
+
+  const errors = result?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
+  const warnings = result?.diagnostics.filter((d) => d.severity === "warning").length ?? 0;
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   return (
     <div className="app">
@@ -285,6 +361,37 @@ export default function App() {
           </p>
         )}
         <div className="editor" ref={host} hidden={!active} />
+        {showProblems && result && (
+          <ProblemsPanel result={result} onJump={(d) => void jumpTo(d)} onClose={() => setShowProblems(false)} />
+        )}
+        {project && (
+          <footer className="bar status">
+            {compiling ? (
+              <button onClick={() => void api.cancelCompile()}>Stop</button>
+            ) : (
+              <button className="primary" title="Save and compile (Ctrl+S)" onClick={() => void saveAllAndCompile()}>
+                Compile
+              </button>
+            )}
+            <button className="grow left" disabled={!result} onClick={() => setShowProblems((s) => !s)}>
+              {compiling
+                ? "Compiling…"
+                : result
+                  ? `${count(errors, "error")}, ${count(warnings, "warning")} · ${(result.millis / 1000).toFixed(1)} s`
+                  : ""}
+            </button>
+            {settings && (
+              <select
+                aria-label="LaTeX engine"
+                value={settings.engine}
+                onChange={(e) => void changeSettings({ ...settings, engine: e.target.value as Engine })}
+              >
+                <option value="tectonic">Built-in engine</option>
+                <option value="texlive">TeX Live</option>
+              </select>
+            )}
+          </footer>
+        )}
         {!active && (
           <div className="empty">
             {project ? (

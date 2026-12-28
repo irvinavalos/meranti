@@ -15,7 +15,34 @@ export interface ProjectInfo {
   mainFile: string | null;
 }
 
+export interface Diagnostic {
+  severity: "error" | "warning" | "info";
+  file: string | null;
+  line: number | null;
+  message: string;
+}
+
+export interface CompileResult {
+  cancelled: boolean;
+  pdf: string | null;
+  diagnostics: Diagnostic[];
+  log: string;
+  millis: number;
+  hint: string | null;
+}
+
+export type Engine = "tectonic" | "texlive";
+
+export interface Settings {
+  engine: Engine;
+  main: string | null;
+}
+
 export const api = {
+  compile: () => invoke<CompileResult>("compile"),
+  cancelCompile: () => invoke<void>("cancel_compile"),
+  getSettings: () => invoke<Settings>("get_settings"),
+  setSettings: (settings: Settings) => invoke<void>("set_settings", { settings }),
   startupProject: () => invoke<string | null>("startup_project"),
   openProject: (path: string) => invoke<ProjectInfo>("open_project", { path }),
   listFiles: () => invoke<Entry[]>("list_files"),

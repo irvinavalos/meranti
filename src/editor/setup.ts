@@ -21,6 +21,7 @@ import {
 import { tags as t } from "@lezer/highlight";
 
 const theme = EditorView.theme({
+  "&.cm-focused": { outline: "none" },
   "&": { height: "100%", color: "var(--text)", backgroundColor: "var(--bg)" },
   ".cm-scroller": { fontFamily: "var(--mono)", fontSize: "14px", lineHeight: "1.6" },
   ".cm-content": { caretColor: "var(--accent)" },

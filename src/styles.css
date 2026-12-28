@@ -93,3 +93,21 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .pdf-page { flex: none; background: #fff; box-shadow: 0 1px 4px #0004; }
 .pdf-page canvas { display: block; width: 100%; height: 100%; }
 .zoom { min-width: 42px; text-align: center; color: var(--faint); }
+
+button[aria-pressed="true"] { background: var(--selection); }
+button:disabled { cursor: default; }
+button:disabled:hover { background: none; }
+.left { text-align: left; }
+.status { border-top: 1px solid var(--border); border-bottom: 0; }
+.status .primary { padding: 3px 12px; }
+select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; }
+
+.problems { flex: none; height: 200px; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.problems ul, .problems pre { flex: 1; overflow: auto; margin: 0; }
+.problems pre { padding: 8px 12px; font: 12px/1.5 var(--mono); user-select: text; }
+.problems .row { gap: 8px; }
+.hint { padding: 8px 12px; }
+.where { flex: none; color: var(--faint); }
+.mark { flex: none; width: 16px; text-align: center; font-weight: 700; color: var(--faint); }
+.mark.error { color: var(--error); }
+.mark.warning { color: var(--syn-math); }

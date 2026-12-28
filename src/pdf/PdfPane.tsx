@@ -72,7 +72,11 @@ function Page({ doc, index, scale }: { doc: PDFDocumentProxy; index: number; sca
 
 export function PdfPane({ data }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
-  const [zoom, setZoom] = useState(1);
+  /** null fits the page to the pane. */
+  const [fixed, setFixed] = useState<number | null>(null);
+  const [fit, setFit] = useState(1);
+  const scroller = useRef<HTMLDivElement>(null);
+  const zoom = fixed ?? fit;
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -98,25 +102,48 @@ export function PdfPane({ data }: Props) {
     };
   }, [data]);
 
+  useEffect(() => {
+    const el = scroller.current;
+    if (!doc || !el) return;
+    let stale = false;
+    let timer = 0;
+    const observer = new ResizeObserver(() => {
+      // Wait for a drag to settle rather than redrawing on every step.
+      clearTimeout(timer);
+      timer = window.setTimeout(async () => {
+        const width = (await doc.getPage(1)).getViewport({ scale: 1 }).width;
+        // offsetWidth ignores the scrollbar, so its appearance can't cause a loop.
+        if (!stale) setFit(Math.max(0.2, (el.offsetWidth - 40) / width));
+      }, 60);
+    });
+    observer.observe(el);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [doc]);
+
   const step = (dir: 1 | -1) => {
     const next = dir > 0 ? ZOOMS.find((z) => z > zoom) : [...ZOOMS].reverse().find((z) => z < zoom);
-    if (next) setZoom(next);
+    if (next) setFixed(next);
   };
 
   return (
     <section className="pdf" aria-label="PDF preview">
       <div className="bar">
         <span className="grow">{doc ? `${doc.numPages} page${doc.numPages === 1 ? "" : "s"}` : "PDF"}</span>
+        <button aria-pressed={fixed === null} onClick={() => setFixed(null)}>Fit</button>
         <button onClick={() => step(-1)} aria-label="Zoom out">−</button>
         <span className="zoom">{Math.round(zoom * 100)}%</span>
         <button onClick={() => step(1)} aria-label="Zoom in">+</button>
       </div>
       {error && <p className="notice error">Can't show this PDF: {error}</p>}
-      <div className="pdf-scroll">
+      <div className="pdf-scroll" ref={scroller}>
         {doc ? (
           Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} index={i} scale={zoom} />)
         ) : (
-          <p className="empty">Open a PDF from the file list to see it here.</p>
+          <p className="empty">Your PDF appears here after compiling.</p>
         )}
       </div>
     </section>
