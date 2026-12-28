@@ -1,24 +1,23 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, type CompileResult, type Diagnostic, type Entry, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
+import { isChanged, makeBuffer, setSaved, type Buffer } from "./buffer";
 import { Divider } from "./Divider";
 import { showProblems as markProblems } from "./editor/problems";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
-import { DiffView, type Shown } from "./git/DiffView";
+import type { Shown } from "./git/DiffView";
 import { GitPanel } from "./git/GitPanel";
 import { useGit } from "./git/useGit";
 import { Icon } from "./Icon";
 import { DEFAULT_SIZES, MIN_SIDE, RAIL, fitPanes, isSizes } from "./layout";
 import { Outline } from "./Outline";
 import { isWithin, movedPath } from "./paths";
-import { PdfPane } from "./pdf/PdfPane";
 import { isBoolean, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
-import { MergeView } from "./merge/MergeView";
 import { ProblemsPanel } from "./ProblemsPanel";
 import { SettingsDialog } from "./SettingsDialog";
 import { SHORTCUTS, matches, tip } from "./shortcuts";
@@ -26,17 +25,16 @@ import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useAppearance } from "./useAppearance";
 import { usePackages } from "./usePackages";
 
+// Loaded after the window has drawn; together they are most of the program.
+const PdfPane = lazy(() => import("./pdf/PdfPane").then((m) => ({ default: m.PdfPane })));
+const DiffView = lazy(() => import("./git/DiffView").then((m) => ({ default: m.DiffView })));
+const MergeView = lazy(() => import("./merge/MergeView").then((m) => ({ default: m.MergeView })));
+
 /** How long typing must pause before a live compile. */
 const LIVE_DELAY = 800;
 /** Live compile does quick builds once a full one takes longer than this. */
 const SLOW_BUILD = 3000;
 const OUTLINE_DELAY = 400;
-
-interface Buffer {
-  state: EditorState;
-  /** Content last read from or written to disk. */
-  saved: string;
-}
 
 const pathsIn = (entries: Entry[]): Set<string> =>
   new Set(entries.flatMap((e) => (e.children ? [...pathsIn(e.children)] : [e.path])));
@@ -102,7 +100,8 @@ export default function App() {
   const isDirty = useCallback(
     (path: string) => {
       const state = stateOf(path);
-      return state !== undefined && docText(state) !== buffers.current.get(path)?.saved;
+      const buffer = buffers.current.get(path);
+      return state !== undefined && buffer !== undefined && isChanged(state, buffer);
     },
     [stateOf],
   );
@@ -205,8 +204,7 @@ export default function App() {
         if (!buffers.current.has(path)) {
           const text = await api.readText(path);
           if (!buffers.current.has(path)) {
-            const state = makeState(path, text);
-            buffers.current.set(path, { state, saved: text });
+            buffers.current.set(path, makeBuffer(makeState(path, text), text));
             setTabs((t) => [...t, path]);
           }
         }
@@ -247,7 +245,7 @@ export default function App() {
             ok = await api.writeText(path, text, null);
           }
           if (ok) {
-            buf.saved = text;
+            setSaved(buf, text, state);
             resolved();
           }
           refreshDirty();
@@ -444,7 +442,7 @@ export default function App() {
           [...buffers.current].map(([path, buf]) => {
             const state = stateOf(path) ?? buf.state;
             const next = moved(path);
-            return [next, next === path ? buf : { saved: buf.saved, state: makeState(next, docText(state), state) }];
+            return [next, next === path ? buf : makeBuffer(makeState(next, docText(state), state), buf.saved)];
           }),
         );
         const shown = activeRef.current;
@@ -562,11 +560,11 @@ export default function App() {
           // The tab may have closed, or another project opened, meanwhile.
           if (buffers.current.get(path) !== buf) return;
           if (disk === null || !state || disk === buf.saved) return;
-          if (docText(state) !== buf.saved) return; // Save will ask what to do.
+          if (isChanged(state, buf)) return; // Save will ask what to do.
           const next = makeState(path, disk);
           const anchor = Math.min(state.selection.main.head, next.doc.length);
           buf.state = next.update({ selection: { anchor } }).state;
-          buf.saved = disk;
+          setSaved(buf, disk, buf.state);
           void api.releaseText(path).catch(console.error);
           if (path === activeRef.current) {
             view.current?.setState(buf.state);
@@ -812,10 +810,12 @@ export default function App() {
           </p>
         )}
         <div className="editor" ref={host} hidden={!active || diff !== null} />
-        {merging && (
-          <MergeView key={`${diff.path} ${git.status!.merge?.title}`} path={diff.path} merge={git.status!.merge!} git={git} keep={keepMerge} />
-        )}
-        {diff && !merging && <DiffView key={`${diff.commit?.id} ${diff.path}`} shown={diff} git={git} onEdit={() => void openFile(diff.path)} />}
+        <Suspense fallback={<div className="diff" />}>
+          {merging && (
+            <MergeView key={`${diff.path} ${git.status!.merge?.title}`} path={diff.path} merge={git.status!.merge!} git={git} keep={keepMerge} />
+          )}
+          {diff && !merging && <DiffView key={`${diff.commit?.id} ${diff.path}`} shown={diff} git={git} onEdit={() => void openFile(diff.path)} />}
+        </Suspense>
         {showProblems && result && (
           <ProblemsPanel
             result={result}
@@ -849,13 +849,15 @@ export default function App() {
           </div>
         )}
       </main>
-      <PdfPane
-        data={pdf?.data ?? null}
-        hidden={!showPdf}
-        spot={spot}
-        onFindCursor={active ? showInPdf : null}
-        onPick={showSource}
-      />
+      <Suspense fallback={<section className="pdf" hidden={!showPdf} />}>
+        <PdfPane
+          data={pdf?.data ?? null}
+          hidden={!showPdf}
+          spot={spot}
+          onFindCursor={active ? showInPdf : null}
+          onPick={showSource}
+        />
+      </Suspense>
       <Divider
         label="Resize file list"
         at={RAIL + panes.side}

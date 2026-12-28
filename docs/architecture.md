@@ -35,9 +35,10 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 New command: write it in Rust, register it in `lib.rs`, wrap it in `api.ts`.
 
 ## State in App.tsx
-- One `EditorView`. Each open file has a `Buffer { state, saved }` in the `buffers` ref; `saved` is the text last seen on disk.
+- One `EditorView`. Each open file has a `Buffer` (`src/buffer.ts`) in the `buffers` ref; `saved` is the text last seen on disk.
 - The visible file's current state lives in the view, not in its buffer. Always read through `stateOf(path)`.
-- Dirty means `docText(state) !== saved`.
+- Dirty means `docText(state) !== saved`. `isChanged` finds out without making that text, as it runs on every key press.
+- The PDF pane, diffs and the merge view load after the window has drawn (`lazy` in `App.tsx`). Don't import them, or PDF.js, from what loads at the start.
 
 ## Saving
 `write_text(path, content, expected)` returns `false` and writes nothing if the disk no longer matches `expected`; the UI then asks. Outside edits reload clean buffers only. Saves, reloads and project switches go through `queued`, one at a time, so none acts on a stale read.

@@ -62,6 +62,9 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] README, and the packaged app tried on published theses (up to 322 pages): clearer reasons when the engine gives up, no font chatter among the warnings, no macros in the outline.
 - [x] Faster live compile of long documents: one pass that continues from the last build (322 pages: about 20 s instead of 55 to 70). Compile still builds from nothing.
 
+## 7. Modernising, after VS Code, Helix and IntelliJ
+- [x] Typing costs the same however long the open files are, and the window draws before PDF.js and the merge view have loaded.
+
 Later, not started; ask before beginning:
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1. Check what is packed inside the binaries before any public release.
 - Arch package and AppImage. Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.
