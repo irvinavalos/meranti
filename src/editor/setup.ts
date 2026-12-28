@@ -30,7 +30,9 @@ const colours = EditorView.theme({
   ".cm-content": { caretColor: "var(--accent)" },
   ".cm-cursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },
   ".cm-gutters": { backgroundColor: "var(--bg)", color: "var(--faint)", border: "none" },
-  ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "var(--line)" },
+  ".cm-activeLine": { backgroundColor: "var(--line)" },
+  ".cm-activeLineGutter": { backgroundColor: "var(--line)", color: "var(--text)" },
+  ".cm-lineNumbers .cm-gutterElement": { padding: "0 14px 0 8px" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
     backgroundColor: "var(--selection)",
   },
@@ -50,6 +52,13 @@ const colours = EditorView.theme({
   ".cm-diagnostic-error": { borderLeftColor: "var(--error)" },
   ".cm-diagnostic-warning": { borderLeftColor: "var(--syn-math)" },
   ".cm-panels": { backgroundColor: "var(--panel)", color: "var(--text)" },
+  ".cm-panels-bottom": { borderTop: "1px solid var(--border)" },
+  ".cm-panel.cm-search": { padding: "8px 28px 8px 10px", fontSize: "13px" },
+  ".cm-panel.cm-search input, .cm-panel.cm-search button, .cm-panel.cm-search label": { fontSize: "12px", accentColor: "var(--accent)" },
+  ".cm-textfield:focus-visible, .cm-button:focus-visible": { outline: "2px solid var(--accent)", outlineOffset: "-1px" },
+  ".cm-textfield": { backgroundColor: "var(--bg)", border: "1px solid var(--border)", borderRadius: "5px", padding: "3px 7px" },
+  ".cm-button": { backgroundImage: "none", backgroundColor: "transparent", border: "1px solid var(--border)", borderRadius: "5px", padding: "3px 8px" },
+  ".cm-button:hover": { backgroundColor: "var(--hover)" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--mono)", fontSize: "13px" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { display: "flex", padding: "2px 8px" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": {
@@ -69,6 +78,8 @@ const colours = EditorView.theme({
     backgroundColor: "var(--panel)",
     color: "var(--text)",
     border: "1px solid var(--border)",
+    borderRadius: "6px",
+    boxShadow: "var(--shadow)",
   },
 });
 

@@ -1,4 +1,5 @@
 import type { OutlineItem } from "./api";
+import { Twisty } from "./Icon";
 
 interface Props {
   /** Null while loading. */
@@ -30,7 +31,7 @@ export function Outline({ items, open, onToggle, onJump }: Props) {
   return (
     <section className={"outline" + (open ? " open" : "")} aria-label="Outline">
       <button className="row" aria-expanded={open} onClick={onToggle}>
-        <span className="twisty">{open ? "▾" : "▸"}</span>
+        <Twisty open={open} />
         Outline
       </button>
       {open && items && (

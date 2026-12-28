@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, type GitStatus } from "../api";
 import type { Git } from "./useGit";
+import { Icon } from "../Icon";
 
 interface ButtonProps {
   git: Git;
@@ -28,7 +29,7 @@ export function RemoteButtons({ git, status, onEditRemote }: ButtonProps) {
         disabled={busy}
         onClick={() => void git.run("Fetching", api.gitFetch)}
       >
-        ⟳
+        <Icon name="fetch" size={14} />
       </button>
       <button
         aria-label="Pull"
@@ -36,7 +37,7 @@ export function RemoteButtons({ git, status, onEditRemote }: ButtonProps) {
         disabled={busy || merging || status.ahead === null}
         onClick={() => void git.pull()}
       >
-        ↓{status.behind || ""}
+        <Icon name="down" size={14} />{status.behind || ""}
       </button>
       <button
         aria-label="Push"
@@ -44,7 +45,7 @@ export function RemoteButtons({ git, status, onEditRemote }: ButtonProps) {
         disabled={busy || merging || !status.branch || !status.head}
         onClick={() => void git.push()}
       >
-        ↑{status.ahead || ""}
+        <Icon name="up" size={14} />{status.ahead || ""}
       </button>
     </>
   );

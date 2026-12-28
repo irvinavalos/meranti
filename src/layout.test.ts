@@ -3,7 +3,7 @@ import { DEFAULT_SIZES, MIN_PANE, MIN_SIDE, fitPanes, isSizes } from "./layout";
 
 describe("fitPanes", () => {
   it("shares the space beside the file list", () => {
-    expect(fitPanes(DEFAULT_SIZES, 1400, true)).toMatchObject({ side: 220, pdf: 590 });
+    expect(fitPanes(DEFAULT_SIZES, 1400, true)).toMatchObject({ side: 240, pdf: 580 });
   });
 
   it("keeps every pane usable when dragged to the edge", () => {

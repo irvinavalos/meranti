@@ -1,24 +1,29 @@
 /* Each colour is light-dark(light, dark). */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #17201d);
-  --panel: light-dark(#f3f5f4, #1d2825);
-  --border: light-dark(#d9dfdc, #2f3d38);
-  --line: light-dark(#eef2f088, #22302b88);
-  --text: light-dark(#1d2623, #dbe5e1);
-  --faint: light-dark(#6c7a75, #82938d);
+  --bg: light-dark(#ffffff, #1b1c1f);
+  --panel: light-dark(#f6f7f8, #151618);
+  --raised: light-dark(#ffffff, #232528);
+  --border: light-dark(#e2e4e7, #2c2e32);
+  --hover: light-dark(#1b1f2410, #ffffff12);
+  --active: light-dark(#1b1f241c, #ffffff1f);
+  --line: light-dark(#1b1f2408, #ffffff09);
+  --text: light-dark(#23262b, #d7d9dd);
+  --faint: light-dark(#656b74, #8e939c);
   --accent: light-dark(#1f7a5c, #5cc6a0);
   --on-accent: light-dark(#ffffff, #0f1a16);
-  --selection: light-dark(#bfe3d5, #2b5446);
+  --selection: light-dark(#c5e5d9, #2a4d42);
   --error: light-dark(#b3261e, #ff8f85);
-  --syn-command: light-dark(#1f6f8b, #7cc4de);
+  --syn-command: light-dark(#2563a8, #82b4f0);
   --syn-arg: light-dark(#1f7a5c, #8fd6b8);
   --syn-math: light-dark(#9a5b13, #e5b26d);
-  --desk: light-dark(#dfe4e2, #101715);
+  --syn-style: light-dark(#7a4bab, #bf9cec);
+  --desk: light-dark(#eceef0, #101113);
   --diff-new: light-dark(#c5ebd3, #23573f);
-  --diff-new-line: light-dark(#edf8f1, #1a2f26);
+  --diff-new-line: light-dark(#edf8f1, #1a2c25);
   --diff-old: light-dark(#f8cfca, #6b332e);
-  --diff-old-line: light-dark(#fdf1ef, #33211f);
+  --diff-old-line: light-dark(#fdf1ef, #332120);
+  --shadow: 0 6px 24px light-dark(#0000001f, #00000080);
   --pdf-mark: #1f7a5c44;
   --mono: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", monospace;
   /* App.tsx sets this from the settings. */
@@ -41,21 +46,33 @@ button {
   padding: 3px 8px;
   cursor: pointer;
 }
-button:hover { background: var(--border); }
+button:hover { background: var(--hover); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-button.primary { background: var(--accent); color: var(--on-accent); padding: 7px 16px; }
+button.primary { background: var(--accent); color: var(--on-accent); padding: 7px 16px; font-weight: 500; }
+button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+/* Holds only an icon. */
+button.tool { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--faint); }
+button.tool:hover { color: var(--text); }
+.icon { flex: none; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.icon-play, .icon-stop { fill: currentColor; }
+* { scrollbar-width: thin; scrollbar-color: var(--active) transparent; }
 
 .app { position: relative; display: grid; height: 100vh; }
 /* App.tsx sets the column widths. */
-.pdf-right { grid-template: "side center pdf" minmax(0, 1fr) "status status status" auto; }
-.pdf-left { grid-template: "side pdf center" minmax(0, 1fr) "status status status" auto; }
-.pdf-hidden { grid-template: "side center" minmax(0, 1fr) "status status" auto; }
+.pdf-right { grid-template: "rail side center pdf" minmax(0, 1fr) "status status status status" auto; }
+.pdf-left { grid-template: "rail side pdf center" minmax(0, 1fr) "status status status status" auto; }
+.pdf-hidden { grid-template: "rail side center" minmax(0, 1fr) "status status status" auto; }
+.rail { grid-area: rail; display: flex; flex-direction: column; padding: 4px 0; background: var(--panel); border-right: 1px solid var(--border); }
+.rail button { position: relative; display: grid; place-items: center; width: 100%; height: 40px; padding: 0; border-radius: 0; color: var(--faint); }
+.rail button:hover { background: none; color: var(--text); }
+.rail button[aria-selected="true"] { color: var(--text); box-shadow: inset 2px 0 var(--accent); }
+.rail .badge { position: absolute; right: 4px; bottom: 5px; min-width: 15px; margin: 0; padding: 0 4px; background: var(--accent); color: var(--on-accent); font: 600 9px/15px system-ui, sans-serif; text-align: center; }
 .side { grid-area: side; }
 .center { grid-area: center; }
 .pdf { grid-area: pdf; }
 .status { grid-area: status; }
 /* Wider than the line it sits on, so it is easy to grab. */
-.divider { position: absolute; top: 0; bottom: 38px; width: 7px; margin-left: -4px; z-index: 5; cursor: col-resize; }
+.divider { position: absolute; top: 0; bottom: 26px; width: 5px; margin-left: -3px; z-index: 5; cursor: col-resize; }
 .divider:hover, .divider:active, .divider:focus-visible { background: var(--accent); outline: none; }
 .side, .center, .pdf { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .side { background: var(--panel); border-right: 1px solid var(--border); }
@@ -67,36 +84,44 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 38px;
+  height: 36px;
   flex: none;
   padding: 0 8px;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
+.bar button { white-space: nowrap; }
 .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tree { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; }
-.tree-bar { height: 34px; background: none; color: var(--faint); }
+.tree-bar { height: 28px; padding: 0 8px 0 14px; background: none; border: 0; gap: 0; color: var(--faint); font-size: 12px; font-weight: 600; }
 .naming { padding: 2px 10px 2px 0; }
 .naming input { width: calc(100% - 14px); min-width: 0; margin-left: 14px; padding: 2px 6px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--accent); border-radius: 5px; outline: none; }
 .naming p { margin: 2px 0 4px 14px; color: var(--error); overflow-wrap: anywhere; }
-.menu { position: fixed; z-index: 20; min-width: 180px; padding: 4px; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; box-shadow: 0 4px 16px #0004; }
+.menu { position: fixed; z-index: 20; min-width: 180px; padding: 4px; display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); }
 .menu button { display: flex; gap: 16px; text-align: left; }
-.menu button:focus { background: var(--selection); outline: none; }
+.menu button:focus { background: var(--active); outline: none; }
 .outline { flex: none; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--border); }
 .outline.open { flex: 1; }
-.outline > .row { flex: none; height: 32px; padding: 0 10px; }
+.outline > .row { flex: none; height: 28px; padding: 0 10px; color: var(--faint); font-size: 12px; font-weight: 600; }
+.outline-items .row { height: 24px; padding-top: 0; padding-bottom: 0; }
 .outline-items { flex: 1; min-height: 0; overflow: auto; padding-bottom: 6px; }
 .outline .hint { margin: 0; padding: 2px 24px; }
 .row { display: flex; align-items: center; width: 100%; border-radius: 0; text-align: left; white-space: nowrap; }
-.row.active { background: var(--selection); }
-.twisty { width: 14px; flex: none; color: var(--faint); }
+.row.active { background: var(--active); }
+.tree .row { height: 24px; padding-top: 0; padding-bottom: 0; }
+.tree .name { overflow: hidden; text-overflow: ellipsis; }
+.tree .nested { position: relative; }
+.tree .nested::before { content: ""; position: absolute; top: 0; bottom: 0; left: var(--guide); width: 1px; background: var(--border); }
+.twisty { display: inline-grid; vertical-align: -2px; place-items: center; width: 14px; margin-right: 5px; flex: none; color: var(--faint); }
+.twisty.open .icon { transform: rotate(90deg); }
+.file-icon { display: grid; margin-right: 5px; color: var(--faint); }
+.file-icon.tex { color: var(--syn-command); }
+.file-icon.bib { color: var(--syn-math); }
+.file-icon.sty { color: var(--syn-style); }
 .dot { width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); display: inline-block; }
 
-.side-tabs { height: 34px; background: none; }
-.side-tabs button { flex: 1; color: var(--faint); }
-.side-tabs button[aria-selected="true"] { background: var(--selection); color: var(--text); }
-.badge { margin-left: 6px; padding: 0 6px; border-radius: 8px; background: var(--border); font-size: 11px; }
+.badge { border-radius: 8px; }
 
 .git { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .git .bar { height: 34px; background: none; }
@@ -115,7 +140,9 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .row-line input, .no-tick { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
 .changes .row { gap: 6px; min-width: 0; padding: 3px 10px 3px 8px; }
 .views { gap: 0; }
-.views button[aria-pressed="false"] { color: var(--faint); }
+.views button { color: var(--faint); }
+.views button:hover { color: var(--text); }
+.views button[aria-pressed="true"] { background: none; color: var(--text); border-radius: 0; box-shadow: inset 0 -2px var(--accent); }
 .history { flex: 1; min-height: 90px; overflow: auto; padding: 4px 0; }
 .history .commit-row { display: block; padding: 5px 10px; white-space: normal; }
 .history .commit-row .grow { display: block; }
@@ -152,9 +179,17 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .letter.resolved { color: var(--accent); }
 .letter.conflict { color: var(--error); }
 
-.tabs { overflow-x: auto; padding: 0 4px; }
-.tab { display: flex; flex: none; border-radius: 5px; color: var(--faint); }
-.tab.active { background: var(--bg); color: var(--text); }
+.tab-bar { padding: 0 8px 0 0; }
+.tabs { flex: 1; min-width: 0; align-self: stretch; display: flex; overflow-x: auto; scrollbar-width: none; }
+.tab { display: flex; flex: none; align-items: center; height: 35px; padding: 0 6px 0 4px; border-right: 1px solid var(--border); color: var(--faint); }
+.tab > button:first-child { height: 100%; border-radius: 0; }
+.tab > button:first-child:hover { background: none; color: var(--text); }
+.tab .tool { width: 20px; height: 20px; opacity: 0; }
+.tab:hover .tool, .tab.active .tool, .tab .tool:focus-visible { opacity: 1; }
+/* Covers the line below, so the tab joins its text. */
+.tab.active { height: 36px; background: var(--bg); color: var(--text); box-shadow: inset 0 2px var(--accent); }
+.compile { flex: none; display: flex; align-items: center; gap: 6px; }
+.compile.primary { padding: 3px 10px; }
 
 .editor { flex: 1; min-height: 0; }
 .diff { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -178,11 +213,14 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .narrow .merge-bar button { padding: 0 5px; }
 .merge-bar span { margin-right: 4px; color: var(--faint); }
 .merge-bar button { padding: 1px 7px; border-color: var(--border); background: var(--bg); }
-.merge-bar button:hover { background: var(--border); }
+.merge-bar button:hover { background: var(--hover); }
 .merge-bar button[aria-pressed="true"] { background: var(--selection); }
 .merge-whole { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--border); }
 .empty { margin: auto; padding: 24px; text-align: center; color: var(--faint); }
-.empty h1 { color: var(--text); margin: 0; }
+.empty h1 { color: var(--text); margin: 0; font-size: 22px; font-weight: 600; }
+.keys { margin: 20px auto 0; width: 250px; }
+.keys div { display: flex; justify-content: space-between; padding: 4px 0; }
+.keys dd { margin: 0; }
 
 .notice { display: flex; align-items: center; margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--border); }
 .notice.error { color: var(--error); }
@@ -196,17 +234,26 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 @keyframes fade { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
 .zoom { min-width: 42px; text-align: center; color: var(--faint); }
 
-button[aria-pressed="true"] { background: var(--selection); }
+button[aria-pressed="true"] { background: var(--active); }
 button:disabled { cursor: default; }
 button:disabled:hover { background: none; }
 .left { text-align: left; }
-.status { border-top: 1px solid var(--border); border-bottom: 0; }
-.status > button:first-child { min-width: 76px; padding: 3px 12px; }
+.status { height: 26px; gap: 2px; padding: 0 6px; border-top: 1px solid var(--border); border-bottom: 0; font-size: 12px; color: var(--faint); }
+.status button, .status select { height: 22px; padding: 0 7px; border: 0; border-radius: 4px; background: none; font-size: 12px; }
+.status button:hover, .status select:hover { background: var(--hover); color: var(--text); }
+.status .grow button { display: inline-flex; align-items: center; gap: 10px; }
+.status .busy { padding: 0 7px; }
 .status .error { color: var(--error); }
+.status .warning { color: var(--syn-math); }
 .switch { display: flex; align-items: center; gap: 7px; }
 .switch::before { content: ""; width: 26px; height: 14px; border-radius: 7px; background: radial-gradient(circle at 7px 50%, var(--bg) 5px, transparent 5.5px) var(--faint); }
 .switch[aria-checked="true"]::before { background: radial-gradient(circle at 19px 50%, var(--bg) 5px, transparent 5.5px) var(--accent); }
-select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; }
+select { appearance: none; font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--border); border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+select:hover { background-color: var(--hover); }
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+select option { background: var(--raised); color: var(--text); }
+/* The arrow is two triangles, as an image can't use the theme's colours. */
+.setting select { padding-right: 26px; background-image: linear-gradient(45deg, transparent 50%, var(--faint) 50%), linear-gradient(-45deg, transparent 50%, var(--faint) 50%); background-position: right 13px center, right 9px center; background-size: 4px 4px; background-repeat: no-repeat; }
 
 .problems { flex: none; height: 200px; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
 .problems ul, .problems pre { flex: 1; overflow: auto; margin: 0; }
@@ -218,8 +265,8 @@ select { font: inherit; color: inherit; background: var(--bg); border: 1px solid
 .mark.error { color: var(--error); }
 .mark.warning { color: var(--syn-math); }
 
-dialog { width: min(520px, calc(100vw - 40px)); max-height: calc(100vh - 60px); padding: 0; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 30px #0005; overflow: hidden; }
-dialog::backdrop { background: #0004; }
+dialog { width: min(520px, calc(100vw - 40px)); max-height: calc(100vh - 60px); padding: 0; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+dialog::backdrop { background: #0006; }
 .dialog { display: flex; flex-direction: column; max-height: calc(100vh - 62px); }
 .dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 16px; }
 .dialog h2 { margin: 16px 0 4px; font: inherit; font-weight: 600; }

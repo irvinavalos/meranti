@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import type { Entry } from "./api";
+import { Icon, Twisty } from "./Icon";
 import { folderOf, joinPath } from "./paths";
 import { SHORTCUTS, matches } from "./shortcuts";
 
@@ -22,6 +23,10 @@ interface Menu {
   x: number;
   y: number;
 }
+
+/** Picks the colour of a file's icon. */
+const fileKind = (name: string) =>
+  /\.(tex|ltx)$/i.test(name) ? "tex" : /\.(bib|bst)$/i.test(name) ? "bib" : /\.(sty|cls)$/i.test(name) ? "sty" : "";
 
 const indent = (depth: number) => ({ paddingLeft: 10 + depth * 14 });
 
@@ -177,11 +182,11 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
               onContextMenu={(e) => openMenu(e, entry)}
               onKeyDown={(e) => onKey(e, entry)}
             >
-              <span className="twisty">{entry.children && (open ? "▾" : "▸")}</span>
-              {entry.name}
+              {entry.children ? <Twisty open={open} /> : <span className={"file-icon " + fileKind(entry.name)}><Icon name="file" size={14} /></span>}
+              <span className="name">{entry.name}</span>
               {dirty.has(entry.path) && <span className="dot" title="Unsaved changes" />}
             </button>
-            {open && <ul>{level(entry.children!, entry.path, depth + 1)}</ul>}
+            {open && <ul className="nested" style={{ "--guide": `${17 + depth * 14}px` } as CSSProperties}>{level(entry.children!, entry.path, depth + 1)}</ul>}
           </li>
         );
       })}
@@ -193,8 +198,9 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
   return (
     <>
       <div className="bar tree-bar">
-        <button onClick={() => add("", "file")}>New file</button>
-        <button onClick={() => add("", "folder")}>New folder</button>
+        <span className="grow">Files</span>
+        <button className="tool" aria-label="New file" title="New file" onClick={() => add("", "file")}><Icon name="newFile" /></button>
+        <button className="tool" aria-label="New folder" title="New folder" onClick={() => add("", "folder")}><Icon name="newFolder" /></button>
       </div>
       <ul className="tree" ref={list} onContextMenu={(e) => openMenu(e, null)}>
         {level(entries, "", 0)}

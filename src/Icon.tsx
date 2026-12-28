@@ -1,0 +1,39 @@
+// Line icons on a 16 by 16 grid, in the colour of the text around them.
+const PATHS = {
+  files: "M9.5 1.5h-5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-9zM9.5 1.5v3h3M6 8h4M6 11h4",
+  branch: "M4.5 5.5v5M4.5 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4.5 14.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM11.5 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM11.5 5.5c0 3-3 3-7 5",
+  settings: "M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6M10 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 13.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  keyboard: "M2.5 3.5h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM4 6.5h.01M6.7 6.5h.01M9.3 6.5h.01M12 6.5h.01M5 9.5h6",
+  folder: "M1.5 12.5v-9a1 1 0 0 1 1-1h3.2l1.6 2h6.2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z",
+  file: "M9.5 1.5h-5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-9zM9.5 1.5v3h3",
+  newFile: "M12.5 7V4.5l-3-3h-5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1H7M9.5 1.5v3h3M11.5 9.5v5M9 12h5",
+  newFolder: "M7.5 13.5h-5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3.2l1.6 2h6.2a1 1 0 0 1 1 1V8M12 9.5v5M9.5 12h5",
+  chevron: "M6 4l4 4-4 4",
+  close: "M4 4l8 8M12 4l-8 8",
+  play: "M4.5 2.5l8 5.5-8 5.5z",
+  stop: "M4 4h8v8H4z",
+  error: "M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4",
+  warning: "M8 2l6.5 11.5h-13zM8 6.5v3.2M8 11.6v.01",
+  info: "M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM8 7.5v3.5M8 5v.01",
+  fetch: "M13.5 2.5v3.5H10M2.5 13.5V10H6M13.2 6A5.6 5.6 0 0 0 3.3 4.9M2.8 10a5.6 5.6 0 0 0 9.9 1.1",
+  down: "M8 2.5v11M3.5 9L8 13.5 12.5 9",
+  up: "M8 13.5v-11M3.5 7L8 2.5 12.5 7",
+  minus: "M3.5 8h9",
+  plus: "M3.5 8h9M8 3.5v9",
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+/** Decoration only: its button needs a text or an `aria-label`. */
+export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
+  return (
+    <svg className={"icon icon-" + name} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+/** Points right when closed and down when open. */
+export function Twisty({ open }: { open: boolean }) {
+  return <span className={"twisty" + (open ? " open" : "")}><Icon name="chevron" size={12} /></span>;
+}

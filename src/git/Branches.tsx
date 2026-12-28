@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { api, type Branch } from "../api";
 import { asError, type Git } from "./useGit";
+import { Icon } from "../Icon";
 
 export function Branches({ git, onDone }: { git: Git; onDone: () => void }) {
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -54,7 +55,7 @@ export function Branches({ git, onDone }: { git: Git; onDone: () => void }) {
       )}
       {!b.current && !b.remote && (
         <button aria-label={`Delete ${b.name}`} title="Delete branch" disabled={git.busy !== null} onClick={() => void remove(b)}>
-          ×
+          <Icon name="close" size={12} />
         </button>
       )}
     </li>

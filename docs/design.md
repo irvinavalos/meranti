@@ -8,8 +8,10 @@
 - **IntelliJ is the reference for git.** Commit, branch, merge and resolve without a terminal.
 
 ## Interface
-- The document is the focus: quiet chrome, one accent colour (green), no decoration.
-- Files on the left, editor and PDF sharing the rest, status and compile along the bottom.
+- The document is the focus: quiet chrome, neutral greys, one accent colour (green), no decoration.
+- Looks like a modern code editor (VS Code, Zed, Cursor): an icon bar at the left edge switches the side panel; flat tabs with Compile at their right end; a thin status bar with the branch, problems and quick choices.
+- Files on the left, editor and PDF sharing the rest.
+- Icons are drawn in `src/Icon.tsx`, never text symbols. Hover and selection in lists are grey; green marks what is current or the main action.
 - Keep the last good result visible (PDF, scroll position, zoom); never flash or blank on rebuild.
 - Never interrupt typing with a dialog. Dialogs are for possible data loss, and their buttons name the action ("Discard changes", not "OK").
 - Errors say what happened and what to do next, in plain words, with raw output one click away.

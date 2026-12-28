@@ -8,6 +8,7 @@ import { FileName, Letter } from "./FileName";
 import { History } from "./History";
 import { MergeBox, MergeFiles } from "./MergeBox";
 import type { Git } from "./useGit";
+import { Twisty } from "../Icon";
 
 interface Props {
   git: Git;
@@ -144,7 +145,7 @@ export function GitPanel({ git, shown, onShow, onCompile }: Props) {
           aria-expanded={showBranches}
           onClick={() => setView(showBranches ? "changes" : "branches")}
         >
-          <span className="twisty">{showBranches ? "▾" : "▸"}</span> {status.branch ?? `No branch (at ${status.head})`}
+          <Twisty open={showBranches} /> {status.branch ?? `No branch (at ${status.head})`}
         </button>
         <RemoteButtons git={git} status={status} onEditRemote={() => setEditRemote(true)} />
       </div>

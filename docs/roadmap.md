@@ -54,6 +54,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] Settings (Ctrl+,): theme, editor text size, PDF position, live compile; the project's engine and main file.
 - [x] Shortcuts: one list (F1) that also supplies the tooltips. No rebinding.
 - [x] File actions: create, rename and delete in the file list. Deleting moves to the system's trash.
+- [x] A look closer to modern code editors: icon bar, flat tabs, thin status bar, neutral colours.
 - [x] Offline packages: a button that downloads common Tectonic packages, with progress and cancel. Also offered when a compile fails for lack of a connection.
 
 Later, not started; ask before beginning:

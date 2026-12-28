@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { CompileResult, Diagnostic } from "./api";
+import { Icon } from "./Icon";
 
 interface Props {
   result: CompileResult;
@@ -9,17 +10,15 @@ interface Props {
   onDownloadPackages: (() => void) | null;
 }
 
-const MARK = { error: "✕", warning: "!", info: "i" };
-
 export function ProblemsPanel({ result, onJump, onClose, onDownloadPackages }: Props) {
   const [showLog, setShowLog] = useState(false);
   return (
     <section className="problems" aria-label="Problems">
-      <div className="bar">
+      <div className="bar views">
         <button aria-pressed={!showLog} onClick={() => setShowLog(false)}>Problems</button>
         <button aria-pressed={showLog} onClick={() => setShowLog(true)}>Full log</button>
         <span className="grow" />
-        <button aria-label="Close problems" onClick={onClose}>×</button>
+        <button className="tool" aria-label="Close problems" onClick={onClose}><Icon name="close" size={14} /></button>
       </div>
       {showLog ? (
         <pre>{result.log}</pre>
@@ -38,7 +37,7 @@ export function ProblemsPanel({ result, onJump, onClose, onDownloadPackages }: P
           {result.diagnostics.map((d, i) => (
             <li key={i}>
               <button className="row" disabled={!d.file} onClick={() => onJump(d)}>
-                <span className={"mark " + d.severity} aria-label={d.severity}>{MARK[d.severity]}</span>
+                <span className={"mark " + d.severity} role="img" aria-label={d.severity}><Icon name={d.severity} size={14} /></span>
                 <span className="grow" title={d.message}>{d.message}</span>
                 {d.file && <span className="where">{d.file}{d.line ? `:${d.line}` : ""}</span>}
               </button>
