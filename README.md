@@ -23,7 +23,7 @@ The folder is optional. For work on Underleaf itself, `pnpm tauri dev` reloads a
 
 ## Using it
 
-The icons at the left edge switch between **Files**, **Search** and **Git**, and hide the panel; shortcuts (F1) and settings (Ctrl+,) are below them.
+The foot of the side panel switches between **Files**, **Search** and **Git**. The status bar has a button that hides the panel (Ctrl+B), shortcuts (F1) and settings (Ctrl+,).
 **Compile** is at the top right of the editor, beside the button that shows or hides the PDF. The bar along the
 bottom shows the branch, the number of problems (click for the list) and the compile time, and has the switch for
 live compile. The engine and the PDF's side are in the settings.

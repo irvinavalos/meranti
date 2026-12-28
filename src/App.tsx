@@ -21,7 +21,7 @@ import type { Shown } from "./git/DiffView";
 import { GitPanel } from "./git/GitPanel";
 import { useGit } from "./git/useGit";
 import { Icon } from "./Icon";
-import { DEFAULT_SIZES, MIN_SIDE, RAIL, fitPanes, isSizes } from "./layout";
+import { DEFAULT_SIZES, MIN_SIDE, EDGE, fitPanes, isSizes } from "./layout";
 import { Jumps, type Place } from "./jumps";
 import { Outline } from "./Outline";
 import { Palette, type Command } from "./Palette";
@@ -31,6 +31,7 @@ import { ProblemsPanel } from "./ProblemsPanel";
 import { keepSession, openedProject, recentProjects } from "./session";
 import { Welcome } from "./Welcome";
 import { SearchPanel, type SearchFor } from "./SearchPanel";
+import { SideHead } from "./SideHead";
 import { SettingsDialog } from "./SettingsDialog";
 import { SHORTCUTS, matches, tip, type ShortcutId } from "./shortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -863,13 +864,10 @@ export default function App() {
     setPdfShown(place !== "hidden");
   };
 
-  /** Choosing the panel that is open closes it. */
-  const pickSide = (tab: SideTab) => (sideShown && sideTab === tab ? setSideShown(false) : openSide(tab));
-
   const merging = !!diff && !diff.commit && !!git.status?.files.find((f) => f.path === diff.path)?.conflict;
   // Three texts side by side need the room.
   const showPdf = pdfShown && !merging && !!project;
-  const room = windowWidth - RAIL;
+  const room = windowWidth - EDGE;
   const showSide = sideShown && !!project;
   const panes = fitPanes(sizes, room, showPdf, showSide);
 
@@ -945,55 +943,15 @@ export default function App() {
     return [...recent, ...[...pathsIn(tree)].filter((p) => !open.has(p) && OPENABLE.test(p)), ...(active ? [active] : [])];
   };
   const columns = !showPdf
-    ? `${RAIL}px ${panes.side}px minmax(0, 1fr)`
+    ? `${panes.side}px minmax(0, 1fr)`
     : pdfSide === "left"
-      ? `${RAIL}px ${panes.side}px ${panes.pdf}px minmax(0, 1fr)`
-      : `${RAIL}px ${panes.side}px minmax(0, 1fr) ${panes.pdf}px`;
+      ? `${panes.side}px ${panes.pdf}px minmax(0, 1fr)`
+      : `${panes.side}px minmax(0, 1fr) ${panes.pdf}px`;
 
   return (
     <div className={"app pdf-" + (showPdf ? pdfSide : "hidden")} style={{ gridTemplateColumns: columns }}>
-      <div className="rail">
-        {project && (
-          <div role="tablist" aria-label="Side panel" aria-orientation="vertical">
-            <button role="tab" aria-label="Files" title="Files" aria-selected={showSide && sideTab === "files"} onClick={() => pickSide("files")}>
-              <Icon name="files" size={20} />
-            </button>
-            <button
-              role="tab"
-              aria-label="Search"
-              title={tip("Search in all files", "search")}
-              aria-selected={showSide && sideTab === "search"}
-              onClick={() => (showSide && sideTab === "search" ? setSideShown(false) : searchFiles())}
-            >
-              <Icon name="search" size={20} />
-            </button>
-            <button
-              role="tab"
-              aria-label={changed ? `Git, ${count(changed, "changed file")}` : "Git"}
-              title="Git"
-              aria-selected={showSide && sideTab === "git"}
-              onClick={() => pickSide("git")}
-            >
-              <Icon name="branch" size={20} />
-              {changed > 0 && <span className="badge">{changed > 99 ? "99+" : changed}</span>}
-            </button>
-          </div>
-        )}
-        <span className="grow" />
-        <button aria-label="Keyboard shortcuts" title={tip("Keyboard shortcuts", "shortcuts")} onClick={() => setPanel("shortcuts")}>
-          <Icon name="keyboard" size={20} />
-        </button>
-        <button aria-label="Settings" title={tip("Settings", "settings")} onClick={() => setPanel("settings")}>
-          <Icon name="settings" size={20} />
-        </button>
-      </div>
       <nav className="side" aria-label="Project files" hidden={!showSide}>
-        <div className="bar">
-          <strong className="grow">{project?.name ?? "Underleaf"}</strong>
-          <button className="tool" aria-label="Open a folder" title={tip("Open a folder", "open")} onClick={pickProject}>
-            <Icon name="folder" />
-          </button>
-        </div>
+        {sideTab !== "files" && <SideHead name={project?.name ?? ""} onOpen={pickProject} />}
         {project && (
           <SearchPanel
             key={project.root}
@@ -1011,6 +969,8 @@ export default function App() {
             {project && (
               <FileTree
                 key={project.root}
+                project={project.name}
+                onOpenFolder={pickProject}
                 entries={tree}
                 active={active}
                 dirty={dirty}
@@ -1031,6 +991,23 @@ export default function App() {
             )}
           </>
         )}
+        <div className="side-tabs" role="tablist" aria-label="Side panel">
+          <button role="tab" aria-selected={sideTab === "files"} onClick={() => openSide("files")}>
+            <Icon name="files" size={14} /> Files
+          </button>
+          <button role="tab" title={tip("Search in all files", "search")} aria-selected={sideTab === "search"} onClick={searchFiles}>
+            <Icon name="search" size={14} /> Search
+          </button>
+          <button
+            role="tab"
+            aria-label={changed ? `Git, ${count(changed, "changed file")}` : "Git"}
+            aria-selected={sideTab === "git"}
+            onClick={() => openSide("git")}
+          >
+            <Icon name="branch" size={14} /> Git
+            {changed > 0 && <span className="badge">{changed > 99 ? "99+" : changed}</span>}
+          </button>
+        </div>
       </nav>
       <main className="center">
         <div className="bar tab-bar" hidden={!project}>
@@ -1134,70 +1111,75 @@ export default function App() {
       {showSide && (
         <Divider
           label="Resize file list"
-          at={RAIL + panes.side}
+          at={EDGE + panes.side}
           size={panes.side}
           min={MIN_SIDE}
           max={panes.maxSide}
-          onMove={(x) => setSizes({ ...sizes, side: fitPanes({ ...sizes, side: x - RAIL }, room, showPdf).side })}
+          onMove={(x) => setSizes({ ...sizes, side: fitPanes({ ...sizes, side: x - EDGE }, room, showPdf).side })}
           onReset={() => setSizes({ ...sizes, side: DEFAULT_SIZES.side })}
         />
       )}
       {showPdf && (
         <Divider
           label="Resize PDF"
-          at={pdfSide === "left" ? RAIL + panes.side + panes.pdf : windowWidth - panes.pdf}
+          at={pdfSide === "left" ? EDGE + panes.side + panes.pdf : windowWidth - panes.pdf}
           size={panes.pdf}
           min={panes.minPdf}
           max={panes.maxPdf}
           onMove={(x) => {
-            const width = pdfSide === "left" ? x - RAIL - panes.side : windowWidth - x;
+            const width = pdfSide === "left" ? x - EDGE - panes.side : windowWidth - x;
             const { pdf, rest } = fitPanes({ side: panes.side, pdf: width / panes.rest }, room, true, showSide);
             setSizes({ ...sizes, pdf: pdf / rest });
           }}
           onReset={() => setSizes({ ...sizes, pdf: DEFAULT_SIZES.pdf })}
         />
       )}
-      {project && (
-        <footer className="bar status">
-          {git.status && (
-            <button title="Show the Git panel" onClick={() => openSide("git")}>
-              <Icon name="branch" size={13} /> {git.status.branch ?? git.status.head}
-            </button>
-          )}
-          {conflict ? (
-            <button className="grow left error" role="alert" onClick={() => void saveAllAndCompile()}>
-              Live compile is paused: {conflict} also changed outside Underleaf. Click here or press {SHORTCUTS.compile.keys[0]} to choose.
-            </button>
-          ) : (
-            <span className="grow">
-              {compiling ? (
-                <span className="busy" role="status">Compiling…</span>
-              ) : (
-                result && (
-                  <button
-                    aria-expanded={showProblems}
-                    aria-label={`${result.pdf ? "" : "No PDF made: "}${count(errors, "error")}, ${count(warnings, "warning")}`}
-                    title="Show or hide the problems"
-                    onClick={() => setShowProblems((s) => !s)}
-                  >
-                    <span className={errors ? "error" : ""}><Icon name="error" size={13} /> {errors}</span>
-                    <span className={warnings ? "warning" : ""}><Icon name="warning" size={13} /> {warnings}</span>
-                    {result.pdf ? `${(result.millis / 1000).toFixed(1)} s` : "No PDF made"}
-                  </button>
-                )
-              )}
-              {!compiling && result && !result.settled && (
-                <button title={tip("Compile fully to update them", "compile")} onClick={() => void saveAllAndCompile()}>
-                  References and page numbers may be out of date
+      <footer className="bar status">
+        {project && (
+          <button className="tool" aria-label="Side panel" aria-pressed={showSide} title={tip(showSide ? "Hide the side panel" : "Show the side panel", "toggleSide")} onClick={() => setSideShown(!sideShown)}>
+            <Icon name="sidebar" size={14} />
+          </button>
+        )}
+        {git.status && (
+          <button title="Show the Git panel" onClick={() => openSide("git")}>
+            <Icon name="branch" size={13} /> {git.status.branch ?? git.status.head}
+          </button>
+        )}
+        {conflict ? (
+          <button className="grow left error" role="alert" onClick={() => void saveAllAndCompile()}>
+            Live compile is paused: {conflict} also changed outside Underleaf. Click here or press {SHORTCUTS.compile.keys[0]} to choose.
+          </button>
+        ) : (
+          <span className="grow">
+            {compiling ? (
+              <span className="busy" role="status">Compiling…</span>
+            ) : (
+              result && (
+                <button
+                  aria-expanded={showProblems}
+                  aria-label={`${result.pdf ? "" : "No PDF made: "}${count(errors, "error")}, ${count(warnings, "warning")}`}
+                  title="Show or hide the problems"
+                  onClick={() => setShowProblems((s) => !s)}
+                >
+                  <span className={errors ? "error" : ""}><Icon name="error" size={13} /> {errors}</span>
+                  <span className={warnings ? "warning" : ""}><Icon name="warning" size={13} /> {warnings}</span>
+                  {result.pdf ? `${(result.millis / 1000).toFixed(1)} s` : "No PDF made"}
                 </button>
-              )}
-            </span>
-          )}
-          {packages.progress && (
-            <button onClick={() => setPanel("settings")}>
-              Packages: {packages.progress.done} of {packages.progress.total}
-            </button>
-          )}
+              )
+            )}
+            {!compiling && result && !result.settled && (
+              <button title={tip("Compile fully to update them", "compile")} onClick={() => void saveAllAndCompile()}>
+                References and page numbers may be out of date
+              </button>
+            )}
+          </span>
+        )}
+        {packages.progress && (
+          <button onClick={() => setPanel("settings")}>
+            Packages: {packages.progress.done} of {packages.progress.total}
+          </button>
+        )}
+        {project && (
           <button
             role="switch"
             aria-checked={live}
@@ -1207,8 +1189,14 @@ export default function App() {
           >
             Live
           </button>
-        </footer>
-      )}
+        )}
+        <button className="tool" aria-label="Keyboard shortcuts" title={tip("Keyboard shortcuts", "shortcuts")} onClick={() => setPanel("shortcuts")}>
+          <Icon name="keyboard" size={14} />
+        </button>
+        <button className="tool" aria-label="Settings" title={tip("Settings", "settings")} onClick={() => setPanel("settings")}>
+          <Icon name="settings" size={14} />
+        </button>
+      </footer>
       {palette !== null && (
         <Palette
           key={palette}
