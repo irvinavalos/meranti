@@ -1,3 +1,305 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { ask, open } from "@tauri-apps/plugin-dialog";
+import { api, type Entry, type ProjectInfo } from "./api";
+import { createEditorState, docText } from "./editor/setup";
+import { FileTree } from "./FileTree";
+import { PdfPane } from "./pdf/PdfPane";
+
+interface Buffer {
+  state: EditorState;
+  /** Content last read from or written to disk. */
+  saved: string;
+}
+
 export default function App() {
-  return <h1>Underleaf</h1>;
+  const [project, setProject] = useState<ProjectInfo | null>(null);
+  const [tree, setTree] = useState<Entry[]>([]);
+  const [tabs, setTabs] = useState<string[]>([]);
+  const [active, setActive] = useState<string | null>(null);
+  const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
+  const [pdf, setPdf] = useState<{ path: string; data: ArrayBuffer } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const host = useRef<HTMLDivElement>(null);
+  const view = useRef<EditorView | null>(null);
+  const buffers = useRef(new Map<string, Buffer>());
+  const activeRef = useRef<string | null>(null);
+  const pdfPath = useRef<string | null>(null);
+  pdfPath.current = pdf?.path ?? null;
+
+  const fail = useCallback((e: unknown) => setMessage(String(e)), []);
+
+  /** Latest state of a buffer; the visible one lives in the view. */
+  const stateOf = useCallback((path: string): EditorState | undefined => {
+    if (path === activeRef.current && view.current) return view.current.state;
+    return buffers.current.get(path)?.state;
+  }, []);
+
+  const refreshDirty = useCallback(() => {
+    const next = new Set<string>();
+    for (const [path, buf] of buffers.current) {
+      const state = stateOf(path);
+      if (state && docText(state) !== buf.saved) next.add(path);
+    }
+    setDirty((prev) =>
+      prev.size === next.size && [...next].every((p) => prev.has(p)) ? prev : next,
+    );
+  }, [stateOf]);
+
+  const makeState = useCallback(
+    (path: string, text: string) =>
+      createEditorState(
+        path,
+        text,
+        EditorView.updateListener.of((u) => u.docChanged && refreshDirty()),
+      ),
+    [refreshDirty],
+  );
+
+  const show = useCallback((path: string | null) => {
+    const v = view.current;
+    if (!v) return;
+    const prev = activeRef.current && buffers.current.get(activeRef.current);
+    if (prev) prev.state = v.state;
+    activeRef.current = path;
+    setActive(path);
+    const next = path && buffers.current.get(path);
+    if (next) {
+      v.setState(next.state);
+      v.focus();
+    }
+  }, []);
+
+  const openFile = useCallback(
+    async (path: string) => {
+      setMessage(null);
+      try {
+        if (/\.pdf$/i.test(path)) {
+          setPdf({ path, data: await api.readBinary(path) });
+          return;
+        }
+        if (!buffers.current.has(path)) {
+          const text = await api.readText(path);
+          if (!buffers.current.has(path)) {
+            const state = makeState(path, text);
+            buffers.current.set(path, { state, saved: text });
+            setTabs((t) => [...t, path]);
+          }
+        }
+        show(path);
+        refreshDirty();
+      } catch (e) {
+        fail(e);
+      }
+    },
+    [fail, makeState, refreshDirty, show],
+  );
+
+  const save = useCallback(
+    async (path: string): Promise<boolean> => {
+      const buf = buffers.current.get(path);
+      const state = stateOf(path);
+      if (!buf || !state) return true;
+      const text = docText(state);
+      if (text === buf.saved) return true;
+      try {
+        let ok = await api.writeText(path, text, buf.saved);
+        if (!ok) {
+          const overwrite = await ask(
+            `${path} was changed outside Underleaf since you opened it. Replace it with your version?`,
+            { title: "File changed on disk", kind: "warning", okLabel: "Replace", cancelLabel: "Cancel" },
+          );
+          if (!overwrite) return false;
+          ok = await api.writeText(path, text, null);
+        }
+        if (ok) buf.saved = text;
+        refreshDirty();
+        return ok;
+      } catch (e) {
+        fail(e);
+        return false;
+      }
+    },
+    [fail, refreshDirty, stateOf],
+  );
+
+  const closeTab = useCallback(
+    async (path: string) => {
+      const buf = buffers.current.get(path);
+      const state = stateOf(path);
+      if (buf && state && docText(state) !== buf.saved) {
+        const discard = await ask(`Close ${path} without saving? Your changes will be lost.`, {
+          title: "Unsaved changes",
+          kind: "warning",
+          okLabel: "Discard changes",
+          cancelLabel: "Keep editing",
+        });
+        if (!discard) return;
+      }
+      const order = [...buffers.current.keys()];
+      const at = order.indexOf(path);
+      if (activeRef.current === path) show(order[at + 1] ?? order[at - 1] ?? null);
+      buffers.current.delete(path);
+      setTabs((t) => t.filter((p) => p !== path));
+      refreshDirty();
+    },
+    [refreshDirty, show, stateOf],
+  );
+
+  const confirmDiscardAll = useCallback(async () => {
+    const unsaved = [...buffers.current].filter(([p, b]) => {
+      const s = stateOf(p);
+      return s && docText(s) !== b.saved;
+    });
+    if (unsaved.length === 0) return true;
+    return ask(`These files have unsaved changes:\n${unsaved.map(([p]) => p).join("\n")}`, {
+      title: "Unsaved changes",
+      kind: "warning",
+      okLabel: "Discard changes",
+      cancelLabel: "Keep editing",
+    });
+  }, [stateOf]);
+
+  const openProject = useCallback(
+    async (path: string) => {
+      try {
+        if (!(await confirmDiscardAll())) return;
+        const info = await api.openProject(path);
+        show(null);
+        buffers.current.clear();
+        setTabs([]);
+        setDirty(new Set());
+        setPdf(null);
+        setMessage(null);
+        setProject(info);
+        setTree(info.tree);
+        if (info.mainFile) await openFile(info.mainFile);
+      } catch (e) {
+        fail(e);
+      }
+    },
+    [confirmDiscardAll, fail, openFile, show],
+  );
+
+  const pickProject = useCallback(async () => {
+    const path = await open({ directory: true, title: "Open a LaTeX project" });
+    if (path) await openProject(path);
+  }, [openProject]);
+
+  /** Pick up outside edits, but never over the user's unsaved work. */
+  const syncFromDisk = useCallback(async () => {
+    try {
+      setTree(await api.listFiles());
+      for (const [path, buf] of [...buffers.current]) {
+        const disk = await api.readText(path).catch(() => null);
+        const state = stateOf(path);
+        if (disk === null || !state || disk === buf.saved) continue;
+        if (docText(state) !== buf.saved) continue; // Save will ask what to do.
+        const next = makeState(path, disk);
+        const anchor = Math.min(state.selection.main.head, next.doc.length);
+        buf.state = next.update({ selection: { anchor } }).state;
+        buf.saved = disk;
+        if (path === activeRef.current) view.current?.setState(buf.state);
+      }
+      if (pdfPath.current) {
+        const path = pdfPath.current;
+        const data = await api.readBinary(path).catch(() => null);
+        if (data && pdfPath.current === path) setPdf({ path, data });
+      }
+      refreshDirty();
+    } catch (e) {
+      fail(e);
+    }
+  }, [fail, makeState, refreshDirty, stateOf]);
+
+  useEffect(() => {
+    const v = new EditorView({ parent: host.current! });
+    view.current = v;
+    return () => {
+      v.destroy();
+      view.current = null;
+    };
+  }, []);
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    api.startupProject().then((p) => (p ? openProject(p) : undefined), fail);
+  }, [fail, openProject]);
+
+  useEffect(() => {
+    const un = api.onFilesChanged(() => void syncFromDisk());
+    return () => void un.then((f) => f());
+  }, [syncFromDisk]);
+
+  useEffect(() => {
+    const un = getCurrentWindow().onCloseRequested(async (e) => {
+      if (!(await confirmDiscardAll())) e.preventDefault();
+    });
+    return () => void un.then((f) => f());
+  }, [confirmDiscardAll]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "s" && activeRef.current) void save(activeRef.current);
+      else if (key === "o") void pickProject();
+      else if (key === "w" && activeRef.current) void closeTab(activeRef.current);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [closeTab, pickProject, save]);
+
+  return (
+    <div className="app">
+      <nav className="side" aria-label="Project files">
+        <div className="bar">
+          <strong className="grow">{project?.name ?? "Underleaf"}</strong>
+          <button onClick={pickProject}>Open…</button>
+        </div>
+        <FileTree entries={tree} active={active} dirty={dirty} onOpen={openFile} />
+      </nav>
+      <main className="center">
+        <div className="bar tabs">
+          {tabs.map((p) => (
+            <span key={p} className={"tab" + (p === active ? " active" : "")}>
+              <button onClick={() => show(p)} title={p}>
+                {p.split("/").pop()}
+                {dirty.has(p) && <span className="dot" title="Unsaved changes" />}
+              </button>
+              <button aria-label={`Close ${p}`} onClick={() => void closeTab(p)}>×</button>
+            </span>
+          ))}
+        </div>
+        {message && (
+          <p className="notice error" role="alert">
+            <span className="grow">{message}</span>
+            <button onClick={() => setMessage(null)}>Dismiss</button>
+          </p>
+        )}
+        <div className="editor" ref={host} hidden={!active} />
+        {!active && (
+          <div className="empty">
+            {project ? (
+              <p>Choose a file on the left to start editing.</p>
+            ) : (
+              <>
+                <h1>Underleaf</h1>
+                <p>Open a folder containing your LaTeX files.</p>
+                <button className="primary" onClick={pickProject}>Open folder</button>
+              </>
+            )}
+          </div>
+        )}
+      </main>
+      <PdfPane data={pdf?.data ?? null} />
+    </div>
+  );
 }
