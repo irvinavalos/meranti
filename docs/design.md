@@ -10,7 +10,7 @@
 ## Interface
 - The document is the focus: quiet chrome, neutral greys, one accent colour (from the theme), no decoration.
 - Modern and minimal: the editor and PDF are rounded panels on a quiet frame, which is lighter than they are in dark mode and darker in light mode. Separate things with space first, a line only where text would run together.
-- The side panel switches between Files, Search and Git at its foot; Compile is at the right end of the tabs, and coloured only while it runs or when the PDF is out of date; breadcrumbs below them say where the cursor is; the status bar has Vim's mode, the branch, problems, the cursor's position, live compile, the switches of both side panels, shortcuts and settings. Choices made once belong in the settings.
+- A bar along the top has what concerns the window: the switches of the side panel and the PDF at its two ends, the project, finding a file, commands, shortcuts and settings. The side panel switches between Files, Search and Git at its foot; Compile is at the right end of the tabs, and coloured only while it runs or when the PDF is out of date; breadcrumbs below them say where the cursor is; the status bar has Vim's mode, the branch, problems, the cursor's position and live compile. Choices made once belong in the settings.
 - The default fonts are bundled: Inter for the interface, JetBrains Mono for text, without joined letters. The few sizes, corners and spaces are listed at the top of `src/styles.css`; use those.
 - Files on the left, editor and PDF sharing the rest.
 - Icons are drawn in `src/Icon.tsx`, never text symbols. Hover, selection and the main button are neutral; the accent is for small signals: the cursor, focus, counts, unsaved changes.

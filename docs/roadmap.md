@@ -79,6 +79,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] Editor: separate colours for sections, environments, references, maths and comments; a rounded current line.
 - [x] Palette, menus, dialogs and welcome page in the same style; a preview beside the files in the palette.
 - [x] Git, diff and merge views to match.
+- [x] A top bar like that of Terax, for the panel switches, the project, finding files, shortcuts and settings.
 
 Later, not started; ask before beginning:
 - Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1. Check what is packed inside the binaries before any public release.

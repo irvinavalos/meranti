@@ -79,19 +79,28 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 
 /* Layout. App.tsx sets the column widths; the gaps between panels are their margins. */
 .app { position: relative; display: grid; height: 100vh; padding-left: 8px; }
-.pdf-right { grid-template: "side center pdf" minmax(0, 1fr) "status status status" auto; }
-.pdf-left { grid-template: "side pdf center" minmax(0, 1fr) "status status status" auto; }
-.pdf-hidden { grid-template: "side center" minmax(0, 1fr) "status status" auto; }
-.side, .center, .pdf { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 8px 8px 0 0; }
+.pdf-right { grid-template: "top top top" auto "side center pdf" minmax(0, 1fr) "status status status" auto; }
+.pdf-left { grid-template: "top top top" auto "side pdf center" minmax(0, 1fr) "status status status" auto; }
+.pdf-hidden { grid-template: "top top" auto "side center" minmax(0, 1fr) "status status" auto; }
+.side, .center, .pdf { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0 8px 0 0; }
+.app:not(:has(> .status)) .center { margin-bottom: 8px; }
 .side, .center, .pdf { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-l); overflow: hidden; }
 .side { grid-area: side; }
 .center { grid-area: center; }
 .pdf { grid-area: pdf; }
 /* Fills the gap to the left of a panel. */
-.divider { position: absolute; top: 8px; bottom: 32px; width: 8px; margin-left: -8px; z-index: 5; cursor: col-resize; }
+.divider { position: absolute; top: 40px; bottom: 32px; width: 8px; margin-left: -8px; z-index: 5; cursor: col-resize; }
 .divider::after { content: ""; position: absolute; inset: 12px 3px; border-radius: 1px; }
 .divider:hover::after, .divider:active::after, .divider:focus-visible::after { background: var(--accent); }
 .divider:focus-visible { outline: none; }
+
+.bar.top { grid-area: top; height: 40px; padding: 0 8px 0 0; border: 0; }
+.top .project { display: flex; align-items: center; gap: 7px; min-width: 0; height: 28px; padding: 0 8px; }
+.top .project strong { overflow: hidden; text-overflow: ellipsis; }
+.top .project .icon { color: var(--faint); }
+.top .find { display: flex; align-items: center; gap: 8px; flex: 0 1 240px; min-width: 0; height: 28px; margin-right: 4px; padding: 0 5px 0 10px; border-radius: var(--r-m); background: var(--hover); color: var(--faint); }
+.top .find:hover { background: var(--active); color: var(--text); }
+.top .find kbd { flex: none; background: none; }
 
 /* What the side panel shows */
 .side-tabs { flex: none; display: flex; gap: 2px; margin-top: auto; padding: 5px; border-top: 1px solid var(--border); }
@@ -347,7 +356,6 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 
 /* Status */
 .status { grid-area: status; height: 32px; gap: 2px; padding: 0 10px 0 8px; border: 0; font-size: 12px; color: var(--faint); }
-.status button.tool { width: 26px; padding: 0; }
 .status button { height: 24px; padding: 0 8px; border: 0; }
 .status button:hover { color: var(--text); }
 .status .grow button { display: inline-flex; align-items: center; gap: 10px; }

@@ -2,12 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import type { Entry } from "./api";
 import { FileIcon, Icon, Twisty } from "./Icon";
 import { folderOf, joinPath } from "./paths";
-import { SideHead } from "./SideHead";
 import { SHORTCUTS, matches } from "./shortcuts";
 
 interface Props {
-  project: string;
-  onOpenFolder: () => void;
   entries: Entry[];
   active: string | null;
   dirty: ReadonlySet<string>;
@@ -120,7 +117,7 @@ function MenuList({ menu, onClose, items }: { menu: Menu; onClose: (row?: string
   );
 }
 
-export function FileTree({ project, onOpenFolder, entries, active, dirty, onOpen, onCreate, onRename, onTrash }: Props) {
+export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, onTrash }: Props) {
   /** Folders that differ from how they start: open at the top, closed below. */
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const [naming, setNaming] = useState<Naming | null>(null);
@@ -196,10 +193,11 @@ export function FileTree({ project, onOpenFolder, entries, active, dirty, onOpen
   const folder = target ? (target.children ? target.path : folderOf(target.path)) : "";
   return (
     <>
-      <SideHead name={project} onOpen={onOpenFolder}>
+      <div className="bar side-head">
+        <strong className="grow">Files</strong>
         <button className="tool" aria-label="New file" title="New file" onClick={() => add("", "file")}><Icon name="newFile" /></button>
         <button className="tool" aria-label="New folder" title="New folder" onClick={() => add("", "folder")}><Icon name="newFolder" /></button>
-      </SideHead>
+      </div>
       <ul className="tree" ref={list} onContextMenu={(e) => openMenu(e, null)}>
         {level(entries, "", 0)}
       </ul>

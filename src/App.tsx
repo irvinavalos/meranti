@@ -32,8 +32,8 @@ import { ProblemsPanel } from "./ProblemsPanel";
 import { keepSession, openedProject, recentProjects } from "./session";
 import { Welcome } from "./Welcome";
 import { SearchPanel, type SearchFor } from "./SearchPanel";
+import { TopBar } from "./TopBar";
 import { CursorButton, VimMode } from "./StatusCursor";
-import { SideHead } from "./SideHead";
 import { SettingsDialog } from "./SettingsDialog";
 import { SHORTCUTS, matches, tip, type ShortcutId } from "./shortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -955,8 +955,19 @@ export default function App() {
 
   return (
     <div className={"app pdf-" + (showPdf ? pdfSide : "hidden")} style={{ gridTemplateColumns: columns }}>
+      <TopBar
+        project={project?.name ?? null}
+        side={showSide}
+        onSide={() => setSideShown(!sideShown)}
+        pdf={merging ? null : pdfShown}
+        onPdf={() => setPdfShown(!pdfShown)}
+        onOpen={() => void pickProject()}
+        onFind={() => setPalette("")}
+        onCommands={() => setPalette(">")}
+        onShortcuts={() => setPanel("shortcuts")}
+        onSettings={() => setPanel("settings")}
+      />
       <nav className="side" aria-label="Project files" hidden={!showSide}>
-        {sideTab !== "files" && <SideHead name={project?.name ?? ""} onOpen={pickProject} />}
         {project && (
           <SearchPanel
             key={project.root}
@@ -974,8 +985,6 @@ export default function App() {
             {project && (
               <FileTree
                 key={project.root}
-                project={project.name}
-                onOpenFolder={pickProject}
                 entries={tree}
                 active={active}
                 dirty={dirty}
@@ -1136,12 +1145,7 @@ export default function App() {
           onReset={() => setSizes({ ...sizes, pdf: DEFAULT_SIZES.pdf })}
         />
       )}
-      <footer className="bar status">
-        {project && (
-          <button className="tool" aria-label="Side panel" aria-pressed={showSide} title={tip(showSide ? "Hide the side panel" : "Show the side panel", "toggleSide")} onClick={() => setSideShown(!sideShown)}>
-            <Icon name="sidebar" size={14} />
-          </button>
-        )}
+      {project && <footer className="bar status">
         {!diff && <VimMode />}
         {git.status && (
           <button title="Show the Git panel" onClick={() => openSide("git")}>
@@ -1194,18 +1198,7 @@ export default function App() {
             Live
           </button>
         )}
-        {project && !merging && (
-          <button className="tool" aria-label="PDF" aria-pressed={pdfShown} title={pdfShown ? "Hide the PDF" : "Show the PDF"} onClick={() => setPdfShown(!pdfShown)}>
-            <Icon name="preview" size={14} />
-          </button>
-        )}
-        <button className="tool" aria-label="Keyboard shortcuts" title={tip("Keyboard shortcuts", "shortcuts")} onClick={() => setPanel("shortcuts")}>
-          <Icon name="keyboard" size={14} />
-        </button>
-        <button className="tool" aria-label="Settings" title={tip("Settings", "settings")} onClick={() => setPanel("settings")}>
-          <Icon name="settings" size={14} />
-        </button>
-      </footer>
+      </footer>}
       {palette !== null && (
         <Palette
           key={palette}
