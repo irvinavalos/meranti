@@ -1,5 +1,7 @@
 import { Compartment, type Extension, type StateEffect } from "@codemirror/state";
-import { Vim, vim } from "@replit/codemirror-vim";
+import { ViewPlugin } from "@codemirror/view";
+import { Vim, getCM, vim } from "@replit/codemirror-vim";
+import { vimStatus } from "./place";
 
 const mark = new Compartment();
 let on = false;
@@ -20,7 +22,22 @@ Vim.defineEx("wq", "wq", saveAndClose);
 Vim.defineEx("xit", "x", saveAndClose);
 Vim.defineEx("edit", "e", () => vimActions.open());
 
-const extension = (): Extension => (on ? vim({ status: true }) : []);
+/** Tells the status bar. Comes after Vim's own plugin, which makes what it listens to. */
+const report = ViewPlugin.define((view) => {
+  const cm = getCM(view);
+  const tell = () => {
+    const now = cm?.state.vim;
+    vimStatus.set({ mode: now?.mode || "normal", keys: (!cm?.state.dialog && now?.status) || "" });
+  };
+  // Vim notes a key only after telling of it.
+  const soon = () => queueMicrotask(tell);
+  const events = ["vim-mode-change", "vim-command-done", "vim-keypress"];
+  for (const e of events) cm?.on(e, soon);
+  tell();
+  return { destroy: () => events.forEach((e) => cm?.off(e, soon)) };
+});
+
+const extension = (): Extension => (on ? [vim(), report] : []);
 
 /** Belongs before every other key binding. */
 export const vimKeys = (): Extension => mark.of(extension());
@@ -28,6 +45,7 @@ export const vimKeys = (): Extension => mark.of(extension());
 /** Applies to editors made later; dispatch the effect to those that exist. */
 export function setVim(next: boolean): StateEffect<unknown> {
   on = next;
+  if (!on) vimStatus.set(null);
   return mark.reconfigure(extension());
 }
 

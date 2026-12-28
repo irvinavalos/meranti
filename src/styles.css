@@ -335,6 +335,12 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 .status button { height: 24px; padding: 0 8px; border: 0; }
 .status button:hover { color: var(--text); }
 .status .grow button { display: inline-flex; align-items: center; gap: 10px; }
+/* Coloured like the text it stands for, which themes keep readable on the editor. */
+.status .mode { flex: none; margin: 0 4px; padding: 0 8px; border-radius: 5px; background: var(--syn-command); color: var(--bg); font: 650 11px/20px var(--sans); text-transform: uppercase; letter-spacing: 0.03em; }
+.status .mode.insert { background: var(--syn-arg); }
+.status .mode.visual { background: var(--syn-style); }
+.status .mode.replace { background: var(--error); }
+.status .keys-typed { padding: 0 4px; font: 12px var(--mono); color: var(--text); }
 .status .busy { padding: 0 8px; }
 .status .error { color: var(--error); }
 .status .warning { color: var(--syn-math); }

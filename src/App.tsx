@@ -14,6 +14,7 @@ import { links } from "./editor/links";
 import { headingsAt, structureOf, type Heading } from "./editor/structure";
 import { changeMarks, compareWith } from "./editor/changes";
 import { showProblems as markProblems } from "./editor/problems";
+import { cursorPlace, placeOf } from "./editor/place";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
@@ -31,6 +32,7 @@ import { ProblemsPanel } from "./ProblemsPanel";
 import { keepSession, openedProject, recentProjects } from "./session";
 import { Welcome } from "./Welcome";
 import { SearchPanel, type SearchFor } from "./SearchPanel";
+import { CursorButton, VimMode } from "./StatusCursor";
 import { SideHead } from "./SideHead";
 import { SettingsDialog } from "./SettingsDialog";
 import { SHORTCUTS, matches, tip, type ShortcutId } from "./shortcuts";
@@ -170,6 +172,7 @@ export default function App() {
   }, [refreshDirty, refreshOutline]);
 
   const trackCursor = useCallback((state: EditorState | null) => {
+    cursorPlace.set(state && placeOf(state));
     const next = state ? headingsAt(structureOf(state.doc).headings, state.doc.lineAt(state.selection.main.head).number) : [];
     setCrumbs((prev) =>
       prev.length === next.length && next.every((h, i) => h.line === prev[i].line && h.title === prev[i].title) ? prev : next,
@@ -1035,17 +1038,6 @@ export default function App() {
               </span>
             )}
           </div>
-          {project && !merging && (
-            <button
-              className="tool"
-              aria-label="PDF"
-              aria-pressed={pdfShown}
-              title={pdfShown ? "Hide the PDF" : "Show the PDF"}
-              onClick={() => setPdfShown(!pdfShown)}
-            >
-              <Icon name="preview" />
-            </button>
-          )}
           {project &&
             (compiling ? (
               <button className="compile due" onClick={() => void api.cancelCompile()}>
@@ -1147,6 +1139,7 @@ export default function App() {
             <Icon name="sidebar" size={14} />
           </button>
         )}
+        {!diff && <VimMode />}
         {git.status && (
           <button title="Show the Git panel" onClick={() => openSide("git")}>
             <Icon name="branch" size={13} /> {git.status.branch ?? git.status.head}
@@ -1186,6 +1179,7 @@ export default function App() {
             Packages: {packages.progress.done} of {packages.progress.total}
           </button>
         )}
+        {active && !diff && <CursorButton onClick={() => setPalette(":")} />}
         {project && (
           <button
             role="switch"
@@ -1195,6 +1189,11 @@ export default function App() {
             onClick={toggleLive}
           >
             Live
+          </button>
+        )}
+        {project && !merging && (
+          <button className="tool" aria-label="PDF" aria-pressed={pdfShown} title={pdfShown ? "Hide the PDF" : "Show the PDF"} onClick={() => setPdfShown(!pdfShown)}>
+            <Icon name="preview" size={14} />
           </button>
         )}
         <button className="tool" aria-label="Keyboard shortcuts" title={tip("Keyboard shortcuts", "shortcuts")} onClick={() => setPanel("shortcuts")}>

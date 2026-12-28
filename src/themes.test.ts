@@ -19,7 +19,7 @@ describe("built-in themes", () => {
     for (const mode of [0, 1])
       it(`${theme.name} is readable in ${mode ? "dark" : "light"} mode`, () => {
         const colour = (name: Parameters<typeof colourOf>[1]) => colourOf(theme, name).match(/#[0-9a-f]{6}/g)![mode];
-        for (const name of ["text", "faint", "error", "syn-command", "syn-arg", "syn-math"] as const)
+        for (const name of ["text", "faint", "error", "syn-command", "syn-arg", "syn-math", "syn-style"] as const)
           expect.soft(contrast(colour(name), colour("bg")), name).toBeGreaterThanOrEqual(4.5);
         // The status bar is on the frame.
         for (const name of ["text", "faint", "error", "syn-math"] as const)
