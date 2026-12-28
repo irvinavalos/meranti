@@ -59,6 +59,8 @@ pub fn explain(output: &str) -> GitError {
         (&["detected dubious ownership"], "This repository belongs to another user of this computer, so git won't open it."),
         (&["index.lock"], "Another git program is using this repository. Wait for it to finish, then try again."),
         (&["Please tell me who you are", "empty ident name", "unable to auto-detect email"], "Git doesn't know your name and email yet."),
+        (&["would be overwritten by checkout", "untracked working tree files would be"], "You have uncommitted changes in files that are different there. Commit them first."),
+        (&["not fully merged"], "This branch has commits that aren't in any other branch, so it was kept."),
         (&["gpg failed to sign", "failed to write commit object"], "The commit couldn't be signed. Check your signing key, or turn off commit signing in git's settings."),
     ];
     let detail = output.trim();
@@ -443,6 +445,17 @@ impl Repo {
         let mut cmd = self.command(Mode::Act);
         cmd.args(args);
         execute(cmd, input, cancel)
+    }
+
+    pub fn remotes(&self) -> Vec<String> {
+        let mut names: Vec<_> = self
+            .settings
+            .iter()
+            .filter_map(|s| s.key.strip_prefix("remote.")?.strip_suffix(".url").map(String::from))
+            .collect();
+        names.sort();
+        names.dedup();
+        names
     }
 
     /// Last value of a setting, by its lowercase name.

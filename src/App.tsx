@@ -27,6 +27,9 @@ interface Buffer {
   saved: string;
 }
 
+const pathsIn = (entries: Entry[]): Set<string> =>
+  new Set(entries.flatMap((e) => (e.children ? [...pathsIn(e.children)] : [e.path])));
+
 export default function App() {
   const [project, setProject] = useState<ProjectInfo | null>(null);
   const [tree, setTree] = useState<Entry[]>([]);
@@ -460,7 +463,19 @@ export default function App() {
     }
   }, [fail, makeState, queued, refreshDirty, refreshOutline, stateOf]);
 
-  const git = useGit({ project: project?.root ?? null, saveAll, queued, syncFromDisk });
+  /** Another branch may lack files that are open, or use other settings. */
+  const reload = useCallback(async () => {
+    await syncFromDisk();
+    try {
+      const paths = pathsIn(await api.listFiles());
+      for (const path of [...buffers.current.keys()]) if (!paths.has(path) && !isDirty(path)) await closeTab(path);
+      setSettings(await api.getSettings());
+    } catch (e) {
+      fail(e);
+    }
+  }, [closeTab, fail, isDirty, syncFromDisk]);
+
+  const git = useGit({ project: project?.root ?? null, saveAll, queued, reload });
 
   useEffect(() => {
     const v = new EditorView({ parent: host.current! });

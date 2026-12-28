@@ -20,7 +20,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src-tauri/src/lsp.rs` | Runs texlab; typed questions that carry the file's current text |
 | `src-tauri/src/synctex.rs` | Source line to PDF place and back, from the `.synctex.gz` next to the PDF |
 | `src-tauri/src/git/run.rs` | Finds the repository, runs `git`, switches off the project's own programs |
-| `src-tauri/src/git/` | `mod.rs` commands, `status.rs` parsing, `commit.rs` staging and committing, `diff.rs` both versions of a changed file |
+| `src-tauri/src/git/` | `mod.rs` commands, `status.rs` parsing, `commit.rs` staging and committing, `diff.rs` both versions of a changed file, `branch.rs` |
 | `src/git/` | `useGit.ts` state and running of git actions; `GitPanel.tsx` the Git tab; `DiffView.tsx` changes of one file, over the editor |
 | `src-tauri/binaries/` | Bundled tools; git-ignored, from `scripts/fetch-tools.sh` |
 | `samples/` | Projects used by the ignored Rust tests; `errors/` is broken on purpose |
@@ -37,7 +37,7 @@ New command: write it in Rust, register it in `lib.rs`, wrap it in `api.ts`.
 
 ## Git
 - All calls go through `Repo::read` (anything automatic: no hooks, no locks, no network) or `Repo::write` (the user asked). Both run in the repository's top folder, which may be above the project; paths sent to the UI are relative to the project.
-- UI actions go through `run` in `useGit.ts`, which saves open files first. Pass `files` if the action may change files: it then runs in `queued` and reloads afterwards. Network calls must not run in `queued`, or saving would wait for them.
+- UI actions go through `run` in `useGit.ts`, which saves open files first. Pass `files` if the action may change files: it then runs in `queued`, and `reload` in `App.tsx` updates open files and settings afterwards. Network calls must not run in `queued`, or saving would wait for them.
 - Status is read again after file changes, after actions, and when the window gets focus, since `.git` isn't watched.
 
 ## Compiling

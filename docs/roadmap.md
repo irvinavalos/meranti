@@ -28,7 +28,7 @@ Not built: creating/renaming/deleting files in the UI (`create_file` exists in R
 - [x] Stage by file (a tick per file), commit, start a repository, ask for name and email
 - [x] Diff: click a changed file. Changed words are marked inside the line.
 - [x] Stage by hunk: a tick beside each change in the diff
-- [ ] Branches
+- [x] Branches: switch, start, delete if nothing is lost. Merging one into another waits for step 5.
 - [ ] Fetch, pull, push
 - [ ] History
 

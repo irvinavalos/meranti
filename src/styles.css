@@ -122,6 +122,12 @@ button.primary { background: var(--accent); color: var(--on-accent); padding: 7p
 .row-line.all { flex: none; height: 32px; gap: 8px; padding-right: 10px; border-bottom: 1px solid var(--border); }
 .row-line input, .no-tick { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
 .changes .row { gap: 6px; min-width: 0; padding: 3px 10px 3px 8px; }
+.branches { flex: 1; min-height: 0; overflow: auto; }
+.branches form { display: flex; gap: 6px; padding: 8px 10px; }
+.branches h3 { margin: 8px 10px 2px; font: inherit; color: var(--faint); }
+.branches .row { padding: 4px 10px; }
+.branches .row-line { padding: 0; }
+.branches .row:disabled { color: inherit; }
 .commit { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
 .commit textarea { height: 76px; resize: vertical; }
 .git input:not([type="checkbox"]), .commit textarea { width: 100%; min-width: 0; padding: 5px 7px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; }

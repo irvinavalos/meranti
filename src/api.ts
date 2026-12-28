@@ -125,6 +125,13 @@ export interface FileDiff {
   binary: boolean;
 }
 
+export interface Branch {
+  name: string;
+  /** The remote it is on, if there is no branch of this name here yet. */
+  remote: string | null;
+  current: boolean;
+}
+
 export const api = {
   compile: () => invoke<CompileResult>("compile"),
   cancelCompile: () => invoke<void>("cancel_compile"),
@@ -165,5 +172,12 @@ export const api = {
   /** Null if there is no change in the text. `from` is a renamed file's earlier path. */
   gitDiff: (source: DiffSource, path: string, from: string | null) =>
     invoke<FileDiff | null>("git_diff", { source, path, from }),
+  /** Most recently used first. */
+  gitBranches: () => invoke<Branch[]>("git_branches"),
+  gitSwitch: (name: string, remote: string | null) => invoke<void>("git_switch", { name, remote }),
+  /** Starts at the current commit; also switches to it. */
+  gitCreateBranch: (name: string) => invoke<void>("git_create_branch", { name }),
+  /** Fails if that would lose commits. */
+  gitDeleteBranch: (name: string) => invoke<void>("git_delete_branch", { name }),
   onFilesChanged: (cb: () => void) => listen("files-changed", cb),
 };

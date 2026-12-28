@@ -1,5 +1,6 @@
 //! Everyday git, through the system's `git`.
 
+mod branch;
 mod commit;
 mod diff;
 mod run;
@@ -11,6 +12,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 
 use crate::project::{self, ProjectState};
+use branch::Branch;
 use diff::{FileDiff, Source};
 use run::{Repo, Result};
 use status::GitStatus;
@@ -116,6 +118,29 @@ pub fn git_diff(app: AppHandle, project: State<'_, ProjectState>, source: Source
     diff::diff(&repo, &source, &format!("{}{path}", repo.prefix), from.as_deref(), &file)
 }
 
+#[tauri::command(async)]
+pub fn git_branches(app: AppHandle, project: State<'_, ProjectState>) -> Result<Vec<Branch>> {
+    branch::branches(&repo(&app, &project)?)
+}
+
+#[tauri::command(async)]
+pub fn git_switch(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, name: String, remote: Option<String>) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    branch::switch(&repo(&app, &project)?, &name, remote.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn git_create_branch(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, name: String) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    branch::create(&repo(&app, &project)?, &name)
+}
+
+#[tauri::command(async)]
+pub fn git_delete_branch(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, name: String) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    branch::delete(&repo(&app, &project)?, &name)
+}
+
 #[cfg(test)]
 mod testing {
     use std::fs;
@@ -142,6 +167,21 @@ mod testing {
             let t = TestRepo { dir, root };
             t.git(&["init", "-q"]);
             t
+        }
+
+        /// With one commit, pushed to a bare repository next to it.
+        pub fn with_remote() -> TestRepo {
+            let t = TestRepo::new();
+            let remote = t.remote();
+            t.git(&["init", "-q", "--bare", &remote]);
+            t.git(&["remote", "add", "origin", &remote]);
+            t.commit("a.tex", "one\n");
+            t.git(&["push", "-qu", "origin", "main"]);
+            t
+        }
+
+        pub fn remote(&self) -> String {
+            self.root.with_file_name("remote.git").to_string_lossy().into_owned()
         }
 
         pub fn allowed(&self) -> PathBuf {

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Branches } from "./Branches";
 import { CommitBox } from "./CommitBox";
 import { api, type FileStatus, type GitError } from "../api";
 import type { Git } from "./useGit";
@@ -100,6 +101,7 @@ function ChangedFile({ file, git, active, onOpen }: FileProps) {
 
 export function GitPanel({ git, active, onOpen }: Props) {
   const { status, error } = git;
+  const [showBranches, setShowBranches] = useState(false);
   const init = (e: FormEvent) => {
     e.preventDefault();
     void git.run("Starting", api.gitInit);
@@ -124,9 +126,14 @@ export function GitPanel({ git, active, onOpen }: Props) {
   return (
     <div className="git">
       <div className="bar">
-        <span className="grow" title="Current branch">
-          {status.branch ?? `No branch (at ${status.head})`}
-        </span>
+        <button
+          className="grow left"
+          title="Current branch. Click to switch or start another."
+          aria-expanded={showBranches}
+          onClick={() => setShowBranches(!showBranches)}
+        >
+          <span className="twisty">{showBranches ? "▾" : "▸"}</span> {status.branch ?? `No branch (at ${status.head})`}
+        </button>
       </div>
       {errorNote}
       {status.programs.length > 0 && <Programs git={git} />}
@@ -136,18 +143,24 @@ export function GitPanel({ git, active, onOpen }: Props) {
           resolve conflicts yet.
         </p>
       )}
-      <div className="row-line all">
-        <Tick files={tickable} label="Include all changes in the commit" git={git} />
-        <span className="grow">Changes</span>
-        <span className="where">{git.busy && `${git.busy}…`}</span>
-      </div>
-      <ul className="changes" aria-label="Changed files">
-        {status.files.map((f) => (
-          <ChangedFile key={f.path} file={f} git={git} active={f.path === active} onOpen={() => onOpen(f.path)} />
-        ))}
-        {status.files.length === 0 && <li className="hint where">No changes since the last commit.</li>}
-      </ul>
-      <CommitBox git={git} status={status} />
+      {showBranches ? (
+        <Branches git={git} onDone={() => setShowBranches(false)} />
+      ) : (
+        <>
+          <div className="row-line all">
+            <Tick files={tickable} label="Include all changes in the commit" git={git} />
+            <span className="grow">Changes</span>
+            <span className="where">{git.busy && `${git.busy}…`}</span>
+          </div>
+          <ul className="changes" aria-label="Changed files">
+            {status.files.map((f) => (
+              <ChangedFile key={f.path} file={f} git={git} active={f.path === active} onOpen={() => onOpen(f.path)} />
+            ))}
+            {status.files.length === 0 && <li className="hint where">No changes since the last commit.</li>}
+          </ul>
+          <CommitBox git={git} status={status} />
+        </>
+      )}
     </div>
   );
 }

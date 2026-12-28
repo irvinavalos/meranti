@@ -8,15 +8,16 @@ interface Editor {
   saveAll: () => Promise<boolean>;
   /** Runs one job at a time together with saves and reloads. */
   queued: <T>(job: () => Promise<T>) => Promise<T>;
-  syncFromDisk: () => Promise<void>;
+  /** Bring the editor in line with files that git may have changed. */
+  reload: () => Promise<void>;
 }
 
-const asError = (e: unknown): GitError =>
+export const asError = (e: unknown): GitError =>
   typeof e === "object" && e !== null && "message" in e
     ? { detail: null, ...(e as { message: string }) }
     : { message: String(e), detail: null };
 
-export function useGit({ project, saveAll, queued, syncFromDisk }: Editor) {
+export function useGit({ project, saveAll, queued, reload }: Editor) {
   /** Undefined until first read; null if the project isn't in a repository. */
   const [status, setStatus] = useState<GitStatus | null | undefined>(undefined);
   const [error, setError] = useState<GitError | null>(null);
@@ -70,13 +71,13 @@ export function useGit({ project, saveAll, queued, syncFromDisk }: Editor) {
         setError(asError(e));
         return false;
       } finally {
-        if (files) await syncFromDisk();
+        if (files) await reload();
         await refresh();
         running.current = false;
         setBusy(null);
       }
     },
-    [queued, refresh, saveAll, syncFromDisk],
+    [queued, refresh, saveAll, reload],
   );
 
   return { status, error, setError, busy, draft, setDraft, refresh, run };
