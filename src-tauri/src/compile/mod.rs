@@ -304,7 +304,17 @@ fn mirror_folders(from: &Path, to: &Path, root: &Path) {
     }
 }
 
-fn prepare_out_dir(root: &Path, engine: EngineKind) -> std::io::Result<PathBuf> {
+/// Where the files of a document go. They are named after it, so documents
+/// from different folders need different places.
+fn out_dir(root: &Path, engine: EngineKind, main: &str) -> PathBuf {
+    let out = root.join(BUILD_DIR).join(match engine {
+        EngineKind::Tectonic => "tectonic",
+        EngineKind::Texlive => "texlive",
+    });
+    Path::new(main).parent().map_or(out.clone(), |folder| out.join(folder))
+}
+
+fn prepare_out_dir(root: &Path, engine: EngineKind, main: &str) -> std::io::Result<PathBuf> {
     let base = root.join(BUILD_DIR);
     fs::create_dir_all(&base)?;
     let ignore = base.join(".gitignore");
@@ -312,10 +322,7 @@ fn prepare_out_dir(root: &Path, engine: EngineKind) -> std::io::Result<PathBuf> 
         // Ignores the whole folder without touching the project's own file.
         fs::write(ignore, "*\n")?;
     }
-    let out = base.join(match engine {
-        EngineKind::Tectonic => "tectonic",
-        EngineKind::Texlive => "texlive",
-    });
+    let out = out_dir(root, engine, main);
     fs::create_dir_all(&out)?;
     Ok(out)
 }
@@ -404,9 +411,10 @@ fn project_path(root: &Path, dir: &Path, file: &str) -> Option<String> {
 
 /// A quick build does one pass, if an earlier build left something to go on.
 /// Its numbering can be one step behind; a full build starts from nothing.
-fn build(root: &Path, tools: &Path, cancel: &AtomicBool, quick: bool) -> Result<CompileResult, String> {
+/// Without `main` it is the one from the settings, or else the likeliest.
+fn build(root: &Path, main: Option<String>, tools: &Path, cancel: &AtomicBool, quick: bool) -> Result<CompileResult, String> {
     let settings = load_settings(root)?;
-    let main = match settings.main {
+    let main = match main.or(settings.main) {
         Some(m) => m,
         None => project::main_file(root)
             .ok_or("No main file found. A main file contains \\documentclass.")?,
@@ -420,7 +428,7 @@ fn build(root: &Path, tools: &Path, cancel: &AtomicBool, quick: bool) -> Result<
         .ok_or("Invalid main file")?;
     let stem = Path::new(file).file_stem().and_then(|s| s.to_str()).unwrap_or(file);
 
-    let out = prepare_out_dir(root, settings.engine).map_err(|e| format!("Build folder: {e}"))?;
+    let out = prepare_out_dir(root, settings.engine, &main).map_err(|e| format!("Build folder: {e}"))?;
     mirror_folders(dir, &out, root);
     let engine: &dyn Engine = match settings.engine {
         EngineKind::Tectonic => &Tectonic,
@@ -521,6 +529,7 @@ pub fn compile(
     app: AppHandle,
     project: State<'_, ProjectState>,
     state: State<'_, CompileState>,
+    main: Option<String>,
     quick: bool,
 ) -> Result<CompileResult, String> {
     let root = project.root()?;
@@ -532,7 +541,16 @@ pub fn compile(
         *current = mine.clone();
     }
     let _turn = state.running.lock().unwrap_or_else(|e| e.into_inner());
-    build(&root, &tools, &mine, quick)
+    build(&root, main, &tools, &mine, quick)
+}
+
+/// The PDF of an earlier build, if there is one.
+#[tauri::command(async)]
+pub fn built_pdf(project: State<'_, ProjectState>, main: String) -> Result<Option<String>, String> {
+    let root = project.root()?;
+    project::resolve(&root, &main)?;
+    let pdf = out_dir(&root, load_settings(&root)?.engine, &main).join(Path::new(&main).with_extension("pdf").file_name().ok_or("Invalid main file")?);
+    Ok(pdf.is_file().then(|| pdf.strip_prefix(&root).unwrap_or(&pdf).to_string_lossy().replace('\\', "/")))
 }
 
 #[tauri::command]
@@ -569,13 +587,13 @@ mod tests {
         let (dir, root) = sample(name);
         store_settings(&root, &Settings { engine, ..Default::default() }).unwrap();
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
-        build(&root, &tools, &AtomicBool::new(false), false).unwrap();
+        build(&root, None, &tools, &AtomicBool::new(false), false).unwrap();
         (dir, root)
     }
 
     pub fn build_for_test(root: &Path) -> CompileResult {
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
-        build(root, &tools, &AtomicBool::new(false), false).unwrap()
+        build(root, None, &tools, &AtomicBool::new(false), false).unwrap()
     }
 
     fn sample(name: &str) -> (tempfile::TempDir, PathBuf) {
@@ -596,7 +614,7 @@ mod tests {
         let (_d, root) = sample(name);
         store_settings(&root, &Settings { engine, ..Default::default() }).unwrap();
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
-        build(&root, &tools, &AtomicBool::new(false), false).unwrap()
+        build(&root, None, &tools, &AtomicBool::new(false), false).unwrap()
     }
 
     // The engine tests need the real tools (and, the first time, a network):
@@ -645,7 +663,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
-        let go = |quick| build(&root, &tools, &AtomicBool::new(false), quick).unwrap();
+        let go = |quick| build(&root, None, &tools, &AtomicBool::new(false), quick).unwrap();
         let write = |body: &str| {
             let text = format!("\\documentclass{{article}}\\begin{{document}}{body}\\end{{document}}");
             fs::write(root.join("main.tex"), text).unwrap();
@@ -680,7 +698,7 @@ mod tests {
         );
         fs::write(root.join("main.tex"), text).unwrap();
         for quick in [false, true] {
-            let r = build(&root, &tools, &AtomicBool::new(false), quick).unwrap();
+            let r = build(&root, None, &tools, &AtomicBool::new(false), quick).unwrap();
             assert!(r.pdf.is_some(), "{}", r.log);
             assert!(!trap.exists(), "quick: {quick}");
         }
@@ -700,6 +718,14 @@ mod tests {
         cmd.args(["-c", "sleep 20; true"]);
         assert!(run(cmd, &cancel).unwrap().is_none());
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn documents_with_the_same_name_have_their_own_files() {
+        let root = Path::new("p");
+        let at = |main| out_dir(root, EngineKind::Tectonic, main);
+        assert_eq!(at("main.tex"), Path::new("p/.underleaf/tectonic"));
+        assert_eq!(at("hw1/main.tex"), Path::new("p/.underleaf/tectonic/hw1"));
     }
 
     #[test]

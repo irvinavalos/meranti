@@ -343,7 +343,7 @@ export function SettingsDialog(p: Props) {
                   value={settings.main ?? ""}
                   onChange={(e) => p.onSettings({ ...settings, main: e.target.value || null })}
                 >
-                  <option value="">Find automatically</option>
+                  <option value="">The document that is open</option>
                   {missing && <option value={missing}>{missing} (missing)</option>}
                   {p.texFiles.map((f) => (
                     <option key={f} value={f}>{f}</option>

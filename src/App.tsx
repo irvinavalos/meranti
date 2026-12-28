@@ -4,7 +4,7 @@ import { ChangeSet, Text, type EditorState, type StateEffect } from "@codemirror
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
-import { api, type CompileResult, type Diagnostic, type Entry, type FileChange, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
+import { api, type CompileResult, type Diagnostic, type Document, type Entry, type FileChange, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { isChanged, makeBuffer, replaceText, setSaved, type Buffer } from "./buffer";
 import { CitationDialog } from "./CitationDialog";
 import { CountDialog } from "./CountDialog";
@@ -26,6 +26,7 @@ import { misspelledAt, spelling, type Misspelled } from "./editor/spelling";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
 import { insertSnippet, whenInserted, type Snippet } from "./editor/snippets";
+import { chooseMain, passedOver } from "./documents";
 import { doubts, pdfName } from "./handIn";
 import { FileTree } from "./FileTree";
 import type { Shown } from "./git/DiffView";
@@ -86,6 +87,19 @@ const OPENABLE = /(\.(tex|ltx|bib|sty|cls|bst|bbx|cbx|def|cfg|clo|tikz|pgf|txt|m
 const pathsIn = (entries: Entry[]): Set<string> =>
   new Set(entries.flatMap((e) => (e.children ? [...pathsIn(e.children)] : [e.path])));
 
+/** What came out of compiling a document. */
+interface Build {
+  result: CompileResult;
+  /** Not only one quick pass. */
+  full: boolean;
+  /** Of the files it was made from. */
+  version: number;
+  /** Whether a full one took long. */
+  slow: boolean;
+  /** The last good PDF. */
+  pdf: string | null;
+}
+
 export default function App() {
   const [project, setProject] = useState<ProjectInfo | null>(null);
   const [tree, setTree] = useState<Entry[]>([]);
@@ -103,6 +117,7 @@ export default function App() {
   /** Being renamed. */
   const [renaming, setRenaming] = useState<Key | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [documents, setDocuments] = useState<Document[]>([]);
   const [compiling, setCompiling] = useState(false);
   /** Files were saved since the last build started. */
   const [unbuilt, setUnbuilt] = useState(false);
@@ -183,6 +198,19 @@ export default function App() {
   }, [diff]);
   const projectRef = useRef(project);
   projectRef.current = project;
+  /** These two are ahead of what is drawn, for a build that starts right after a change. */
+  const settingsRef = useRef(settings);
+  const documentsRef = useRef(documents);
+  const keepSettings = useCallback((next: Settings | null) => setSettings((settingsRef.current = next)), []);
+  const keepDocuments = useCallback((next: Document[]) => setDocuments((documentsRef.current = next)), []);
+  /** What is compiled and shown as a PDF. */
+  const mainRef = useRef<string | null>(null);
+  const main = project ? chooseMain(documents, settings?.main ?? null, active, mainRef.current) : null;
+  mainRef.current = main;
+  /** The last build of each document. */
+  const builds = useRef(new Map<string, Build>());
+  /** Goes up whenever a file changes. */
+  const version = useRef(0);
   const liveTimer = useRef(0);
   const liveCompile = useRef<() => Promise<void>>(async () => {});
   const saveTimer = useRef(0);
@@ -196,7 +224,7 @@ export default function App() {
   const addPictures = useRef<(files: File[]) => Promise<void>>(async () => {});
   addPictures.current = async (files) => {
     const [root, place] = [projectRef.current?.root, activeRef.current];
-    const main = settings?.main ?? project?.mainFile ?? "";
+    const main = mainRef.current ?? "";
     const beside = main.slice(0, Math.max(0, main.lastIndexOf("/")));
     const added: string[] = [];
     for (const file of files) {
@@ -508,6 +536,11 @@ export default function App() {
   }, [fail, format]);
 
   /** With `quiet`, a file that also changed on disk is left alone and reported in the status bar. */
+  const touched = useCallback(() => {
+    version.current++;
+    setUnbuilt(true);
+  }, []);
+
   const save = useCallback(
     (path: string, quiet = false): Promise<boolean> =>
       queued(async () => {
@@ -551,7 +584,7 @@ export default function App() {
           if (ok) {
             setSaved(buf, text, state);
             resolved();
-            setUnbuilt(true);
+            touched();
           }
           refreshDirty();
           return ok;
@@ -613,7 +646,7 @@ export default function App() {
             if (docText(state) === c.old && edit(c.path, set, state.doc)) undo.push(async () => edit(c.path, back, after));
             else left.push(c.path);
           } else if (await api.writeText(c.path, c.new, c.old).catch(() => false)) {
-            setUnbuilt(true);
+            touched();
             undo.push(() => api.writeText(c.path, c.old, c.new));
           } else left.push(c.path);
         }
@@ -648,44 +681,80 @@ export default function App() {
   }, []);
 
   const buildId = useRef(0);
-  /** Whether the last full build took long. */
-  const slow = useRef(false);
-  /** The last full build, as long as no file has changed since. */
-  const upToDate = useRef<CompileResult | null>(null);
+  /** The document being built. */
+  const building = useRef<string | null>(null);
   const buildStarted = useRef(0);
   /** `quiet` is for builds the user didn't ask for. Resolves to null if it was overtaken by another, or failed to run. */
   const compile = useCallback(async (quiet = false): Promise<CompileResult | null> => {
     const id = ++buildId.current;
+    const at = version.current;
     buildStarted.current = Date.now();
-    upToDate.current = null;
     setCompiling(true);
-    setUnbuilt(false);
     try {
-      const quick = quiet && slow.current;
-      const r = await api.compile(quick);
+      // What was just saved may have become a document, or stopped being one.
+      const documents = await api.documents();
+      if (id !== buildId.current) return null;
+      keepDocuments(documents);
+      const main = chooseMain(documents, settingsRef.current?.main ?? null, activeRef.current, mainRef.current);
+      const key = main ?? "";
+      building.current = main;
+      setUnbuilt(false);
+      const last = builds.current.get(key);
+      const quick = quiet && !!last?.slow;
+      const r = await api.compile(main, quick);
       if (r.cancelled && id === buildId.current) setUnbuilt(true);
       if (id !== buildId.current || r.cancelled) return null;
-      if (!quick) {
-        slow.current = r.millis > SLOW_BUILD;
-        upToDate.current = r;
-      }
+      // On failure keep the last good PDF.
+      const built: Build = { result: r, full: !quick, version: at, slow: quick || r.millis > SLOW_BUILD, pdf: r.pdf ?? last?.pdf ?? null };
+      builds.current.set(key, built);
+      // The user may be at another document by now.
+      if (main !== mainRef.current) return r;
       setResult(r);
       setProblems(r.diagnostics);
       // Half-typed commands are often errors; don't open a panel over them.
       if (!quiet && (r.hint || r.diagnostics.some((d) => d.severity === "error"))) toggleProblems(true);
-      // On failure keep showing the last good PDF.
       if (r.pdf) {
         const data = await api.readBinary(r.pdf);
-        if (id === buildId.current) setPdf({ path: r.pdf, data });
+        if (id === buildId.current && main === mainRef.current) setPdf({ path: r.pdf, data });
       }
       return r;
     } catch (e) {
       if (id === buildId.current) fail(e);
       return null;
     } finally {
-      if (id === buildId.current) setCompiling(false);
+      if (id === buildId.current) {
+        building.current = null;
+        setCompiling(false);
+      }
     }
-  }, [fail, setProblems, toggleProblems]);
+  }, [fail, keepDocuments, setProblems, toggleProblems]);
+
+  // Another document has its own PDF and problems. It isn't compiled before the user wants that.
+  useEffect(() => {
+    if (!project || !main) return;
+    const last = builds.current.get(main);
+    setResult(last?.result ?? null);
+    setProblems(last?.result.diagnostics ?? []);
+    setSpot(null);
+    setUnbuilt(building.current !== main && last?.version !== version.current);
+    const still = () => mainRef.current === main && builds.current.get(main) === last;
+    void (async () => {
+      const path = last?.pdf ?? (await api.builtPdf(main));
+      const data = path ? await api.readBinary(path) : null;
+      if (still()) setPdf(path && data ? { path, data } : null);
+    })().catch(() => still() && setPdf(null));
+  }, [project?.root, main, setProblems]);
+
+  const toldOfMain = useRef(new Set<string>());
+  useEffect(() => {
+    const key = `${project?.root}\n${active}`;
+    if (!settings?.main || !passedOver(documents, settings.main, active) || toldOfMain.current.has(key)) return;
+    toldOfMain.current.add(key);
+    setDone({
+      text: `This project always compiles ${settings.main}, not the document you just opened.`,
+      act: { label: "Compile the open one", run: async () => (setDone(null), changeSettings({ ...settings, main: null })) },
+    });
+  }, [active, documents, project?.root, settings]);
 
   const saveAllAndCompile = useCallback(async () => {
     if (await saveAll()) await compile();
@@ -694,10 +763,10 @@ export default function App() {
   const saveThePdf = useRef<() => Promise<void>>(async () => {});
   saveThePdf.current = async () => {
     const root = project?.root;
-    const main = settings?.main ?? project?.mainFile;
     if (!root || !main) return;
     // Never one that is behind the text.
-    const ready = dirty.size === 0 && !unbuilt && !compiling ? upToDate.current : null;
+    const last = builds.current.get(main);
+    const ready = dirty.size === 0 && !compiling && last?.full && last.version === version.current ? last.result : null;
     if (!ready && !(await saveAll())) return;
     const r = ready ?? (await compile());
     if (!r || projectRef.current?.root !== root) return;
@@ -705,7 +774,7 @@ export default function App() {
     const doubt = doubts(r);
     if (doubt && !(await ask(`${doubt} Save it anyway?`, { title: "Save the PDF", kind: "warning", okLabel: "Save anyway", cancelLabel: "Cancel" }))) return toggleProblems(true);
     try {
-      const place = await api.savePdf(r.pdf, pdfName(main, project.name));
+      const place = await api.savePdf(r.pdf, pdfName(mainRef.current ?? main, project.name));
       if (place) setDone({ text: `Saved the PDF as ${place}` });
     } catch (e) {
       fail(e);
@@ -752,9 +821,9 @@ export default function App() {
         if (projectRef.current?.root === root) setScript((s) => s && { ...s, error: String(e) });
       }
       // Quietly, as the user asked for the script. What they typed meanwhile stays unsaved.
-      if (changed && (settings?.main ?? projectRef.current?.mainFile)) await compile(true);
+      if (changed && mainRef.current) await compile(true);
     },
-    [compile, fail, programs, saveAll, settings, toggleScript],
+    [compile, fail, programs, saveAll, toggleScript],
   );
   useEffect(() => {
     // The last of it can come after the result.
@@ -778,14 +847,15 @@ export default function App() {
     async (next: Settings) => {
       try {
         await api.setSettings(next);
-        setSettings(next);
+        keepSettings(next);
+        if (next.engine !== settings?.engine) builds.current.clear();
         // The language is no concern of the PDF.
         if (next.engine !== settings?.engine || next.main !== settings?.main) await saveAllAndCompile();
       } catch (e) {
         fail(e);
       }
     },
-    [fail, saveAllAndCompile, settings],
+    [fail, keepSettings, saveAllAndCompile, settings],
   );
 
   const snippets = useSnippets(settings, (next) => void changeSettings(next));
@@ -904,12 +974,13 @@ export default function App() {
         now.main = to && movedPath(now.main, from, to);
         await api.setSettings(now);
       }
-      setSettings(now);
+      keepSettings(now);
+      keepDocuments(await api.documents());
     } catch (e) {
       fail(e);
     }
     setTree(await api.listFiles());
-  }, [fail]);
+  }, [fail, keepDocuments, keepSettings]);
 
   const renameEntry = useCallback(
     async (from: string, to: string) => {
@@ -926,7 +997,12 @@ export default function App() {
         closed.current = closed.current.map((c) => ({ ...c, path: moved(c.path) }));
         const follow = (d: Diagnostic) => (d.file ? { ...d, file: moved(d.file) } : d);
         problems.current = problems.current.map(follow);
-        setResult((r) => r && { ...r, diagnostics: r.diagnostics.map(follow) });
+        const followed = (r: CompileResult) => ({ ...r, diagnostics: r.diagnostics.map(follow) });
+        setResult((r) => r && followed(r));
+        builds.current = new Map([...builds.current].map(([path, b]) => [moved(path), { ...b, result: followed(b.result) }]));
+        // Ahead of the new list, so that the same document stays.
+        keepDocuments(documentsRef.current.map((d) => ({ path: moved(d.path), parts: d.parts.map(moved) })));
+        mainRef.current = mainRef.current && moved(mainRef.current);
         buffers.current = new Map(
           [...buffers.current].map(([path, buf]) => {
             const state = stateOf(path) ?? buf.state;
@@ -951,7 +1027,7 @@ export default function App() {
       refreshDirty();
       refreshOutline();
     },
-    [followMain, makeState, queued, refreshDirty, refreshOutline, save, stateOf],
+    [followMain, keepDocuments, makeState, queued, refreshDirty, refreshOutline, save, stateOf],
   );
 
   const trashEntry = useCallback(
@@ -1027,6 +1103,8 @@ export default function App() {
         setTabs([]);
         setDirty(new Set());
         setPdf(null);
+        builds.current.clear();
+        mainRef.current = null;
         setSpot(null);
         setSearchFor(null);
         setDone(null);
@@ -1036,6 +1114,7 @@ export default function App() {
         clearTimeout(saveTimer.current);
         setUnbuilt(false);
         setProject(info);
+        keepDocuments(info.documents);
         setTree(info.tree);
         buildId.current++;
         setCompiling(false);
@@ -1044,8 +1123,8 @@ export default function App() {
         setScript(null);
         setShowScript(false);
         const loaded = await api.getSettings().catch((e) => (fail(e), null));
-        setSettings(loaded);
-        const main = loaded?.main ?? info.mainFile;
+        keepSettings(loaded);
+        const main = chooseMain(info.documents, loaded?.main ?? null, null, null);
         const there = pathsIn(info.tree);
         for (const { path, at } of last.tabs) {
           if (!there.has(path)) continue;
@@ -1084,7 +1163,7 @@ export default function App() {
         fail(e);
       }
     },
-    [compile, confirmDiscardAll, fail, loadFile, makeState, queued, show],
+    [compile, confirmDiscardAll, fail, keepDocuments, keepSettings, loadFile, makeState, queued, show],
   );
 
   // The window may also be closed by a crash or a shutdown.
@@ -1115,6 +1194,7 @@ export default function App() {
   const syncFromDisk = useCallback(async () => {
     try {
       setTree(await api.listFiles());
+      keepDocuments(await api.documents());
       for (const [path, buf] of [...buffers.current]) {
         await queued(async () => {
           const disk = await api.readText(path).catch(() => null);
@@ -1145,7 +1225,7 @@ export default function App() {
     } catch (e) {
       fail(e);
     }
-  }, [fail, makeState, queued, refreshDirty, refreshOutline, stateOf, trackCursor]);
+  }, [fail, keepDocuments, makeState, queued, refreshDirty, refreshOutline, stateOf, trackCursor]);
 
   /** Another branch may lack files that are open, or use other settings. */
   const reload = useCallback(async () => {
@@ -1153,11 +1233,11 @@ export default function App() {
     try {
       const paths = pathsIn(await api.listFiles());
       for (const path of [...buffers.current.keys()]) if (!paths.has(path) && !isDirty(path)) await closeTab(path);
-      setSettings(await api.getSettings());
+      keepSettings(await api.getSettings());
     } catch (e) {
       fail(e);
     }
-  }, [closeTab, fail, isDirty, syncFromDisk]);
+  }, [closeTab, fail, isDirty, keepSettings, syncFromDisk]);
 
   const openSide = useCallback(
     (tab: SideTab) => {
@@ -1210,7 +1290,7 @@ export default function App() {
   useEffect(() => {
     const un = api.onFilesChanged(() => {
       // Saving just before a build is heard of only now.
-      if (Date.now() - buildStarted.current > 1000) upToDate.current = null;
+      if (Date.now() - buildStarted.current > 1000) version.current++;
       void syncFromDisk();
       void git.refresh();
     });
@@ -1257,7 +1337,6 @@ export default function App() {
   }, [options.references, tree]);
 
   useEffect(() => {
-    const main = settings?.main ?? project?.mainFile;
     setDefinitions(async () => {
       if (!main) return [];
       const there = pathsIn(tree);
@@ -1309,7 +1388,7 @@ export default function App() {
     const own = activeRef.current;
     if (needs.length === 0 || !root || !own || !IS_LATEX.test(own)) return;
     // Homework is often a folder of documents that have nothing to do with each other.
-    const main = /^[ \t]*\\documentclass/m.test(await textOf(own)) ? own : (settings?.main ?? project.mainFile);
+    const main = /^[ \t]*\\documentclass/m.test(await textOf(own)) ? own : mainRef.current;
     if (!main) return;
     const isNew = (what: string) => !told.current.has(`${root}\n${main}\n${what}`);
     const tell = (what: string) => void told.current.add(`${root}\n${main}\n${what}`);
@@ -1354,7 +1433,6 @@ export default function App() {
 
   /** Of the document, as it is in the editor. */
   const countAll = async () => {
-    const main = settings?.main ?? project?.mainFile;
     if (!main) throw new Error("There is no main file yet. Choose it in Settings, under Project.");
     return countDocument(main, pathsIn(tree), textOf);
   };
@@ -1477,6 +1555,14 @@ export default function App() {
   const showSide = sideShown && !!project;
   const panes = fitPanes(sizes, room, showPdf, showSide);
 
+  /** What else the menu of a file offers. */
+  const fileActions = ({ path }: Entry): { label: string; run: () => void }[] => {
+    const found: { label: string; run: () => void }[] = [];
+    if (settings && settings.main === path) found.push({ label: "Stop always compiling this file", run: () => void changeSettings({ ...settings, main: null }) });
+    else if (settings && documents.some((d) => d.path === path)) found.push({ label: "Always compile this file", run: () => void changeSettings({ ...settings, main: path }) });
+    return found;
+  };
+
   const commands = (): Command[] => {
     const command = (id: ShortcutId, run: () => void, label: string = SHORTCUTS[id].what): Command => ({ label, keys: keyOf(id), run });
     const inEditor = (id: keyof typeof EDITOR_COMMANDS) => command(id, () => {
@@ -1534,7 +1620,7 @@ export default function App() {
               : []),
             command("reopenTab", () => void reopenTab().catch(fail)),
             { label: "Add a citation from a DOI", run: () => setPanel("citation") },
-            ...(settings?.main ?? project.mainFile ? [{ label: "Save this project as a template", run: () => setPanel("template") }] : []),
+            ...(main ? [{ label: "Save this project as a template", run: () => setPanel("template") }] : []),
             ...(settings ? [{ label: "Snippets: Choose the sets of this project", run: () => setShowSets(true) }] : []),
             { label: "Count words", run: () => setPanel("count") },
             ...(pdf ? [command("findInPdf", searchPdf)] : []),
@@ -1630,6 +1716,7 @@ export default function App() {
                 onCreate={createEntry}
                 onRename={renameEntry}
                 onTrash={(e) => void trashEntry(e)}
+                more={fileActions}
               />
             )}
             {active && (
@@ -1784,6 +1871,8 @@ export default function App() {
       <Suspense fallback={<section className="pdf" hidden={!showPdf} />}>
         <PdfPane
           data={pdf?.data ?? null}
+          path={pdf?.path ?? null}
+          name={documents.length > 1 && main ? main : null}
           hidden={!showPdf}
           spot={spot}
           find={findInPdf}
@@ -1937,11 +2026,11 @@ export default function App() {
       {panel === "template" && project && (
         <SaveTemplateDialog
           name={project.name}
-          main={settings?.main ?? project.mainFile ?? ""}
+          main={main ?? ""}
           onSave={async (name, whole) => {
             // Made of what is on disk.
             if (!(await saveAll())) throw new Error("Not all files could be saved.");
-            await api.saveTemplate(settings?.main ?? project.mainFile ?? "", name, whole, snippets.ofProject ?? snippets.defaults);
+            await api.saveTemplate(main ?? "", name, whole, snippets.ofProject ?? snippets.defaults);
             setDone({ text: `Saved ${name.trim()} as a template. It is in the list for new projects${keyOf("newProject") && ` (${keyOf("newProject")})`}.` });
           }}
           onClose={() => (setPanel(null), view.current?.focus())}

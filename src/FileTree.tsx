@@ -14,6 +14,8 @@ interface Props {
   onCreate: (path: string, folder: boolean) => Promise<void>;
   onRename: (from: string, to: string) => Promise<void>;
   onTrash: (entry: Entry) => void;
+  /** What else the menu of an entry offers. */
+  more: (entry: Entry) => { label: string; run: () => void }[];
 }
 
 /** A name being typed: of something new in `folder`, or for `entry`. */
@@ -78,7 +80,7 @@ function NameField({ naming, depth, onDone, onCreate, onRename }: { naming: Nami
   );
 }
 
-export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, onTrash }: Props) {
+export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, onTrash, more }: Props) {
   /** Folders that differ from how they start: open at the top, closed below. */
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const [naming, setNaming] = useState<Naming | null>(null);
@@ -167,6 +169,7 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
           at={menu}
           onClose={(back) => ((next.current = back ? menu.entry?.path : undefined), setMenu(null))}
           items={[
+            ...(target ? more(target) : []),
             { label: "New file", run: () => add(folder, "file") },
             { label: "New folder", run: () => add(folder, "folder") },
             ...(target

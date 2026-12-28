@@ -8,11 +8,18 @@ export interface Entry {
   children: Entry[] | null;
 }
 
+/** Something that can be compiled by itself. */
+export interface Document {
+  path: string;
+  /** The files it takes text from, also through others. */
+  parts: string[];
+}
+
 export interface ProjectInfo {
   root: string;
   name: string;
   tree: Entry[];
-  mainFile: string | null;
+  documents: Document[];
 }
 
 export interface Diagnostic {
@@ -318,7 +325,11 @@ export const api = {
   onThemesChanged: (cb: () => void) => listen("themes-changed", cb),
   listFonts: () => invoke<Font[]>("list_fonts"),
   /** `quick` does a single pass after an earlier build; numbering can be a step behind. */
-  compile: (quick: boolean) => invoke<CompileResult>("compile", { quick }),
+  /** Without a main file it is up to Rust, which has the message for there being none. */
+  compile: (main: string | null, quick: boolean) => invoke<CompileResult>("compile", { main, quick }),
+  documents: () => invoke<Document[]>("list_documents"),
+  /** The PDF of an earlier build of a document, or null. */
+  builtPdf: (main: string) => invoke<string | null>("built_pdf", { main }),
   /** Asks for a place and copies the PDF there. Resolves to that place, or null if there is none. */
   savePdf: (path: string, name: string) => invoke<string | null>("save_pdf", { path, name }),
   cancelCompile: () => invoke<void>("cancel_compile"),

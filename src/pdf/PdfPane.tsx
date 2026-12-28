@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { PdfSpot } from "../api";
@@ -14,6 +14,10 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 interface Props {
   /** Replaced with a new buffer whenever the PDF changes. */
   data: ArrayBuffer | null;
+  /** Each file keeps its own place. */
+  path: string | null;
+  /** The document it comes from, if there are several. */
+  name: string | null;
   /** Stays mounted while hidden, so zoom and scroll position survive. */
   hidden: boolean;
   /** Scrolled to and briefly highlighted whenever it is replaced. */
@@ -132,7 +136,7 @@ function Page({ doc, index, scale, hits, current, mark, onMarkEnd, onPick }: Pag
 }
 
 /** Memoised so dragging a divider doesn't re-render every page. */
-export const PdfPane = memo(function PdfPane({ data, hidden, spot, find, onFindCursor, onPick, onSave }: Props) {
+export const PdfPane = memo(function PdfPane({ data, path, name, hidden, spot, find, onFindCursor, onPick, onSave }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   /** null fits the page to the pane. */
   const [fixed, setFixed] = useState<number | null>(null);
@@ -159,6 +163,17 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, find, onFindC
     goTo(spot.page, spot.y);
     setMark(spot);
   }, [goTo, spot]);
+
+  const places = useRef(new Map<string, number>());
+  const shownPath = useRef<string | null>(null);
+  const pathRef = useRef(path);
+  pathRef.current = path;
+  useLayoutEffect(() => {
+    const [el, now] = [scroller.current, pathRef.current];
+    if (!el || !doc || shownPath.current === now) return;
+    shownPath.current = now;
+    el.scrollTop = (now && places.current.get(now)) || 0;
+  }, [doc]);
 
   const search = useFind(doc);
   const { current, target, open } = search;
@@ -232,7 +247,7 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, find, onFindC
       }}
     >
       <div className="bar">
-        <span className="grow">{doc ? `${doc.numPages} page${doc.numPages === 1 ? "" : "s"}` : "PDF"}</span>
+        <span className="grow" title={name ?? undefined}>{name && `${name.split("/").slice(-2).join("/")} · `}{doc ? `${doc.numPages} page${doc.numPages === 1 ? "" : "s"}` : "PDF"}</span>
         {doc && (
           <button className="tool" aria-label="Search in the PDF" aria-pressed={search.shown} title={tip("Search in the PDF", "findInPdf")} onClick={search.shown ? search.close : open}>
             <Icon name="search" />
@@ -264,7 +279,7 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, find, onFindC
       </div>
       {doc && search.shown && <FindBar find={search} onClose={() => scroller.current?.focus()} />}
       {error && <p className="notice error">Can't show this PDF: {error}</p>}
-      <div className={"pdf-scroll" + (dark ? " dark" : "")} ref={scroller} tabIndex={0} aria-label="Pages">
+      <div className={"pdf-scroll" + (dark ? " dark" : "")} ref={scroller} onScroll={(e) => shownPath.current === path && path && places.current.set(path, e.currentTarget.scrollTop)} tabIndex={0} aria-label="Pages">
         {doc ? (
           Array.from({ length: doc.numPages }, (_, i) => (
             <Page

@@ -3,13 +3,15 @@
 //! The UI only ever names files by their path relative to the project root.
 //! `resolve` is the single gate that keeps those paths inside the root.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use regex::Regex;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
@@ -50,7 +52,7 @@ pub struct ProjectInfo {
     pub root: String,
     pub name: String,
     pub tree: Vec<Entry>,
-    pub main_file: Option<String>,
+    pub documents: Vec<Document>,
 }
 
 /// Turn a UI-supplied relative path into an absolute one inside `root`.
@@ -116,14 +118,35 @@ pub fn list_dir(dir: &Path, rel: &str) -> Vec<Entry> {
     entries
 }
 
-fn has_documentclass(text: &str) -> bool {
-    text.lines()
-        .any(|l| l.trim_start().starts_with("\\documentclass"))
+/// Something that can be compiled by itself.
+#[derive(Serialize)]
+pub struct Document {
+    pub path: String,
+    /// The files it takes text from, also through others.
+    pub parts: Vec<String>,
 }
 
-/// Pick the file to compile: a `\documentclass` file, preferring usual names
-/// and then the one closest to the project root.
-pub fn detect_main_file(root: &Path, tree: &[Entry]) -> Option<String> {
+static CLASS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^[ \t]*\\documentclass\s*(?:\[[^\]]*\])?\s*(?:\{\s*(\w*))?").unwrap());
+static COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(^|[^\\])((?:\\\\)*)%.*").unwrap());
+static INCLUDE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\\(?:input|include|subfile|subfileinclude|((?:sub)?import))\*?\s*\{([^{}]*)\}(?:\s*\{([^{}]*)\})?").unwrap());
+
+fn without_dots(path: &str) -> String {
+    let mut parts = vec![];
+    for p in path.split('/') {
+        match p {
+            ".." => drop(parts.pop()),
+            "" | "." => {}
+            _ => parts.push(p),
+        }
+    }
+    parts.join("/")
+}
+
+/// The documents of a project, the likeliest main file first: by the usual
+/// names, and then by how close it is to the root. Files that others include
+/// only count if there is nothing else.
+pub fn documents(root: &Path, tree: &[Entry]) -> Vec<Document> {
     fn collect(entries: &[Entry], out: &mut Vec<String>) {
         for e in entries {
             match &e.children {
@@ -133,20 +156,67 @@ pub fn detect_main_file(root: &Path, tree: &[Entry]) -> Option<String> {
             }
         }
     }
-    let mut candidates = vec![];
-    collect(tree, &mut candidates);
-    candidates.retain(|p| {
-        fs::read(root.join(p)).is_ok_and(|b| has_documentclass(&String::from_utf8_lossy(&b)))
-    });
-    candidates.into_iter().min_by_key(|p| {
-        let name = p.rsplit('/').next().unwrap_or(p);
+    let mut paths = vec![];
+    collect(tree, &mut paths);
+    let texts: BTreeMap<String, String> = paths
+        .into_iter()
+        .filter_map(|p| {
+            let text = fs::read(root.join(&p)).ok()?;
+            let text = String::from_utf8_lossy(&text);
+            let live: Vec<_> = text.lines().map(|l| COMMENT.replace(l, "$1$2")).collect();
+            Some((p, live.join("\n")))
+        })
+        .collect();
+    let folder = |path: &str| path.rfind('/').map_or(String::new(), |i| path[..=i].to_string());
+    let parts = |main: &str| {
+        let mut found: Vec<String> = vec![];
+        let mut open = vec![main.to_string()];
+        while let Some(file) = open.pop() {
+            for m in INCLUDE.captures_iter(&texts[&file]) {
+                let named = match (&m[2], m.get(1), m.get(3)) {
+                    (first, Some(_), Some(second)) => format!("{first}/{}", second.as_str().trim()),
+                    (first, ..) => first.trim().to_string(),
+                };
+                let part = [folder(main), folder(&file)]
+                    .iter()
+                    .flat_map(|from| ["", ".tex"].map(|end| without_dots(&format!("{from}{named}{end}"))))
+                    .find(|p| texts.contains_key(p));
+                if let Some(part) = part && part != main && !found.contains(&part) {
+                    found.push(part.clone());
+                    open.push(part);
+                }
+            }
+        }
+        found
+    };
+    let (mut whole, mut rest) = (vec![], vec![]);
+    for (path, text) in &texts {
+        let Some(class) = CLASS.captures(text) else { continue };
+        let piece = class.get(1).is_some_and(|c| ["subfiles", "standalone"].contains(&c.as_str()));
+        let one = Document { path: path.clone(), parts: parts(path) };
+        if piece { rest.push(one) } else { whole.push(one) }
+    }
+    let included: BTreeSet<String> = whole.iter().flat_map(|d| d.parts.iter().cloned()).collect();
+    let (used, mut found): (Vec<_>, Vec<_>) = whole.into_iter().partition(|d| included.contains(&d.path));
+    if found.is_empty() {
+        found = if used.is_empty() { rest } else { used };
+    }
+    found.sort_by_key(|d| {
+        let name = d.path.rsplit('/').next().unwrap_or(&d.path);
         let usual = ["main.tex", "thesis.tex", "paper.tex"].contains(&name);
-        (p.matches('/').count(), !usual, p.clone())
-    })
+        (d.path.matches('/').count(), !usual, d.path.clone())
+    });
+    found
 }
 
 pub fn main_file(root: &Path) -> Option<String> {
-    detect_main_file(root, &list_dir(root, ""))
+    documents(root, &list_dir(root, "")).into_iter().next().map(|d| d.path)
+}
+
+#[tauri::command(async)]
+pub fn list_documents(state: State<'_, ProjectState>) -> Result<Vec<Document>, String> {
+    let root = state.root()?;
+    Ok(documents(&root, &list_dir(&root, "")))
 }
 
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -229,7 +299,7 @@ pub fn open_project(
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default(),
-        main_file: detect_main_file(&root, &tree),
+        documents: documents(&root, &tree),
         tree,
     };
     *state.0.lock().map_err(|e| e.to_string())? = Some(OpenProject {
@@ -473,6 +543,26 @@ mod tests {
         let tree = list_dir(&root, "");
         let names: Vec<_> = tree.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(names, ["chapters", "appendix.tex", "main.tex"]);
-        assert_eq!(detect_main_file(&root, &tree).as_deref(), Some("main.tex"));
+        assert_eq!(main_file(&root).as_deref(), Some("main.tex"));
+    }
+
+    #[test]
+    fn documents_and_what_they_include() {
+        let (_d, root) = project();
+        let put = |path: &str, text: &str| {
+            fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+            fs::write(root.join(path), text).unwrap();
+        };
+        let found = || documents(&root, &list_dir(&root, "")).into_iter().map(|d| (d.path, d.parts.join(" "))).collect::<Vec<_>>();
+        let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+        put("sub.tex", "\\documentclass[hw1]{subfiles}");
+        assert_eq!(found(), [pair("sub.tex", "")]);
+        put("hw1.tex", "\\documentclass\n[a4paper]{article}\\input{macros}% \\input{none}\n\\subfile{sub}");
+        put("macros.tex", "\\input{hw1}\\input{deep/x.tex}");
+        put("deep/x.tex", "\\input{y}");
+        put("deep/y.tex", "");
+        put("two/main.tex", "\\documentclass{article}\\import{../deep}{y}\\input{../whole}");
+        put("whole.tex", "\\documentclass{article}");
+        assert_eq!(found(), [pair("hw1.tex", "macros.tex sub.tex deep/x.tex deep/y.tex"), pair("two/main.tex", "deep/y.tex whole.tex")]);
     }
 }
