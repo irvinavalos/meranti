@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { api, type GitStatus } from "../api";
 import type { Git } from "./useGit";
+import { matches, tip } from "../shortcuts";
 
 /** Asks who the user is, if git doesn't know. Call `save` before committing. */
 export function useIdentity(status: GitStatus): { fields: ReactNode; ready: boolean; save: () => Promise<void> } {
@@ -60,7 +61,7 @@ export function CommitBox({ git, status }: { git: Git; status: GitStatus }) {
         readOnly={git.busy === "Committing"}
         onChange={(e) => git.setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
+          if (!matches(e, "commit")) return;
           e.preventDefault();
           void commit();
         }}
@@ -68,7 +69,7 @@ export function CommitBox({ git, status }: { git: Git; status: GitStatus }) {
       {status.stagedOutside > 0 && (
         <p className="where">Also includes {status.stagedOutside} staged outside this folder.</p>
       )}
-      <button className="primary" disabled={!ready} title="Commit the ticked changes (Ctrl+Enter)">
+      <button className="primary" disabled={!ready} title={tip("Commit the ticked changes", "commit")}>
         {staged > 0 ? `Commit ${staged} file${staged === 1 ? "" : "s"}` : "Tick files to commit"}
       </button>
     </form>

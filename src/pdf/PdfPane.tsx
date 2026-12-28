@@ -3,6 +3,7 @@ import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { PdfSpot } from "../api";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import { tip } from "../shortcuts";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -189,7 +190,7 @@ export const PdfPane = memo(function PdfPane({ data, hidden, spot, onFindCursor,
       <div className="bar">
         <span className="grow">{doc ? `${doc.numPages} page${doc.numPages === 1 ? "" : "s"}` : "PDF"}</span>
         {doc && onFindCursor && (
-          <button title="Show the cursor's line in the PDF (Ctrl+J)" onClick={onFindCursor}>Find cursor</button>
+          <button title={tip("Show the cursor's line in the PDF", "findCursor")} onClick={onFindCursor}>Find cursor</button>
         )}
         <button aria-pressed={fixed === null} onClick={() => setFixed(null)}>Fit</button>
         <button onClick={() => step(-1)} aria-label="Zoom out">−</button>

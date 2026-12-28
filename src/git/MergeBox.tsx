@@ -4,6 +4,7 @@ import { useIdentity } from "./CommitBox";
 import type { Shown } from "./DiffView";
 import { FileName, Letter } from "./FileName";
 import type { Git } from "./useGit";
+import { matches } from "../shortcuts";
 
 interface Props {
   git: Git;
@@ -116,7 +117,7 @@ export function MergeBox({ git, status, merge, onCompile }: Props & { onCompile:
           readOnly={git.busy === "Finishing"}
           onChange={(e) => git.setMergeDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
+            if (!matches(e, "commit")) return;
             e.preventDefault();
             void finish();
           }}

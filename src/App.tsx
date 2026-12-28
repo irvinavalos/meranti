@@ -18,6 +18,8 @@ import { isBoolean, isEditorSize, isSide, isSideTab, isTheme, usePref, type Side
 import { MergeView } from "./merge/MergeView";
 import { ProblemsPanel } from "./ProblemsPanel";
 import { EngineChoice, PdfPlace, SettingsDialog } from "./SettingsDialog";
+import { SHORTCUTS, matches, tip } from "./shortcuts";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 
 /** How long typing must pause before a live compile. */
 const LIVE_DELAY = 800;
@@ -56,7 +58,8 @@ export default function App() {
   const [pdfShown, setPdfShown] = usePref("pdf.shown", true, isBoolean);
   const [theme, setTheme] = usePref<Theme>("theme", "system", isTheme);
   const [editorSize, setEditorSize] = usePref("editor.size", 14, isEditorSize);
-  const [showSettings, setShowSettings] = useState(false);
+  /** Shown over the app. */
+  const [panel, setPanel] = useState<"settings" | "shortcuts" | null>(null);
   const [live, setLive] = usePref("live", false, isBoolean);
   /** File that stopped live compile because it also changed on disk. */
   const [conflict, setConflict] = useState<string | null>(null);
@@ -540,20 +543,19 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector("dialog[open]")) return;
-      const key = e.key.toLowerCase();
-      // In the commit message, Ctrl+Enter commits.
-      if (key === "enter" && (e.target as Element).closest?.(".commit")) return;
-      if (key === "k" && !e.shiftKey && projectRef.current) {
+      if (document.querySelector("dialog[open]")) return;
+      if (matches(e, "commitBox") && projectRef.current) {
         setSideTab("git");
         git.setView("changes");
         setTimeout(() => document.querySelector<HTMLElement>(".commit textarea")?.focus());
-      } else if (key === "s" || key === "enter") void saveAllAndCompile();
-      else if (key === "j") void showInPdf();
-      else if (key === "o") void pickProject();
-      else if (key === ",") setShowSettings(true);
-      else if (key === "w" && diffRef.current) show(activeRef.current);
-      else if (key === "w" && activeRef.current) void closeTab(activeRef.current);
+      } else if (matches(e, "commit") && (e.target as Element).closest?.(".commit")) return; // Same keys as compiling.
+      else if (matches(e, "compile")) void saveAllAndCompile();
+      else if (matches(e, "findCursor")) void showInPdf();
+      else if (matches(e, "open")) void pickProject();
+      else if (matches(e, "settings")) setPanel("settings");
+      else if (matches(e, "shortcuts")) setPanel("shortcuts");
+      else if (matches(e, "closeTab") && diffRef.current) show(activeRef.current);
+      else if (matches(e, "closeTab") && activeRef.current) void closeTab(activeRef.current);
       else return;
       e.preventDefault();
       e.stopPropagation();
@@ -590,7 +592,7 @@ export default function App() {
         <div className="bar">
           <strong className="grow">{project?.name ?? "Underleaf"}</strong>
           <button onClick={pickProject}>Open…</button>
-          <button aria-label="Settings" title="Settings (Ctrl+,)" onClick={() => setShowSettings(true)}>⚙</button>
+          <button aria-label="Settings" title={tip("Settings", "settings")} onClick={() => setPanel("settings")}>⚙</button>
         </div>
         {project && (
           <div className="bar side-tabs" role="tablist">
@@ -701,13 +703,13 @@ export default function App() {
           {compiling ? (
             <button onClick={() => void api.cancelCompile()}>Stop</button>
           ) : (
-            <button className="primary" title="Save and compile (Ctrl+S)" onClick={() => void saveAllAndCompile()}>
+            <button className="primary" title={tip("Save and compile", "compile")} onClick={() => void saveAllAndCompile()}>
               Compile
             </button>
           )}
           {conflict ? (
             <button className="grow left error" role="alert" onClick={() => void saveAllAndCompile()}>
-              Live compile is paused: {conflict} also changed outside Underleaf. Click here or press Ctrl+S to choose.
+              Live compile is paused: {conflict} also changed outside Underleaf. Click here or press {SHORTCUTS.compile.keys[0]} to choose.
             </button>
           ) : (
             <button className="grow left" disabled={!result} onClick={() => setShowProblems((s) => !s)}>
@@ -733,7 +735,8 @@ export default function App() {
           )}
         </footer>
       )}
-      {showSettings && (
+      {panel === "shortcuts" && <ShortcutsDialog onClose={() => setPanel(null)} />}
+      {panel === "settings" && (
         <SettingsDialog
           theme={theme}
           onTheme={setTheme}
@@ -747,7 +750,8 @@ export default function App() {
           onSettings={(next) => void changeSettings(next)}
           texFiles={texFiles}
           projectName={project?.name ?? null}
-          onClose={() => setShowSettings(false)}
+          onShortcuts={() => setPanel("shortcuts")}
+          onClose={() => setPanel((p) => (p === "settings" ? null : p))}
         />
       )}
     </div>

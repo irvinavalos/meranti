@@ -4,6 +4,7 @@ import { mergeSetup, readOnlySetup } from "../editor/setup";
 import { wordDiff } from "../git/words";
 import type { Segment, Versions } from "./chunks";
 import { decide, openConflicts, progress, progressField, type Decision, type Progress } from "./result";
+import { editorKey, tip, type ShortcutId } from "../shortcuts";
 
 /** Height of the choices above a conflict, which take two rows in a narrow pane. The same is in styles.css. */
 const BAR = { wide: 30, narrow: 54 };
@@ -130,6 +131,8 @@ export interface Names {
   theirs: string;
 }
 
+const CHOICE_KEYS = ["choice1", "choice2", "choice3", "choice4"] as const satisfies ShortcutId[];
+/** In the order of CHOICE_KEYS. */
 const CHOICES: { decision: Decision; label: string; title: (n: Names) => string }[] = [
   { decision: "yours", label: "Yours", title: (n) => `Use the version of ${n.yours}` },
   { decision: "theirs", label: "Theirs", title: (n) => `Use the version of ${n.theirs}` },
@@ -164,7 +167,7 @@ class Bar extends WidgetType {
     CHOICES.forEach(({ decision, label, title }, i) => {
       const button = document.createElement("button");
       button.textContent = label;
-      button.title = `${title(this.names)} (Alt+${i + 1})`;
+      button.title = tip(title(this.names), CHOICE_KEYS[i]);
       button.setAttribute("aria-pressed", String(this.decision === decision));
       button.onclick = () => this.choose(this.segment, decision);
       el.append(button);
@@ -220,7 +223,7 @@ export class MergePanes {
     };
     const extensions: Extension = [
       Prec.high(
-        keymap.of(CHOICES.map(({ decision }, i) => ({ key: `Alt-${i + 1}`, run: () => this.chooseHere(decision) }))),
+        keymap.of(CHOICES.map(({ decision }, i) => ({ key: editorKey(CHOICE_KEYS[i]), run: () => this.chooseHere(decision) }))),
       ),
       mergeSetup(path),
       highlightSpecialChars(),

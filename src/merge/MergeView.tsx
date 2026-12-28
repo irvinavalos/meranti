@@ -6,6 +6,7 @@ import { asError, type Git } from "../git/useGit";
 import { segments, versions, type Versions } from "./chunks";
 import { MergePanes } from "./panes";
 import { begin, fromDraft, openConflicts, resultText, toDraft } from "./result";
+import { matches, tip } from "../shortcuts";
 
 const DRAFT_DELAY = 300;
 
@@ -126,9 +127,10 @@ function Text({ path, file, merge, busy, keep, onUse, onError }: TextProps) {
   }, [file, keep, onError, path, theirs, yours]);
 
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key !== "F7") return;
+    const back = matches(e, "previousChange");
+    if (!back && !matches(e, "nextChange")) return;
     e.preventDefault();
-    panes.current?.jump(e.shiftKey ? -1 : 1);
+    panes.current?.jump(back ? -1 : 1);
   };
   return (
     <div className="merge-text" onKeyDown={onKey}>
@@ -140,8 +142,8 @@ function Text({ path, file, merge, busy, keep, onUse, onError }: TextProps) {
               ? "No conflicts left in this file"
               : "All changes could be combined"}
         </span>
-        <button aria-label="Previous conflict" title="Previous conflict (Shift+F7)" disabled={open === 0} onClick={() => panes.current?.jump(-1)}>↑</button>
-        <button aria-label="Next conflict" title="Next conflict (F7)" disabled={open === 0} onClick={() => panes.current?.jump(1)}>↓</button>
+        <button aria-label="Previous conflict" title={tip("Previous conflict", "previousChange")} disabled={open === 0} onClick={() => panes.current?.jump(-1)}>↑</button>
+        <button aria-label="Next conflict" title={tip("Next conflict", "nextChange")} disabled={open === 0} onClick={() => panes.current?.jump(1)}>↓</button>
         <button
           className="primary"
           disabled={open > 0 || busy}

@@ -20,6 +20,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
+import { editorKey } from "../shortcuts";
 import { completeFrom } from "./complete";
 
 const colours = EditorView.theme({
@@ -156,7 +157,8 @@ export function createEditorState(path: string, text: string, extra: Extension):
       isTex ? StreamLanguage.define(stex) : [],
       syntaxHighlighting(highlight),
       keymap.of([
-        { key: "F8", run: nextDiagnostic, shift: previousDiagnostic },
+        { key: editorKey("nextProblem"), run: nextDiagnostic },
+        { key: editorKey("previousProblem"), run: previousDiagnostic },
         ...closeBracketsKeymap,
         ...defaultKeymap,
         ...searchKeymap,

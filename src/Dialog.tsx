@@ -11,10 +11,19 @@ export function Dialog({ title, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!ref.current!.open) ref.current!.showModal();
+    // Opening moves the focus to the first button.
+    ref.current!.querySelector<HTMLElement>("[data-focus]")?.focus();
   }, []);
   const close = () => ref.current?.close();
   return (
-    <dialog ref={ref} aria-label={title} onClose={onClose} onMouseDown={(e) => e.target === ref.current && close()}>
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onClose={onClose}
+      onMouseDown={(e) => e.target === ref.current && close()}
+      // The browser does this too, but not from every kind of field.
+      onKeyDown={(e) => e.key === "Escape" && close()}
+    >
       <div className="dialog">
         <div className="bar">
           <strong className="grow">{title}</strong>

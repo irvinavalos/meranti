@@ -5,6 +5,7 @@ import { api, type DiffSource, type FileDiff } from "../api";
 import { diffState, plainState } from "./diffState";
 import { withChange, withoutChange } from "./hunks";
 import type { Git } from "./useGit";
+import { matches, tip } from "../shortcuts";
 
 /** A file with changes: those since the last commit, or those a commit made. */
 export interface Shown {
@@ -106,9 +107,10 @@ export function DiffView({ shown: { path, commit }, git, onEdit }: Props) {
     v.focus();
   };
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key !== "F7") return;
+    const back = matches(e, "previousChange");
+    if (!back && !matches(e, "nextChange")) return;
     e.preventDefault();
-    jump(e.shiftKey ? goToPreviousChunk : goToNextChunk);
+    jump(back ? goToPreviousChunk : goToNextChunk);
   };
 
   const comparable = hasText && diff.old !== null && diff.new !== null;
@@ -142,8 +144,8 @@ export function DiffView({ shown: { path, commit }, git, onEdit }: Props) {
         {!commit && <span className="grow" />}
         {comparable && (
           <>
-            <button aria-label="Previous change" title="Previous change (Shift+F7)" onClick={() => jump(goToPreviousChunk)}>↑</button>
-            <button aria-label="Next change" title="Next change (F7)" onClick={() => jump(goToNextChunk)}>↓</button>
+            <button aria-label="Previous change" title={tip("Previous change", "previousChange")} onClick={() => jump(goToPreviousChunk)}>↑</button>
+            <button aria-label="Next change" title={tip("Next change", "nextChange")} onClick={() => jump(goToNextChunk)}>↓</button>
           </>
         )}
         {!commit && diff?.new != null && <button onClick={onEdit}>Edit file</button>}

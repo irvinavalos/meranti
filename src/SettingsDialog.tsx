@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Engine, Settings } from "./api";
 import { Dialog } from "./Dialog";
 import { EDITOR_SIZES, isSide, isTheme, type Side, type Theme } from "./prefs";
+import { tip } from "./shortcuts";
 
 interface Props {
   theme: Theme;
@@ -18,6 +19,7 @@ interface Props {
   /** Files that could be the main file. */
   texFiles: string[];
   projectName: string | null;
+  onShortcuts: () => void;
   onClose: () => void;
 }
 
@@ -82,6 +84,7 @@ export function SettingsDialog(p: Props) {
       <Setting label="Live compile" note="Save and compile shortly after you stop typing">
         <button role="switch" aria-checked={p.live} aria-label="Live compile" className="switch" onClick={p.onLive} />
       </Setting>
+      <button className="link" onClick={p.onShortcuts}>{tip("Keyboard shortcuts", "shortcuts")}</button>
       {p.projectName !== null && (
         <>
           <h2>{p.projectName}</h2>

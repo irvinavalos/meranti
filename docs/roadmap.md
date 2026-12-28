@@ -52,7 +52,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 
 ## 6. Polish and packaging
 - [x] Settings (Ctrl+,): theme, editor text size, PDF position, live compile; the project's engine and main file.
-- [ ] Shortcuts: one list (F1) that also supplies the tooltips. No rebinding.
+- [x] Shortcuts: one list (F1) that also supplies the tooltips. No rebinding.
 - [ ] File actions: create, rename and delete in the file list. Deleting moves to the system's trash.
 - [ ] Offline packages: a button that downloads common Tectonic packages, with progress and cancel. Also offered when a compile fails for lack of a connection.
 

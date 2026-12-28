@@ -49,6 +49,7 @@
 - `@codemirror/merge` joins changes with one equal line between them, so neighbouring paragraphs became one change. `src/git/chunks.ts` replaces its `Chunk.build`; a test fails if an update stops using that.
 - CodeMirror estimates the height of lines out of sight, and a block widget there changes the estimate. So the merge view's spacers stay at fixed places, even with no height; ones that came and went never settled.
 - After a change of text size, CodeMirror measures its lines again only if its theme changes (`remeasureEditors`).
+- `type="search"` fields swallow Escape, so dialogs use plain text fields.
 - PDF.js uses its `legacy` build, for WebKit compatibility.
 - App shortcuts listen in the capture phase, because CodeMirror binds Ctrl+Enter.
 - After a native `<select>` closes, the next press sends no `pointerdown`; dragging uses mouse events.
