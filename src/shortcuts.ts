@@ -31,6 +31,7 @@ export const SHORTCUTS = {
   goToHeading: { keys: ["Ctrl+Shift+O"], what: "Go to a heading", group: "Editor" },
   nextProblem: { keys: ["F8"], what: "Next problem", group: "Editor" },
   previousProblem: { keys: ["Shift+F8"], what: "Previous problem", group: "Editor" },
+  spelling: { keys: ["Ctrl+."], what: "Correct the spelling of the word at the cursor", group: "Editor" },
   // From here to the next group, CodeMirror's own keys.
   suggest: { keys: ["Ctrl+Space"], what: "Suggest commands, citations and labels", group: "Editor" },
   find: { keys: ["Ctrl+F"], what: "Find and replace", group: "Editor" },

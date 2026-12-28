@@ -4,6 +4,7 @@ mod git;
 mod lsp;
 mod project;
 mod search;
+mod spell;
 mod synctex;
 
 use std::path::{Path, PathBuf};
@@ -41,6 +42,7 @@ pub fn run() {
         .manage(appearance::ThemeWatch::default())
         .manage(lsp::LspState::default())
         .manage(git::GitState::default())
+        .manage(spell::SpellState::default())
         .invoke_handler(tauri::generate_handler![
             project::startup_project,
             project::open_project,
@@ -90,6 +92,12 @@ pub fn run() {
             git::git_commit_files,
             git::git_set_identity,
             search::search,
+            spell::spell_languages,
+            spell::spell_check,
+            spell::spell_suggest,
+            spell::spell_words,
+            spell::spell_add,
+            spell::spell_remove,
             lsp::complete,
             lsp::outline,
             lsp::definition,

@@ -34,6 +34,8 @@ export const CHOICES = {
   tabWidth: [4, 2, 8],
   brackets: [true, false],
   suggest: [true, false],
+  /** Marks misspelled words; in which language is chosen elsewhere. */
+  spelling: [false, true],
   /** These two happen when the user saves, not when live compile does. */
   trim: [false, true],
   finalNewline: [false, true],

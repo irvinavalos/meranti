@@ -70,6 +70,7 @@ const colours = EditorView.theme({
   ".cm-lintRange-active": { backgroundColor: "var(--selection)" },
   ".cm-lintPoint:after": { borderBottomColor: "var(--error)" },
   ".cm-lintPoint-warning:after": { borderBottomColor: "var(--syn-math)" },
+  ".cm-misspelled": { textDecoration: "underline wavy 1px var(--syn-command)", textUnderlineOffset: "3px" },
   ".cm-highlightSpace": { backgroundImage: "radial-gradient(circle at 50% 55%, var(--faint) 10%, transparent 14%)" },
   ".cm-highlightTab": { backgroundImage: "linear-gradient(var(--faint), var(--faint))", backgroundSize: "calc(100% - 6px) 1px", backgroundPosition: "3px 55%", backgroundRepeat: "no-repeat" },
   ".cm-trailingSpace": { backgroundColor: "color-mix(in srgb, var(--error) 28%, transparent)", borderRadius: "2px" },

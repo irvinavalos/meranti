@@ -2,17 +2,20 @@ import { useEffect, type ReactNode } from "react";
 import type { Engine, Settings } from "./api";
 import { Dialog } from "./Dialog";
 import { CHOICES, type EditorOptions } from "./editor/options";
+import { Icon } from "./Icon";
 import { FontPicker } from "./FontPicker";
 import { EDITOR_SIZES, isCorners, isLineSpacing, isRowSpacing, isSide, isTheme, type Side } from "./prefs";
-import { tip } from "./shortcuts";
+import { SHORTCUTS, tip } from "./shortcuts";
 import { colourOf } from "./themes";
 import type { Appearance } from "./useAppearance";
 import type { Packages } from "./usePackages";
+import { languageName, type Spelling } from "./useSpelling";
 
 interface Props {
   section: Section;
   onSection: (section: Section) => void;
   options: EditorOptions;
+  spell: Spelling;
   onOption: (change: Partial<EditorOptions>) => void;
   appearance: Appearance;
   vim: boolean;
@@ -64,7 +67,30 @@ const NAMES = {
 
 export type Section = "look" | "editor" | "pdf" | "project";
 
-function EditorSettings({ options, onOption, look, vim, onVim }: Pick<Props, "options" | "onOption" | "vim" | "onVim"> & { look: Appearance }) {
+/** The words the user added, each with a button to take it off the list. */
+function WordList({ label, words, onRemove }: { label: string; words: string[]; onRemove: (word: string) => void }) {
+  if (words.length === 0) return null;
+  return (
+    <div className="setting">
+      <span>{label}</span>
+      <ul className="words">
+        {words.map((w) => (
+          <li key={w}>
+            {w}
+            <button className="tool" aria-label={`Remove ${w}`} title="Remove from the list" onClick={() => onRemove(w)}><Icon name="close" size={10} /></button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function LanguageOptions({ languages, chosen }: { languages: string[]; chosen: string | null }) {
+  const all = chosen === null || languages.includes(chosen) ? languages : [...languages, chosen];
+  return all.map((code) => <option key={code} value={code}>{languageName(code)}{languages.includes(code) ? "" : " (missing)"}</option>);
+}
+
+function EditorSettings({ options, onOption, spell, look, vim, onVim }: Pick<Props, "options" | "spell" | "onOption" | "vim" | "onVim"> & { look: Appearance }) {
   const choice = (key: keyof typeof NAMES, label: string, note?: string) => (
     <Setting label={label} note={note}>
       <select
@@ -117,6 +143,15 @@ function EditorSettings({ options, onOption, look, vim, onVim }: Pick<Props, "op
       {choice("tabWidth", "Width of a tab")}
       {toggle("brackets", "Close brackets", "Typing { adds the } after it")}
       {toggle("suggest", "Suggest while typing", "Ctrl+Space suggests either way")}
+      <h2>Spelling</h2>
+      {toggle("spelling", "Check spelling", `Right-click a marked word to correct it, or press ${SHORTCUTS.spelling.keys[0]}`)}
+      <Setting label="Language" note={spell.current === spell.language ? "A project can have its own" : `This project has its own: ${languageName(spell.current)}`}>
+        <select value={spell.language} onChange={(e) => spell.setLanguage(e.target.value)}>
+          <LanguageOptions languages={spell.languages} chosen={spell.language} />
+        </select>
+      </Setting>
+      <WordList label="My words" words={spell.words.personal} onRemove={(w) => spell.remove(w, false)} />
+      <WordList label="This project's words" words={spell.words.project} onRemove={(w) => spell.remove(w, true)} />
       <h2>When you save</h2>
       {toggle("trim", "Remove spaces at the ends of lines", "Not when live compile saves for you")}
       {toggle("finalNewline", "End the file with a line break", "Not when live compile saves for you")}
@@ -221,7 +256,7 @@ export function SettingsDialog(p: Props) {
       <Toggle label="Animations" note="Buttons fade when the pointer is over them, and arrows turn" on={look.animations} onClick={() => look.setAnimations(!look.animations)} />
       <Toggle label="Outlined status bar" note="A line around each button along the bottom" on={look.pills} onClick={() => look.setPills(!look.pills)} />
       </>}
-      {section === "editor" && <EditorSettings options={p.options} onOption={p.onOption} look={look} vim={p.vim} onVim={p.onVim} />}
+      {section === "editor" && <EditorSettings options={p.options} onOption={p.onOption} spell={p.spell} look={look} vim={p.vim} onVim={p.onVim} />}
       {section === "pdf" && <>
       <Setting label="PDF position">
         <PdfPlace value={p.pdf} onChange={p.onPdf} />
@@ -262,6 +297,12 @@ export function SettingsDialog(p: Props) {
                   {p.texFiles.map((f) => (
                     <option key={f} value={f}>{f}</option>
                   ))}
+                </select>
+              </Setting>
+              <Setting label="Spelling" note="The language this project is written in">
+                <select value={settings.language ?? ""} onChange={(e) => p.onSettings({ ...settings, language: e.target.value || null })}>
+                  <option value="">Same as in the editor settings</option>
+                  <LanguageOptions languages={p.spell.languages} chosen={settings.language} />
                 </select>
               </Setting>
               <p className="note">Kept in the project, in underleaf.toml.</p>

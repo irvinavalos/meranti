@@ -9,6 +9,8 @@
 | Typed Rust commands for texlab, not raw LSP in the UI | Paths go through `project::resolve`; no protocol state in the UI |
 | Full 3-way merge in v1 | User's explicit choice |
 | `latexmk -norc` | `.latexmkrc` is Perl, so opening someone's project would run code. `% !TEX program =` covers engine choice |
+| spellbook with Hunspell dictionaries, not WebKitGTK's checker | WebKitGTK needs dictionaries on the system, and can't skip citation keys or keep a word list per project. nspell is unmaintained since 2021 |
+| The project's words are in `underleaf-words.txt` | Plain text beside `underleaf.toml`, so git shares it with co-authors |
 | App id `io.github.irvinavalos.underleaf` | Matches the GitHub account. The data folder of the earlier id is moved at startup (`lib.rs`) |
 | Similar apps: PaperForge, FreeLeaf, Syrax | From search summaries, none clearly has both a bundled engine and a 3-way merge |
 

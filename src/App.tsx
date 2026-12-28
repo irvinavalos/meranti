@@ -16,6 +16,7 @@ import { changeMarks, compareWith } from "./editor/changes";
 import { showProblems as markProblems } from "./editor/problems";
 import { readOptions, setOptions, tidy, type EditorOptions } from "./editor/options";
 import { cursorPlace, placeOf } from "./editor/place";
+import { misspelledAt, spelling, type Misspelled } from "./editor/spelling";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
 import { FileTree } from "./FileTree";
@@ -25,6 +26,7 @@ import { useGit } from "./git/useGit";
 import { FileIcon, Icon } from "./Icon";
 import { DEFAULT_SIZES, MIN_SIDE, EDGE, fitPanes, isSizes } from "./layout";
 import { Jumps, type Place } from "./jumps";
+import { MenuList } from "./MenuList";
 import { Outline } from "./Outline";
 import { Palette, type Command } from "./Palette";
 import { isWithin, movedPath } from "./paths";
@@ -40,6 +42,7 @@ import { SHORTCUTS, matches, tip, type ShortcutId } from "./shortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useAppearance } from "./useAppearance";
 import { usePackages } from "./usePackages";
+import { useSpelling } from "./useSpelling";
 
 // Loaded after the window has drawn; together they are most of the program.
 const PdfPane = lazy(() => import("./pdf/PdfPane").then((m) => ({ default: m.PdfPane })));
@@ -100,6 +103,8 @@ export default function App() {
   const [section, setSection] = useState<Section>("look");
   const openSettings = (at: Section) => (setSection(at), setPanel("settings"));
   const packages = usePackages();
+  /** A misspelled word the user asked about, and what it could be. */
+  const [asked, setAsked] = useState<{ word: Misspelled; found: string[] } | null>(null);
   const [live, setLive] = usePref("live", false, isBoolean);
   /** File that stopped live compile because it also changed on disk. */
   const [conflict, setConflict] = useState<string | null>(null);
@@ -124,6 +129,19 @@ export default function App() {
   const liveCompile = useRef<() => Promise<void>>(async () => {});
 
   const fail = useCallback((e: unknown) => setMessage(String(e)), []);
+
+  const spell = useSpelling(options.spelling, settings?.language ?? null, tree, fail);
+  const askSpelling = useRef<(word: Misspelled | null) => void>(() => {});
+  askSpelling.current = (word) => {
+    if (!word) return setMessage(options.spelling ? "The word at the cursor isn't marked as misspelled." : "Checking spelling is off. Turn it on in Settings, under Editor.");
+    api.spellSuggest(spell.current, word.text).then((found) => setAsked({ word, found }), fail);
+  };
+  const correct = ({ word }: { word: Misspelled }, right: string) => {
+    const v = view.current;
+    if (v?.state.sliceDoc(word.from, word.to) !== word.text) return;
+    v.dispatch({ changes: { from: word.from, to: word.to, insert: right }, selection: { anchor: word.from + right.length }, userEvent: "input.spelling" });
+    v.focus();
+  };
 
   /** Latest state of a buffer; the visible one lives in the view. */
   const stateOf = useCallback((path: string): EditorState | undefined => {
@@ -216,6 +234,7 @@ export default function App() {
             () => activeRef.current,
             (to) => (to ? void goTo.current(to) : setMessage("There is nothing to go to from here.")),
           ),
+          /\.(tex|ltx)$/i.test(path) ? spelling((word) => askSpelling.current(word)) : [],
           changeMarks(() => activeRef.current && void showChanges.current({ path: activeRef.current })),
         ],
         from,
@@ -417,12 +436,13 @@ export default function App() {
       try {
         await api.setSettings(next);
         setSettings(next);
-        await saveAllAndCompile();
+        // The language is no concern of the PDF.
+        if (next.engine !== settings?.engine || next.main !== settings?.main) await saveAllAndCompile();
       } catch (e) {
         fail(e);
       }
     },
-    [fail, saveAllAndCompile],
+    [fail, saveAllAndCompile, settings],
   );
 
   /** Git compares files on disk, so unsaved edits go there first. */
@@ -850,6 +870,7 @@ export default function App() {
       else if (matches(e, "toggleSide")) setSideShown(!sideShown);
       else if (matches(e, "commit") && (e.target as Element).closest?.(".commit")) return; // Same keys as compiling.
       else if (matches(e, "compile")) void saveAllAndCompile();
+      else if (matches(e, "spelling") && activeRef.current && !diffRef.current) askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head));
       else if (matches(e, "findCursor")) void showInPdf();
       else if (matches(e, "open")) void pickProject();
       else if (matches(e, "settings")) setPanel("settings");
@@ -921,6 +942,7 @@ export default function App() {
             { label: "Go to a line", run: () => setPalette(":") },
             command("back", () => void travel("back")),
             command("forward", () => void travel("forward")),
+            command("spelling", () => askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head))),
             inEditor("find"),
             inEditor("foldAll"),
             inEditor("unfoldAll"),
@@ -953,6 +975,7 @@ export default function App() {
       { label: "Editor: Relative line numbers", on: options.numbers === "relative", run: () => setOption({ numbers: options.numbers === "relative" ? "on" : "relative" }) },
       { label: "Editor: Line numbers", on: options.numbers !== "off", run: () => setOption({ numbers: options.numbers === "off" ? "on" : "off" }) },
       { label: "Editor: Wrap long lines", on: options.wrap, run: () => setOption({ wrap: !options.wrap }) },
+      { label: "Editor: Check spelling", on: options.spelling, run: () => setOption({ spelling: !options.spelling }) },
       { label: "Editor: Show spaces and tabs", on: options.spaces === "all", run: () => setOption({ spaces: options.spaces === "all" ? "none" : "all" }) },
       { label: "Editor: Indentation guides", on: options.guides, run: () => setOption({ guides: !options.guides }) },
       command("biggerText", () => resizeText.current(1)),
@@ -1253,12 +1276,25 @@ export default function App() {
           onClose={() => setPalette(null)}
         />
       )}
+      {asked && (
+        <MenuList
+          at={asked.word}
+          note={asked.found.length === 0 ? "No suggestions" : undefined}
+          onClose={() => (setAsked(null), view.current?.focus())}
+          items={[
+            ...asked.found.map((right) => ({ label: right, run: () => correct(asked, right) })),
+            { label: "Add to my words", apart: true, run: () => spell.add(asked.word.text, false) },
+            { label: "Add to this project's words", run: () => spell.add(asked.word.text, true) },
+          ]}
+        />
+      )}
       {panel === "shortcuts" && <ShortcutsDialog onClose={() => setPanel(null)} />}
       {panel === "settings" && (
         <SettingsDialog
           section={section}
           onSection={setSection}
           options={options}
+          spell={spell}
           onOption={setOption}
           appearance={appearance}
           vim={vim}

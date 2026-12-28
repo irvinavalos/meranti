@@ -30,6 +30,8 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src/editor/vim.ts` | Vim mode: switching it for open files, its file commands, the keys the app leaves to it |
 | `src/Preview.tsx` | A look at a file beside the list in the palette |
 | `src/editor/options.ts` | What the user can choose about the editor, changed in open files at once; tidying before a save |
+| `src/editor/spelling.ts`, `src/editor/prose.ts`, `src-tauri/src/spell.rs` | Checking spelling: marks, which words are prose, and the dictionaries and word lists. `src/useSpelling.ts` holds the language and the lists |
+| `src/MenuList.tsx` | Menus at the pointer: file list, spelling |
 | `src/editor/place.ts`, `src/StatusCursor.tsx` | Cursor position and Vim's mode for the status bar, without drawing the whole app again |
 | `src-tauri/src/compile/mod.rs` | `Engine` trait, `Tectonic`, `TexLive`, `build`, cancelling, settings |
 | `src-tauri/src/compile/log.rs` | Engine output to `Diagnostic`s; samples in `testdata/` |
@@ -74,4 +76,4 @@ Renaming and deleting save the files first, then run in `queued`, so no save can
 4. Live compile (off by default) does the same 0.8 s after the last edit, but `quiet`: no dialogs and no problems panel. If the last full build took over 3 s, it asks for a quick build: one pass that reuses the last build's files. A file that also changed on disk stops it, shown in the status bar, until a save settles it.
 5. `CompileResult.pdf` is null if this run made no PDF; the UI keeps the last good one.
 
-Settings (`engine`, `main`) are in the project's `underleaf.toml`, edited in place so comments survive.
+Settings (`engine`, `main`, and `language` for spelling) are in the project's `underleaf.toml`, edited in place so comments survive.

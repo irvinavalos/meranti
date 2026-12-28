@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import type { Entry } from "./api";
 import { FileIcon, Icon, Twisty } from "./Icon";
+import { MenuList } from "./MenuList";
 import { folderOf, joinPath } from "./paths";
 import { SHORTCUTS, matches } from "./shortcuts";
 
@@ -74,46 +75,6 @@ function NameField({ naming, depth, onDone, onCreate, onRename }: { naming: Nami
         {error && <p className="error" role="alert">{error}</p>}
       </form>
     </li>
-  );
-}
-
-function MenuList({ menu, onClose, items }: { menu: Menu; onClose: (row?: string) => void; items: { label: string; key?: string; run: () => void }[] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState({ left: menu.x, top: menu.y });
-  useEffect(() => {
-    const box = ref.current!.getBoundingClientRect();
-    setAt({ left: Math.min(menu.x, innerWidth - box.width - 4), top: Math.min(menu.y, innerHeight - box.height - 4) });
-    ref.current!.querySelector("button")!.focus();
-  }, [menu]);
-  const onKey = (e: KeyboardEvent) => {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (e.key === "Escape" || e.key === "Tab") {
-      onClose(menu.entry?.path);
-    }
-    else if (step) {
-      const all = [...ref.current!.querySelectorAll("button")];
-      all[(all.indexOf(document.activeElement as HTMLButtonElement) + step + all.length) % all.length].focus();
-    } else return;
-    e.preventDefault();
-  };
-  return (
-    <div
-      ref={ref}
-      className="menu"
-      role="menu"
-      style={at}
-      onKeyDown={onKey}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onClose()}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {items.map(({ label, key, run }) => (
-        // Keeps the focus in the menu, which closes when it leaves.
-        <button key={label} role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => (onClose(), run())}>
-          <span className="grow">{label}</span>
-          {key && <span className="where">{key}</span>}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -203,8 +164,8 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
       </ul>
       {menu && (
         <MenuList
-          menu={menu}
-          onClose={(row) => ((next.current = row), setMenu(null))}
+          at={menu}
+          onClose={(back) => ((next.current = back ? menu.entry?.path : undefined), setMenu(null))}
           items={[
             { label: "New file", run: () => add(folder, "file") },
             { label: "New folder", run: () => add(folder, "folder") },

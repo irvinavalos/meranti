@@ -5,6 +5,7 @@
 #                   matching the biblatex in Tectonic's package bundle
 #                   (biblatex 3.17 needs biber 2.17).
 #   texlab          completion and outlines (static build)
+#   dictionaries/   for checking spelling, with their licences
 # biber needs libcrypt.so.1, which many distributions no longer install, so
 # that library is shipped next to it.
 set -euo pipefail
@@ -50,4 +51,21 @@ dir=$(dirname "$(readlink -f "$0")")
 LD_LIBRARY_PATH="$dir/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" exec "$dir/biber-bin" "$@"
 EOF
 chmod 755 "$dest/tectonic-biber"
+
+dictionary() { # language package version sha256
+  fetch "https://registry.npmjs.org/dictionary-$2/-/dictionary-$2-$3.tgz" "$4" "$1.tgz"
+  mkdir -p "$tmp/$1" "$dest/dictionaries"
+  tar -xzf "$tmp/$1.tgz" -C "$tmp/$1" --strip-components=1
+  install -m 644 "$tmp/$1/index.aff" "$dest/dictionaries/$1.aff"
+  install -m 644 "$tmp/$1/index.dic" "$dest/dictionaries/$1.dic"
+  install -m 644 "$tmp/$1/license" "$dest/dictionaries/$1.license.txt"
+}
+dictionary en-US en 4.0.0 160cba5e6c0230d43d70b0c929e498566ff2c3c4bcf840318d98ce28e31ee756
+dictionary en-GB en-gb 3.0.0 67b3ac7f78c31408927b9e4e4f55bbd6a338ae6596a5c09bd937e471694fa218
+dictionary es es 4.0.0 b46986527b23ff1a578d601db7f1e6dc80cc36b728fdcb6044b5212e12e202d5
+dictionary de de 3.0.0 50b5640b33c276a49cc15f426f2d31ee5faf397f4a27e92b1678e77f43f8d14a
+dictionary fr fr 3.0.0 b20ab69249881bc36b1dcdfbfd2df226660a7cecc95f2cf122714008b491c78e
+dictionary pt-BR pt 4.0.0 644a05af5c6d2c16eea1093c7ac4c14b45637170cf5b3dd1c07ae0f13256b54d
+dictionary it it 2.0.0 d004e1a9b9f41c262590164ba957bd75d376db8b9457e449b5dae60b4d020387
+dictionary nl nl 2.0.0 4e041c4622e51aa4dc1fd3a2cc2816c43808b26edc0c51511d4f716cf022d936
 echo "Tools installed in $dest"

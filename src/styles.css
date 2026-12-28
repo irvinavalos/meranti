@@ -148,6 +148,9 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .naming p { margin: 4px 0 4px 14px; color: var(--error); overflow-wrap: anywhere; }
 .menu { position: fixed; z-index: 20; min-width: 200px; padding: 5px; display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--border); border-radius: calc(var(--r-l) * 0.8); box-shadow: var(--shadow); }
 .menu button { display: flex; gap: 16px; padding: 3px 10px; text-align: left; }
+.menu .note { margin: 0; padding: 3px 10px; font-size: 12px; }
+.menu button.apart { margin-top: 9px; }
+.menu button.apart::before { content: ""; position: absolute; left: 5px; right: 5px; margin-top: -8px; border-top: 1px solid var(--border); }
 .menu button:focus { background: var(--active); outline: none; }
 .outline { flex: none; display: flex; flex-direction: column; min-height: 0; padding: 4px 6px; border-top: 1px solid var(--border); }
 .outline.open { flex: 1; }
@@ -414,6 +417,9 @@ dialog.wide { width: min(760px, calc(100vw - 40px)); }
 .swatch > span { display: grid; align-content: center; gap: 4px; height: 100%; padding: 0 8px; border: 1px solid; border-width: 1px 0 0 1px; border-top-left-radius: var(--r-s); }
 .swatch i { height: 4px; border-radius: 2px; }
 .dialog .actions { display: flex; gap: 8px; padding: 4px 0 8px; }
+.words { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-height: 120px; overflow: auto; }
+.words li { display: flex; align-items: center; padding-left: 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--r-s); -webkit-user-select: text; user-select: text; }
+.words button.tool { width: 20px; height: 20px; }
 .font-setting { flex-wrap: wrap; }
 .pick { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .fonts { flex-basis: 100%; }

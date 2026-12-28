@@ -53,6 +53,14 @@ export type Engine = "tectonic" | "texlive";
 export interface Settings {
   engine: Engine;
   main: string | null;
+  /** For checking spelling, like "en-GB"; null leaves it to the app's settings. */
+  language: string | null;
+}
+
+/** Words that are right though no dictionary has them. */
+export interface SpellWords {
+  personal: string[];
+  project: string[];
 }
 
 /** A line of text in the PDF, in points from the page's top left corner. */
@@ -268,6 +276,15 @@ export const api = {
   /** `edited` has the text of files with unsaved changes. Fails if a regular expression isn't valid. */
   search: (query: SearchQuery, edited: Record<string, string>) =>
     invoke<{ files: FileHits[]; more: boolean }>("search", { query, edited }),
+  /** Languages there is a dictionary for, like "en-US". */
+  spellLanguages: () => invoke<string[]>("spell_languages"),
+  /** Resolves to the words that are wrong. */
+  spellCheck: (language: string, words: string[]) => invoke<string[]>("spell_check", { language, words }),
+  spellSuggest: (language: string, word: string) => invoke<string[]>("spell_suggest", { language, word }),
+  spellWords: () => invoke<SpellWords>("spell_words"),
+  /** These two resolve to the lists as they are afterwards. */
+  spellAdd: (word: string, ofProject: boolean) => invoke<SpellWords>("spell_add", { word, ofProject }),
+  spellRemove: (word: string, ofProject: boolean) => invoke<SpellWords>("spell_remove", { word, ofProject }),
   /** `line` and `column` count from 0. `text` is the file as edited, saved or not. */
   complete: (path: string, text: string, line: number, column: number) =>
     invoke<Completion[]>("complete", { path, text, line, column }),

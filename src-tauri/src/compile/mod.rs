@@ -34,6 +34,9 @@ pub struct Settings {
     pub engine: EngineKind,
     /// Main file relative to the project root; `None` means detect it.
     pub main: Option<String>,
+    /// Language for checking spelling, like `en-GB`; `None` leaves it to the app's settings.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -222,7 +225,8 @@ fn load_settings(root: &Path) -> Result<Settings, String> {
                 }
             };
             let main = doc.get("main").and_then(|v| v.as_str()).map(String::from);
-            Ok(Settings { engine, main })
+            let language = doc.get("language").and_then(|v| v.as_str()).map(String::from);
+            Ok(Settings { engine, main, language })
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
         Err(e) => Err(format!("{CONFIG_FILE}: {e}")),
@@ -238,6 +242,12 @@ fn store_settings(root: &Path, settings: &Settings) -> Result<(), String> {
         EngineKind::Tectonic => "tectonic",
         EngineKind::Texlive => "texlive",
     });
+    match &settings.language {
+        Some(language) => doc["language"] = toml_edit::value(language),
+        None => {
+            doc.remove("language");
+        }
+    }
     match &settings.main {
         Some(main) => doc["main"] = toml_edit::value(main),
         None => {
@@ -532,7 +542,7 @@ mod tests {
     pub fn compiled_sample(name: &str, engine: &str) -> (tempfile::TempDir, PathBuf) {
         let engine = if engine == "texlive" { EngineKind::Texlive } else { EngineKind::Tectonic };
         let (dir, root) = sample(name);
-        store_settings(&root, &Settings { engine, main: None }).unwrap();
+        store_settings(&root, &Settings { engine, ..Default::default() }).unwrap();
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
         build(&root, &tools, &AtomicBool::new(false), false).unwrap();
         (dir, root)
@@ -554,7 +564,7 @@ mod tests {
 
     fn compile_with(name: &str, engine: EngineKind) -> CompileResult {
         let (_d, root) = sample(name);
-        store_settings(&root, &Settings { engine, main: None }).unwrap();
+        store_settings(&root, &Settings { engine, ..Default::default() }).unwrap();
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
         build(&root, &tools, &AtomicBool::new(false), false).unwrap()
     }
@@ -666,7 +676,7 @@ mod tests {
     fn settings_keep_comments() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(CONFIG_FILE), "# mine\nengine = \"tectonic\"\n").unwrap();
-        let s = Settings { engine: EngineKind::Texlive, main: Some("a.tex".into()) };
+        let s = Settings { engine: EngineKind::Texlive, main: Some("a.tex".into()), language: Some("de".into()) };
         store_settings(dir.path(), &s).unwrap();
         assert_eq!(load_settings(dir.path()).unwrap(), s);
         assert!(fs::read_to_string(dir.path().join(CONFIG_FILE)).unwrap().contains("# mine"));
