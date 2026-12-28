@@ -22,6 +22,7 @@ import { cursorPlace, placeOf } from "./editor/place";
 import { misspelledAt, spelling, type Misspelled } from "./editor/spelling";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
+import { insertSnippet, isSnippets, isUsable, setSnippets, type Snippet } from "./editor/snippets";
 import { FileTree } from "./FileTree";
 import type { Shown } from "./git/DiffView";
 import { GitPanel } from "./git/GitPanel";
@@ -63,6 +64,7 @@ const SLOW_BUILD = 3000;
 /** The same, before saving by itself. */
 const SAVE_DELAY = 1000;
 const OUTLINE_DELAY = 400;
+const NO_SNIPPETS: Snippet[] = [];
 
 /** Files that make sense in the editor or the PDF pane; all others are only in the file list. */
 const OPENABLE = /(\.(tex|ltx|bib|sty|cls|bst|bbx|cbx|def|cfg|clo|tikz|pgf|txt|md|csv|dat|toml|pdf|png|jpe?g|gif|webp|bmp|svg)|(^|\/)[^.]+|(^|\/)\.git(ignore|attributes))$/i;
@@ -117,6 +119,8 @@ export default function App() {
   optionsRef.current = options;
   const setOption = (change: Partial<EditorOptions>) => storeOptions({ ...options, ...change });
   const [vim, setVimOn] = usePref("editor.vim", false, isBoolean);
+  const [snippets, storeSnippets] = usePref("snippets", NO_SNIPPETS, isSnippets);
+  useMemo(() => setSnippets(snippets), [snippets]);
   const [storedKeys, storeKeys] = usePref<Record<string, unknown>>("shortcuts", {}, isRecord);
   /** Before anything below is drawn with them. */
   const keys = useMemo(() => {
@@ -1191,7 +1195,7 @@ export default function App() {
 
   const commands = (): Command[] => {
     const command = (id: ShortcutId, run: () => void, label: string = SHORTCUTS[id].what): Command => ({ label, keys: keyOf(id), run });
-    const inEditor = (id: "find" | "foldAll" | "unfoldAll" | "suggest") => command(id, () => {
+    const inEditor = (id: keyof typeof EDITOR_COMMANDS) => command(id, () => {
       const v = view.current;
       v?.focus();
       if (v) EDITOR_COMMANDS[id](v);
@@ -1210,6 +1214,17 @@ export default function App() {
             command("renameKey", renameKey),
             command("spelling", () => askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head))),
             inEditor("find"),
+            inEditor("bold"),
+            inEditor("emphasise"),
+            inEditor("wrapCommand"),
+            inEditor("wrapEnvironment"),
+            ...snippets.filter(isUsable).map((s) => ({
+              label: `Snippet: ${s.name}`,
+              run: () => {
+                view.current?.focus();
+                if (view.current) insertSnippet(s)(view.current);
+              },
+            })),
             inEditor("foldAll"),
             inEditor("unfoldAll"),
           ]
@@ -1606,6 +1621,8 @@ export default function App() {
           onSettings={(next) => void changeSettings(next)}
           texFiles={texFiles}
           projectName={project?.name ?? null}
+          snippets={snippets}
+          onSnippets={storeSnippets}
           onShortcuts={() => setPanel("shortcuts")}
           onClose={() => setPanel((p) => (p === "settings" ? null : p))}
         />

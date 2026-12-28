@@ -26,6 +26,7 @@ import { completeFrom } from "./complete";
 import { editorKeys, others } from "./keys";
 import { latex, latexTags } from "./latex";
 import { suggests, userOptions } from "./options";
+import { expandSnippet } from "./snippets";
 import { structureOf } from "./structure";
 import { vimKeys } from "./vim";
 
@@ -251,6 +252,7 @@ export function createEditorState(path: string, text: string, extra: Extension, 
       syntaxHighlighting(highlight),
       keymap.of([
         ...others(defaultKeymap, searchKeymap, historyKeymap, foldKeymap, completionKeymap),
+        ...(isTex ? [{ key: "Tab", run: expandSnippet }] : []),
         indentWithTab,
       ]),
       theme,

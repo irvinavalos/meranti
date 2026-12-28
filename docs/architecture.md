@@ -41,6 +41,7 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src-tauri/src/compile/log.rs` | Engine output to `Diagnostic`s; samples in `testdata/` |
 | `src-tauri/src/search.rs`, `src/SearchPanel.tsx` | Searching and replacing in all files. Rust only says what would change (`FileChange`); `changeFiles` in `App.tsx` does it, in the editor or on disk, and can take it back |
 | `src/editor/count.ts`, `src/CountDialog.tsx` | Counting words, also of all files the main file includes |
+| `src/editor/snippets.ts`, `src/SnippetList.tsx` | The user's snippets, expanded with Tab, and putting commands and environments around text |
 | `src/editor/environment.ts` | Which `\begin` and `\end` belong together, and changing both names at once |
 | `src/Picture.tsx` | Viewing a picture, in place of the editor or in the palette |
 | `src/editor/figure.ts`, `src-tauri/src/images.rs`, `src-tauri/src/dropped.rs` | Pictures pasted or dropped in: the figure to write, saving the file without replacing any, and reading what was dropped. The page gets no paths of files outside the project |

@@ -39,6 +39,8 @@ settings.
 | Ctrl+Shift+T | Open the last closed tab again |
 | Ctrl+Shift+F, Ctrl+Shift+H | Search or replace in all files |
 | Ctrl+Alt+F | Search in the PDF |
+| Ctrl+Shift+B, Ctrl+Shift+I | Bold, emphasised |
+| Ctrl+Shift+M, Ctrl+Shift+E | Put a command or an environment around the selection |
 | F2 | Rename the label or citation key at the cursor everywhere |
 | F12 or Ctrl+click | Go to a label, reference or included file; Alt+Left goes back |
 | Ctrl+J | Show the cursor's line in the PDF |

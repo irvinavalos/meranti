@@ -2,9 +2,11 @@ import { useEffect, type ReactNode } from "react";
 import type { Engine, Settings } from "./api";
 import { Dialog } from "./Dialog";
 import { CHOICES, type EditorOptions } from "./editor/options";
+import type { Snippet } from "./editor/snippets";
 import { Icon } from "./Icon";
 import { FontPicker } from "./FontPicker";
 import { EDITOR_SIZES, isCorners, isLineSpacing, isRowSpacing, isSide, isTheme, type Side } from "./prefs";
+import { SnippetList } from "./SnippetList";
 import { keyOf, tip } from "./shortcuts";
 import { colourOf } from "./themes";
 import type { Appearance } from "./useAppearance";
@@ -31,6 +33,8 @@ interface Props {
   /** Files that could be the main file. */
   texFiles: string[];
   projectName: string | null;
+  snippets: Snippet[];
+  onSnippets: (next: Snippet[]) => void;
   onShortcuts: () => void;
   onClose: () => void;
 }
@@ -66,7 +70,7 @@ const NAMES = {
   tabWidth: { 2: "2 columns", 4: "4 columns", 8: "8 columns" },
 } satisfies { [K in keyof EditorOptions]?: Record<EditorOptions[K] & (string | number), string> };
 
-export type Section = "look" | "editor" | "pdf" | "project";
+export type Section = "look" | "editor" | "snippets" | "pdf" | "project";
 
 /** The words the user added, each with a button to take it off the list. */
 function WordList({ label, words, onRemove }: { label: string; words: string[]; onRemove: (word: string) => void }) {
@@ -212,7 +216,7 @@ export function SettingsDialog(p: Props) {
   const { settings, packages, appearance: look } = p;
   useEffect(look.loadFonts, [look.loadFonts]);
   const { progress } = packages;
-  const sections: [Section, string][] = [["look", "Appearance"], ["editor", "Editor"], ["pdf", "PDF and compiling"]];
+  const sections: [Section, string][] = [["look", "Appearance"], ["editor", "Editor"], ["snippets", "Snippets"], ["pdf", "PDF and compiling"]];
   if (p.projectName !== null) sections.push(["project", p.projectName]);
   const section = sections.some(([id]) => id === p.section) ? p.section : "look";
   const missing = settings?.main && !p.texFiles.includes(settings.main) ? settings.main : null;
@@ -263,6 +267,7 @@ export function SettingsDialog(p: Props) {
       <Toggle label="Outlined status bar" note="A line around each button along the bottom" on={look.pills} onClick={() => look.setPills(!look.pills)} />
       </>}
       {section === "editor" && <EditorSettings options={p.options} onOption={p.onOption} spell={p.spell} look={look} vim={p.vim} onVim={p.onVim} />}
+      {section === "snippets" && <SnippetList snippets={p.snippets} onChange={p.onSnippets} />}
       {section === "pdf" && <>
       <Setting label="PDF position">
         <PdfPlace value={p.pdf} onChange={p.onPdf} />

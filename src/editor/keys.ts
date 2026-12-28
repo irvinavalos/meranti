@@ -6,6 +6,7 @@ import { nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
 import { gotoLine, openSearchPanel, selectNextOccurrence } from "@codemirror/search";
 import { EditorView, type Command, type KeyBinding } from "@codemirror/view";
 import { matches, type ShortcutId } from "../shortcuts";
+import { wrapIn, wrapInCommand, wrapInEnvironment } from "./snippets";
 
 export const EDITOR_COMMANDS = {
   nextProblem: nextDiagnostic,
@@ -14,6 +15,10 @@ export const EDITOR_COMMANDS = {
   find: openSearchPanel,
   goToLine: gotoLine,
   comment: toggleComment,
+  bold: wrapIn("textbf"),
+  emphasise: wrapIn("emph"),
+  wrapCommand: wrapInCommand,
+  wrapEnvironment: wrapInEnvironment,
   selectNext: selectNextOccurrence,
   addCursorUp: addCursorAbove,
   addCursorDown: addCursorBelow,
