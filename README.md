@@ -15,7 +15,10 @@ No account, no LaTeX setup, and your projects stay plain folders. For Linux (x86
 For Linux on x86-64, from the [releases](https://github.com/irvinavalos/meranti/releases):
 
 - **Any distribution** as new as Ubuntu 22.04: download the `.AppImage`, allow it to run (`chmod +x`), and open it.
-- **Arch**: download [`PKGBUILD`](packaging/arch/PKGBUILD) into an empty folder and run `makepkg -si` there.
+- **Arch**, also to update (`paru -U` and `sudo pacman -U` do the same):
+
+      curl -LO https://github.com/irvinavalos/meranti/releases/latest/download/meranti-x86_64.pkg.tar.zst
+      yay -U meranti-x86_64.pkg.tar.zst
 
 The Git panel uses your installed `git`.
 

@@ -3,8 +3,8 @@
 
 ## Making a release
 1. Set the same version in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and `packaging/arch/PKGBUILD`.
-2. Push a tag `v<version>`. The workflow builds the AppImage and the archives of sources, and drafts a release.
-3. Try the AppImage, then publish the draft by hand, with its `sources` files: the GPL and LGPL need them there.
+2. Push a tag `v<version>`. The workflow builds the AppImage, the archives of sources and the Arch package, and drafts a release.
+3. Try both, then publish the draft by hand, with its `sources` files: the GPL and LGPL need them there.
 
 A push to the branch `packaging` builds the same without a release.
 
