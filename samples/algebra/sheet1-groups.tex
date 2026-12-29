@@ -1,0 +1,70 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{1}{Groups and subgroups}
+
+\begin{problem}
+  Let $H$ be a nonempty subset of a group $G$. Show that $H$ is a subgroup if and only if $ab^{-1} \in H$ for all $a, b \in H$.
+\end{problem}
+\begin{solution}
+  A subgroup contains inverses and products, so it contains $ab^{-1}$.
+
+  Conversely, choose some $a \in H$. Then $e = aa^{-1} \in H$. For each $b \in H$ it follows that $b^{-1} = eb^{-1} \in H$. Finally, if $a, b \in H$, then $b^{-1} \in H$, and so $ab = a(b^{-1})^{-1} \in H$. The operation is associative on $H$ because it is on $G$.
+\end{solution}
+
+\begin{problem}
+  Suppose that $g^2 = e$ for every $g$ in a group $G$. Show that $G$ is abelian.
+\end{problem}
+\begin{solution}
+  Every element is its own inverse. For $a, b \in G$ this gives
+  \[
+    ab = (ab)^{-1} = b^{-1}a^{-1} = ba. \qedhere
+  \]
+\end{solution}
+
+\begin{problem} \label{prob:order}
+  Let $g$ have finite order $n$, and let $k$ be an integer. Show that $g^k$ has order $n / \gcd(n, k)$.
+\end{problem}
+\begin{solution}
+  Let $d = \gcd(n, k)$, and write $n = dn'$ and $k = dk'$ with $\gcd(n', k') = 1$. For an integer $m \ge 1$,
+  \[
+    (g^k)^m = e \iff n \mid km \iff n' \mid k'm \iff n' \mid m,
+  \]
+  where the last step uses $\gcd(n', k') = 1$. The smallest such $m$ is $n' = n/d$.
+\end{solution}
+
+\begin{problem}
+  Show that every subgroup of a cyclic group is cyclic.
+\end{problem}
+\begin{solution}
+  Let $G = \gen{g}$ and $H \le G$. If $H$ is trivial, then $H = \gen{e}$. Otherwise $H$ contains some $g^k$ with $k \ne 0$, and also $g^{-k}$, so there is a smallest $m \ge 1$ with $g^m \in H$.
+
+  Take any $g^k \in H$ and divide with remainder: $k = qm + r$ with $0 \le r < m$. Then $g^r = g^k (g^m)^{-q} \in H$, and as $m$ was the smallest, $r = 0$. So $g^k \in \gen{g^m}$, and $H = \gen{g^m}$.
+\end{solution}
+
+\begin{table}[b]
+  \centering
+  \caption{The cycle types of $S_5$, counted by \texttt{scripts/count.py}}
+  \label{tab:orders}
+  \pgfplotstabletypeset[
+    columns/type/.style={string type, column name={Cycle type}},
+    columns/elements/.style={column name={Elements}},
+    columns/order/.style={column name={Order}},
+  ]{data/orders.csv}
+\end{table}
+
+\begin{problem}
+  How many elements of each order does $S_5$ have?
+\end{problem}
+\begin{solution}
+  The order of a permutation is the least common multiple of the lengths of its disjoint cycles, because disjoint cycles commute. So it only depends on the cycle type, which is a partition of $5$. If the type has $m_i$ cycles of length $i$, then there are
+  \[
+    \frac{5!}{\prod_i i^{m_i} \, m_i!}
+  \]
+  permutations of that type: write the numbers into the cycles in any of the $5!$ ways, and note that rotating a cycle or swapping cycles of the same length changes nothing. \Cref{tab:orders} lists the results.
+
+  Adding up, there is $1$ element of order $1$, and there are $10 + 15 = 25$ of order $2$, $20$ of order $3$, $30$ of order $4$, $24$ of order $5$, and $20$ of order $6$. Together these are $120 = 5!$, as they should be.
+\end{solution}
+
+\end{document}

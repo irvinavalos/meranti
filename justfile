@@ -44,7 +44,7 @@ test-all: test
     cd src-tauri && cargo test -- --ignored --skip real_papers
 
 _known sample:
-    @[ -n "{{sample}}" ] && [ -f "samples/{{sample}}/main.tex" ] || { echo "There is no sample called '{{sample}}'. There are:"; ls samples; exit 1; }
+    @[ -n "{{sample}}" ] && [ -d "samples/{{sample}}" ] || { echo "There is no sample called '{{sample}}'. There are:"; ls samples; exit 1; }
 
 _copy sample: (_known sample)
     @mkdir -p "{{copies}}"

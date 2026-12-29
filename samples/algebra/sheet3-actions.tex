@@ -1,0 +1,93 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{3}{Group actions and Sylow's theorems}
+
+\begin{problem} \label{prob:orbits}
+  Let a finite group $G$ act on a set $X$, and let $x \in X$. Show that $\abs{\Orb(x)} \cdot \abs{\Stab(x)} = \abs{G}$.
+\end{problem}
+\begin{solution}
+  Let $S = \Stab(x)$. For $a, b \in G$,
+  \[
+    ax = bx \iff a^{-1}bx = x \iff a^{-1}b \in S \iff aS = bS.
+  \]
+  So $aS \mapsto ax$ is a well-defined bijection from the cosets of $S$ to the orbit of $x$, and $\abs{\Orb(x)} = [G : S] = \abs{G} / \abs{S}$.
+\end{solution}
+
+\begin{problem}
+  Let $p$ be a prime. Show that a group of order $p^n$ with $n \ge 1$ has a nontrivial centre, and that every group of order $p^2$ is abelian.
+\end{problem}
+\begin{solution}
+  Let $\abs{G} = p^n$ act on itself by conjugation. By \cref{prob:orbits} the size of each orbit divides $p^n$, so it is $1$ or a multiple of $p$. The orbits of size $1$ are exactly the elements of the centre $Z$. Counting $G$ by orbits gives $p^n \equiv \abs{Z} \pmod p$, so $p$ divides $\abs{Z}$. As $e \in Z$, it has at least $p$ elements.
+
+  If $n = 2$, then $\abs{Z}$ is $p$ or $p^2$, so $\abs{G/Z}$ is $p$ or $1$. In both cases $G/Z$ is cyclic, and $G$ is abelian by the fourth problem of sheet 2.
+\end{solution}
+
+\begin{problem}
+  Six beads, each in one of $k$ colours, are put on a ring. How many different necklaces are there if only turning the ring makes no difference? How many if it can also be flipped over?
+\end{problem}
+\begin{solution}
+  By Burnside's lemma, the number of orbits of a finite group $G$ on a finite set $X$ is
+  \[
+    \frac{1}{\abs{G}} \sum_{g \in G} \abs{\Fix(g)}.
+  \]
+  Here $X$ consists of the $k^6$ colourings. One is fixed by $g$ exactly if the beads in each cycle of $g$ have the same colour, so $\abs{\Fix(g)} = k^{c(g)}$, where $c(g)$ is the number of cycles of $g$ on the beads.
+  \begin{itemize}
+    \item The identity has $6$ cycles.
+    \item The two turns by $\pm 60^\circ$ have $1$ cycle, the two by $\pm 120^\circ$ have $2$, and the one by $180^\circ$ has $3$.
+    \item The three flips about an axis through two beads have $4$ cycles: these two beads, and two pairs.
+    \item The three flips about an axis between beads have $3$ cycles, all of them pairs.
+  \end{itemize}
+  So the two numbers are
+  \begin{align*}
+    N(k) &= \tfrac{1}{6} \left( k^6 + k^3 + 2k^2 + 2k \right), \\
+    B(k) &= \tfrac{1}{12} \left( k^6 + 3k^4 + 4k^3 + 2k^2 + 2k \right).
+  \end{align*}
+  For two colours these are $N(2) = 84/6 = 14$ and $B(2) = 156/12 = 13$. \Cref{fig:necklaces} compares the formulas with a count of all colourings by computer.
+\end{solution}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{semilogyaxis}[
+      width=0.62\linewidth, height=5.4cm,
+      axis lines=left, enlargelimits=0.06,
+      xlabel={Colours $k$}, ylabel={Different rings}, xtick={1, ..., 6},
+      legend pos=north west, legend style={draw=none, fill=none},
+      domain=1:6, samples=60,
+    ]
+      \addplot[teal, thick] {(x^6 + x^3 + 2*x^2 + 2*x) / 6};
+      \addplot[orange, thick] {(x^6 + 3*x^4 + 4*x^3 + 2*x^2 + 2*x) / 12};
+      \addplot[only marks, teal, forget plot] table[col sep=comma, x=colours, y=turned] {data/necklaces.csv};
+      \addplot[only marks, orange, forget plot] table[col sep=comma, x=colours, y=flipped] {data/necklaces.csv};
+      \legend{$N(k)$, $B(k)$}
+    \end{semilogyaxis}
+  \end{tikzpicture}
+  \caption{Necklaces with six beads: the formulas (lines), and the counts from \texttt{scripts/count.py} (dots)}
+  \label{fig:necklaces}
+\end{figure}
+
+\begin{problem}
+  Let $p < q$ be primes such that $p$ doesn't divide $q - 1$. Show that every group of order $pq$ is cyclic.
+\end{problem}
+\begin{solution}
+  Let $n_p$ and $n_q$ be the numbers of Sylow subgroups. By Sylow, $n_q$ divides $p$ and $n_q \equiv 1 \pmod q$. As $p < q$, this leaves $n_q = 1$. Likewise $n_p$ divides $q$ and $n_p \equiv 1 \pmod p$. If $n_p$ were $q$, then $p$ would divide $q - 1$, so $n_p = 1$.
+
+  So there are a unique subgroup $P$ of order $p$ and a unique subgroup $Q$ of order $q$. An element of order $p$ generates $P$, and one of order $q$ generates $Q$. This accounts for $p - 1$ and $q - 1$ elements, and the identity for one more. But
+  \[
+    1 + (p - 1) + (q - 1) = p + q - 1 < 2q \le pq,
+  \]
+  so some element has neither order $1$, $p$ nor $q$. By Lagrange its order is $pq$, and it generates the group.
+\end{solution}
+
+\begin{problem}
+  Show that no group of order $30$ is simple.
+\end{problem}
+\begin{solution}
+  Suppose, for contradiction, that $G$ is simple and $\abs{G} = 30$. Then no Sylow subgroup is normal, so $n_3, n_5 > 1$. Since $n_5$ divides $6$ and $n_5 \equiv 1 \pmod 5$, we get $n_5 = 6$. Since $n_3$ divides $10$ and $n_3 \equiv 1 \pmod 3$, we get $n_3 = 10$.
+
+  Two different subgroups of the same prime order only share $e$. So $G$ has $6 \cdot 4 = 24$ elements of order $5$ and $10 \cdot 2 = 20$ of order $3$, which is more than $30$ in total.
+\end{solution}
+
+\end{document}

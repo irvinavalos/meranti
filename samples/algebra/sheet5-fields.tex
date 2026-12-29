@@ -1,0 +1,67 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{5}{Fields and Galois theory}
+
+\begin{problem}
+  Let $\alpha = \sqrt2 + \sqrt3$. Show that $\Q(\alpha) = \Q(\sqrt2, \sqrt3)$, and find the minimal polynomial of $\alpha$ over $\Q$.
+\end{problem}
+\begin{solution}
+  Clearly $\Q(\alpha) \subseteq \Q(\sqrt2, \sqrt3)$. As $(\sqrt3 + \sqrt2)(\sqrt3 - \sqrt2) = 1$, also $\alpha^{-1} = \sqrt3 - \sqrt2$ lies in $\Q(\alpha)$. So $\Q(\alpha)$ contains $\sqrt3 = \frac12(\alpha + \alpha^{-1})$ and $\sqrt2 = \frac12(\alpha - \alpha^{-1})$.
+
+  Next, $\sqrt3 \notin \Q(\sqrt2)$: if $\sqrt3 = a + b\sqrt2$ with $a, b \in \Q$, then $3 = a^2 + 2b^2 + 2ab\sqrt2$, so $ab = 0$ because $\sqrt2$ is irrational. But neither $3 = a^2$ nor $3 = 2b^2$ has a rational solution. Hence
+  \[
+    [\Q(\alpha) : \Q] = [\Q(\sqrt2, \sqrt3) : \Q(\sqrt2)] \cdot [\Q(\sqrt2) : \Q] = 2 \cdot 2 = 4,
+  \]
+  and the minimal polynomial has degree $4$. From $\alpha^2 = 5 + 2\sqrt6$ we get $(\alpha^2 - 5)^2 = 24$, so $\alpha$ is a root of
+  \[
+    x^4 - 10x^2 + 1,
+  \]
+  which is monic of degree $4$, and so the minimal polynomial.
+\end{solution}
+
+\begin{problem}
+  Determine the Galois group of $x^3 - 2$ over $\Q$, and all fields between $\Q$ and its splitting field.
+\end{problem}
+\begin{solution}
+  Let $\alpha = \sqrt[3]{2}$ and $\omega = e^{2\pi i/3}$. The roots are $\alpha$, $\omega\alpha$ and $\omega^2\alpha$, so the splitting field is $L = \Q(\alpha, \omega)$. By Eisenstein's criterion with $p = 2$, the polynomial is irreducible, so $[\Q(\alpha) : \Q] = 3$. As $\Q(\alpha) \subseteq \R$ doesn't contain $\omega$, a root of $x^2 + x + 1$, we get $[L : \Q(\alpha)] = 2$ and $[L : \Q] = 6$.
+
+  The extension is Galois, so $\abs{\Gal(L/\Q)} = 6$. An automorphism is determined by how it permutes the three roots, which embeds the group into $S_3$. Since $\abs{S_3} = 6$, it is all of $S_3$.
+
+  By the main theorem, the fields in between belong to the subgroups of $S_3$. Apart from the trivial ones, these are $A_3$, of index $2$, and three subgroups of order $2$ and index $3$. The field $\Q(\omega)$ has degree $2$, and $\Q(\alpha)$, $\Q(\omega\alpha)$ and $\Q(\omega^2\alpha)$ have degree $3$. They are different, as any two of the roots generate $L$. So these are all:
+  \[
+    \begin{tikzcd}[column sep=small, every arrow/.append style={dash}]
+      & & L \arrow[dll, "3"'] \arrow[d, "2"] \arrow[dr, "2"] \arrow[drr, "2"] & & \\
+      \Q(\omega) \arrow[drr, "2"'] & & \Q(\alpha) \arrow[d, "3"] & \Q(\omega\alpha) \arrow[dl, "3"] & \Q(\omega^2\alpha) \arrow[dll, "3"] \\
+      & & \Q & &
+    \end{tikzcd}
+  \]
+\end{solution}
+
+\begin{problem}
+  Let $p$ be a prime. Show that $\Phi_p(x) = x^{p-1} + x^{p-2} + \dots + x + 1$ is irreducible over $\Q$.
+\end{problem}
+\begin{solution}
+  It is enough to show this for $\Phi_p(x + 1)$. As $\Phi_p(x) = (x^p - 1)/(x - 1)$,
+  \[
+    \Phi_p(x + 1) = \frac{(x + 1)^p - 1}{x} = \sum_{k=1}^{p} \binom{p}{k} x^{k-1}
+    = x^{p-1} + \binom{p}{p-1} x^{p-2} + \dots + \binom{p}{2} x + p.
+  \]
+  For $0 < k < p$ the prime $p$ divides $\binom{p}{k} = \frac{p!}{k!\,(p-k)!}$, as it divides the numerator but not the denominator. The leading coefficient is $1$, and the constant one is $p$, which $p^2$ doesn't divide. So Eisenstein's criterion applies.
+\end{solution}
+
+\begin{problem}
+  Show that the multiplicative group of a finite field is cyclic.
+\end{problem}
+\begin{solution}
+  Let $K$ be a finite field, $n = \abs{K^\times}$, and for $d \mid n$ let $\psi(d)$ be the number of elements of order $d$ in $K^\times$. If there is such an element $a$, then $\gen{a}$ has $d$ elements, all of them roots of $x^d - 1$. This polynomial has at most $d$ roots in $K$, so every element of order $d$ lies in $\gen{a}$. By the third problem of sheet 1, $\gen{a}$ has $\phi(d)$ elements of order $d$, where $\phi$ is Euler's function. So $\psi(d)$ is $0$ or $\phi(d)$.
+
+  Every element has some order $d \mid n$, so
+  \[
+    n = \sum_{d \mid n} \psi(d) \le \sum_{d \mid n} \phi(d) = n.
+  \]
+  The last equation is the same count in the cyclic group $\Z/n\Z$, which has exactly $\phi(d)$ elements of order $d$. Hence $\psi(d) = \phi(d)$ for all $d \mid n$. In particular $\psi(n) = \phi(n) \ge 1$, so there is an element of order $n$.
+\end{solution}
+
+\end{document}

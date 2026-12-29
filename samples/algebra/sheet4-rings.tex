@@ -1,0 +1,58 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{4}{Rings and ideals}
+
+\noindent All rings are commutative and have a $1$.
+
+\begin{problem}
+  Show that every finite integral domain is a field.
+\end{problem}
+\begin{solution}
+  Let $R$ be a finite integral domain and $a \in R$ with $a \ne 0$. If $ax = ay$, then $a(x - y) = 0$, so $x = y$. Hence $x \mapsto ax$ is an injective map $R \to R$. As $R$ is finite, it is also surjective, so $ax = 1$ for some $x \in R$.
+\end{solution}
+
+\begin{problem}
+  Show that an ideal $M$ of a ring $R$ is maximal if and only if $R/M$ is a field.
+\end{problem}
+\begin{solution}
+  The ideals of $R/M$ are the $I/M$ with $M \subseteq I \subseteq R$. So $M$ is maximal exactly if $R/M$ has exactly two ideals, $0$ and itself. It remains to see that this describes the fields.
+
+  A nonzero ideal of a field contains a unit, and so everything. As $1 \ne 0$ in a field, there are exactly two ideals. Conversely, let $K$ be a ring with exactly two ideals, and $a \in K$ with $a \ne 0$. Then $(a) \ne 0$, so $(a) = K$ contains $1$, which means that $ab = 1$ for some $b \in K$. Also $1 \ne 0$, as the zero ring has only one ideal.
+\end{solution}
+
+\begin{problem}
+  Show that $\Z[i]$ is a principal ideal domain.
+\end{problem}
+\begin{solution}
+  Let $N(z) = \abs{z}^2$, which for $z = x + iy$ in $\Z[i]$ is the integer $x^2 + y^2 \ge 0$. We first divide with remainder. For $a, b \in \Z[i]$ with $b \ne 0$, choose $q \in \Z[i]$ by rounding the real and imaginary part of $a/b$ to nearest integers. Then
+  \[
+    \left\lvert \frac{a}{b} - q \right\rvert^2 \le \frac14 + \frac14 = \frac12,
+  \]
+  so $r = a - qb$ satisfies $N(r) \le \frac12 N(b) < N(b)$.
+
+  The zero ideal is $(0)$. Now let $I$ be a nonzero ideal, and let $b \in I$ be a nonzero element with $N(b)$ as small as possible. For $a \in I$ write $a = qb + r$ as above. Then $r = a - qb \in I$ and $N(r) < N(b)$, so $r = 0$ and $a \in (b)$. Hence $I = (b)$. As a subring of $\C$, $\Z[i]$ is an integral domain.
+\end{solution}
+
+\begin{problem}
+  Show that $\Z[\sqrt{-5}]$ isn't a unique factorization domain.
+\end{problem}
+\begin{solution}
+  Consider
+  \[
+    6 = 2 \cdot 3 = (1 + \sqrt{-5})(1 - \sqrt{-5}).
+  \]
+  The norm $N(x + y\sqrt{-5}) = x^2 + 5y^2$ is multiplicative, being the square of the absolute value. An element of norm $1$ is $\pm 1$, so a unit, and conversely the norm of a unit divides $1$. The four factors have norms $4$, $9$, $6$ and $6$. If one of them were a product of two non-units, these would have norm $2$ or $3$. But $x^2 + 5y^2$ is never $2$ or $3$, so all four are irreducible.
+
+  The only units are $\pm 1$, so $2$ is associated to neither $1 + \sqrt{-5}$ nor $1 - \sqrt{-5}$. These are two essentially different factorizations of $6$.
+\end{solution}
+
+\begin{problem}
+  Show that the ideal $(2, x)$ of $\Z[x]$ isn't principal.
+\end{problem}
+\begin{solution}
+  Suppose, for contradiction, that $(2, x) = (f)$. Then $f$ divides $2$, so by degrees it is a constant, and one of $\pm 1, \pm 2$. It also divides $x$, which rules out $\pm 2$. So $f = \pm 1$, and $1 \in (2, x)$, say $1 = 2g + xh$. Setting $x = 0$ gives $1 = 2g(0)$, which is impossible for an integer $g(0)$.
+\end{solution}
+
+\end{document}
