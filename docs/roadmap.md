@@ -2,13 +2,12 @@
 Only what is open, and what was left out on purpose. What is done is in `git log`, and what the app can do in `README.md`.
 
 ## Status (Dec 2026)
-All features planned for v1 are built. Next: a release others can install.
+All features planned for v1 are built, and 0.1.0 is released.
 
-## Next: a release
-1. **Publish 0.1.0**: the steps are in `docs/packaging.md`. The Arch package builds from the tag, so it needs it too.
-2. **The AUR**, once a release is out.
-3. **Other desktops and distributions.** Tried only with sway: on Arch, and the AppImage with the files of Ubuntu 22.04 and Fedora 44. Not yet with GNOME, KDE, X11 or NVIDIA.
-4. **The name.** No register of trademarks has been searched for Meranti.
+## Next
+1. **The AUR**, so that Arch users get updates.
+2. **Other desktops and distributions.** Tried only with sway: on Arch, and the AppImage with the files of Ubuntu 22.04 and Fedora 44. Not yet with GNOME, KDE, X11 or NVIDIA.
+3. **The name.** No register of trademarks has been searched for Meranti.
 
 ## Later; ask before beginning
 - Faster still: every pass rewrites the whole PDF, most of the time when figures are large (46 of 51 s in one thesis).
