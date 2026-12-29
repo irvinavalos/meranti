@@ -41,7 +41,7 @@ For Linux on x86-64, from the [releases](https://github.com/irvinavalos/meranti/
 Then open a folder with your `.tex` files, or press Ctrl+Shift+N to start from a template.
 
 The Git panel uses your installed `git`. For Chinese, Japanese, Korean or Thai, switch to your own TeX Live in
-the settings; the bundled engine can't typeset them with their usual packages. From version 0.1.2 on, **Settings > About** has a "Check for updates"
+the settings; the bundled engine can't typeset them with their usual packages. **Settings > About** has a "Check for updates"
 button; Meranti asks GitHub only when you press it.
 
 Meranti is young (version 0.1.x). It has been tried mostly on Arch with sway, and not yet on GNOME, KDE or
