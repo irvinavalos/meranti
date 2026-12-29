@@ -1,5 +1,5 @@
 # Roadmap
-Only what is open, and what was left out on purpose. What is done is in `git log`, and what the app can do in `README.md`.
+Only what is open, and what was left out on purpose. What is done is in `git log`, and what the app can do in `docs/guide.md`.
 
 ## Status (Dec 2026)
 All features planned for v1 are built, and it is released.
