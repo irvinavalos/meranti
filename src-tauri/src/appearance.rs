@@ -3,13 +3,15 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::Mutex;
 use std::time::Duration;
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::outside;
 
 /// More than any theme needs; keeps a wrong file from stalling the UI.
 const MAX_SIZE: u64 = 512 * 1024;
@@ -107,14 +109,23 @@ pub fn create_theme(app: AppHandle, css: String) -> Result<String, String> {
 
 #[tauri::command(async)]
 pub fn open_themes_folder(app: AppHandle) -> Result<(), String> {
-    let dir = folder(&app)?;
-    let mut child = Command::new("xdg-open")
-        .arg(&dir)
+    show(&folder(&app)?, "Your themes")
+}
+
+/// Those of everything that comes with the app.
+#[tauri::command(async)]
+pub fn open_licences(app: AppHandle) -> Result<(), String> {
+    show(&app.path().resource_dir().map_err(|e| e.to_string())?.join("licences"), "The licences")
+}
+
+fn show(dir: &Path, what: &str) -> Result<(), String> {
+    let mut child = outside::command("xdg-open")
+        .arg(dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|_| format!("Couldn't open a file manager. Your themes are in {}", dir.display()))?;
+        .map_err(|_| format!("Couldn't open a file manager. {what} are in {}", dir.display()))?;
     std::thread::spawn(move || child.wait());
     Ok(())
 }
@@ -140,7 +151,7 @@ fn parse_fonts(list: &str) -> Vec<Font> {
 
 #[tauri::command(async)]
 pub fn list_fonts() -> Result<Vec<Font>, String> {
-    let out = Command::new("fc-list")
+    let out = outside::command("fc-list")
         .args(["--format", "%{family[0]}\t%{spacing}\n"])
         .output()
         .map_err(|e| format!("Couldn't list the fonts of this computer (fc-list): {e}"))?;

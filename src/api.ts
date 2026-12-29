@@ -321,6 +321,7 @@ export const api = {
   listThemes: () => invoke<{ name: string; css: string }[]>("list_themes"),
   /** Returns the new theme's name. */
   createTheme: (css: string) => invoke<string>("create_theme", { css }),
+  openLicences: () => invoke<void>("open_licences"),
   openThemesFolder: () => invoke<void>("open_themes_folder"),
   onThemesChanged: (cb: () => void) => listen("themes-changed", cb),
   listFonts: () => invoke<Font[]>("list_fonts"),

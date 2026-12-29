@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { api, type Engine, type Settings } from "./api";
 import { Dialog } from "./Dialog";
 import { CHOICES, type EditorOptions } from "./editor/options";
@@ -74,7 +75,7 @@ const NAMES = {
   tabWidth: { 2: "2 columns", 4: "4 columns", 8: "8 columns" },
 } satisfies { [K in keyof EditorOptions]?: Record<EditorOptions[K] & (string | number), string> };
 
-export type Section = "look" | "editor" | "snippets" | "pdf" | "scripts" | "project";
+export type Section = "look" | "editor" | "snippets" | "pdf" | "scripts" | "project" | "about";
 
 /** The words the user added, each with a button to take it off the list. */
 function WordList({ label, words, onRemove }: { label: string; words: string[]; onRemove: (word: string) => void }) {
@@ -219,6 +220,21 @@ function ThemeChoice({ look }: { look: Appearance }) {
   );
 }
 
+function About() {
+  const [version, setVersion] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => void getVersion().then(setVersion, console.error), []);
+  return (
+    <>
+      <Setting label={`Meranti ${version}`} note="Free to use, change and pass on, without conditions (0BSD)">{null}</Setting>
+      <Setting label="Licences" note="Of the programs, fonts, dictionaries and libraries that come with Meranti, and where their source is">
+        <button className="outlined" onClick={() => void api.openLicences().catch((e) => setError(String(e)))}>Show the files</button>
+      </Setting>
+      {error && <p className="note error" role="alert">{error}</p>}
+    </>
+  );
+}
+
 /** What runs scripts, and whether those of this project may run. */
 function ScriptSettings({ programs, onPrograms, project }: { programs: Programs; onPrograms: (next: Programs) => void; project: string | null }) {
   const [allowed, setAllowed] = useState(false);
@@ -257,6 +273,7 @@ export function SettingsDialog(p: Props) {
   const { progress } = packages;
   const sections: [Section, string][] = [["look", "Appearance"], ["editor", "Editor"], ["snippets", "Snippets"], ["pdf", "PDF and compiling"], ["scripts", "Scripts"]];
   if (p.projectName !== null) sections.push(["project", p.projectName]);
+  sections.push(["about", "About"]);
   const section = sections.some(([id]) => id === p.section) ? p.section : "look";
   const missing = settings?.main && !p.texFiles.includes(settings.main) ? settings.main : null;
   return (
@@ -331,6 +348,7 @@ export function SettingsDialog(p: Props) {
       </div>
       </>}
       {section === "scripts" && <ScriptSettings programs={p.programs} onPrograms={p.onPrograms} project={p.projectName} />}
+      {section === "about" && <About />}
       {section === "project" && (
         <>
           {settings ? (

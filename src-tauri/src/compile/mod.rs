@@ -99,7 +99,7 @@ trait Engine {
 const NO_TECTONIC: &str = "The bundled LaTeX engine is missing. Run `pnpm fetch-tools`, then rebuild Meranti.";
 
 fn tectonic(tools: &Path) -> Command {
-    let mut cmd = Command::new(tools.join("tectonic"));
+    let mut cmd = crate::outside::command(tools.join("tectonic"));
     // Tectonic looks for `tectonic-biber` on PATH before plain `biber`.
     let mut path = vec![tools.to_path_buf()];
     path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
@@ -196,7 +196,7 @@ impl TexLive {
 
 impl Engine for TexLive {
     fn command(&self, job: &Job) -> Command {
-        let mut cmd = Command::new("latexmk");
+        let mut cmd = crate::outside::command("latexmk");
         // -norc: a project's .latexmkrc is Perl code, and opening someone
         // else's project must not run it.
         cmd.args(["-norc", Self::program_flag(job.source), "-f", "-synctex=1"])

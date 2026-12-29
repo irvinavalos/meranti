@@ -7,6 +7,7 @@ mod git;
 mod images;
 mod keys;
 mod lsp;
+mod outside;
 mod project;
 mod references;
 mod save_pdf;
@@ -88,6 +89,7 @@ pub fn run() {
             appearance::create_theme,
             appearance::open_themes_folder,
             appearance::list_fonts,
+            appearance::open_licences,
             compile::compile,
             compile::cancel_compile,
             compile::built_pdf,

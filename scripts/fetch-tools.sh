@@ -7,7 +7,8 @@
 #   texlab          completion and outlines (static build)
 #   dictionaries/   for checking spelling, with their licences
 # biber needs libcrypt.so.1, which many distributions no longer install, so
-# that library is shipped next to it.
+# that library is shipped next to it, in an old build that runs with any glibc
+# since 2.25.
 set -euo pipefail
 
 host=$(rustc -vV | sed -n 's/^host: //p')
@@ -21,8 +22,13 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$dest/lib"
 
+# DOWNLOADS may name a folder that has the archives already, as when a package is built.
 fetch() { # url sha256 file
-  curl -fL --retry 3 -sS -o "$tmp/$3" "$1"
+  if [ -f "${DOWNLOADS:-/nowhere}/$3" ]; then
+    cp "$DOWNLOADS/$3" "$tmp/$3"
+  else
+    curl -fL --retry 3 -sS -o "$tmp/$3" "$1"
+  fi
   echo "$2  $tmp/$3" | sha256sum -c --quiet -
 }
 
@@ -30,8 +36,8 @@ fetch "https://github.com/tectonic-typesetting/tectonic/releases/download/tecton
   8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7 tectonic.tar.gz
 fetch "https://sourceforge.net/projects/biblatex-biber/files/biblatex-biber/2.17/binaries/Linux/biber-linux_x86_64.tar.gz/download" \
   129d2e0332a57e985ffa253e5e9fbd28ef99af5a068d1b141145211969aa8999 biber.tar.gz
-fetch "https://archive.archlinux.org/packages/l/libxcrypt-compat/libxcrypt-compat-4.5.2-1-x86_64.pkg.tar.zst" \
-  89476037bf6a96561b86b8b61a2b1d5c34ea2d07036bc9427abdf799d57e934c libcrypt.tar.zst
+fetch "https://launchpad.net/ubuntu/+archive/primary/+files/libcrypt1_4.4.27-1_amd64.deb" \
+  3fa566e9f861a08736cbc5a97562d9d6e4f0c00450fbeafcb6d7583423b04a98 libcrypt.deb
 
 fetch "https://github.com/latex-lsp/texlab/releases/download/v5.26.0/texlab-x86_64-alpine.tar.gz" \
   66ed15ef745076a2d50594a13badbb9e8d54dd4eda2e2bbcf2bf9f8d97d27896 texlab.tar.gz
@@ -39,12 +45,15 @@ fetch "https://github.com/latex-lsp/texlab/releases/download/v5.26.0/texlab-x86_
 tar -xzf "$tmp/texlab.tar.gz" -C "$tmp" texlab
 tar -xzf "$tmp/tectonic.tar.gz" -C "$tmp" tectonic
 tar -xzf "$tmp/biber.tar.gz" -C "$tmp" biber
-tar --zstd -xf "$tmp/libcrypt.tar.zst" -C "$tmp" usr/lib
+ar p "$tmp/libcrypt.deb" data.tar.zst | tar --zstd -xf - -C "$tmp"
 
 install -m 755 "$tmp/tectonic" "$dest/tectonic"
 install -m 755 "$tmp/texlab" "$dest/texlab"
 install -m 755 "$tmp/biber" "$dest/biber-bin"
-install -m 755 "$tmp/usr/lib/libcrypt.so.1" "$dest/lib/libcrypt.so.1"
+install -m 755 "$tmp/lib/x86_64-linux-gnu/libcrypt.so.1" "$dest/lib/libcrypt.so.1"
+# biber was also linked with libnsl.so.1, which Fedora and others leave out, but calls nothing
+# in it. An empty library will do.
+cc -shared -nostdlib -Wl,-soname,libnsl.so.1 -o "$dest/lib/libnsl.so.1" -x c /dev/null
 cat > "$dest/tectonic-biber" <<'EOF'
 #!/bin/sh
 dir=$(dirname "$(readlink -f "$0")")

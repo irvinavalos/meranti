@@ -330,7 +330,7 @@ pub fn open_project(
 pub fn startup_project() -> Option<String> {
     std::env::args_os()
         .nth(1)
-        .map(PathBuf::from)
+        .map(|p| crate::outside::from_start(p.into()))
         .filter(|p| p.is_dir())
         .map(|p| p.to_string_lossy().into_owned())
 }

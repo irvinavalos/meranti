@@ -97,7 +97,7 @@ thread_local! {
 
 /// `git` that never waits for a terminal and never looks at another repository.
 fn git(dir: &Path) -> Command {
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::outside::command("git");
     cmd.current_dir(dir);
     for var in [
         "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR",

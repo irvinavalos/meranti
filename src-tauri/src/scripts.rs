@@ -127,8 +127,8 @@ fn command(root: &Path, path: &str, program: &str) -> Result<Command, String> {
     }
     project::resolve(root, path)?;
     let mut cmd = match environment(root, program) {
-        Some(name) => Command::new(root.join(name).join("bin/python")),
-        None => Command::new(program),
+        Some(name) => crate::outside::command(root.join(name).join("bin/python")),
+        None => crate::outside::command(program),
     };
     cmd.current_dir(root)
         // Never read as an option, whatever the file is called.
