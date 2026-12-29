@@ -3,7 +3,7 @@
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 /// What the start script of the AppImage sets besides paths into it.
 const SET_BY_APPIMAGE: [&str; 5] = ["APPDIR", "APPIMAGE", "ARGV0", "OWD", "GTK_THEME"];
@@ -51,6 +51,13 @@ pub fn command(program: impl AsRef<OsStr>) -> Command {
         }
     }
     cmd
+}
+
+/// Show a folder or an address in the program the user has for it.
+pub fn open(target: impl AsRef<OsStr>) -> std::io::Result<()> {
+    let mut child = command("xdg-open").arg(target).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
 }
 
 #[cfg(test)]

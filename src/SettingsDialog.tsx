@@ -220,6 +220,42 @@ function ThemeChoice({ look }: { look: Appearance }) {
   );
 }
 
+/** Meranti asks for a newer version only here, when told to. */
+function Updates({ version }: { version: string }) {
+  const [checking, setChecking] = useState(false);
+  const [latest, setLatest] = useState<{ version: string; newer: boolean } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const check = () => {
+    setChecking(true);
+    setLatest(null);
+    setError(null);
+    api.checkForUpdates().then(setLatest, (e) => setError(String(e))).finally(() => setChecking(false));
+  };
+  return (
+    <div className="setting">
+      <span className="grow">
+        Updates
+        <span className="note" role="status">
+          {checking
+            ? "Asking GitHub…"
+            : latest?.newer
+              ? `Meranti ${latest.version} is out; you have ${version}. Its page has the files, and the README tells how to install them.`
+              : latest
+                ? "You have the newest version."
+                : !error && "Asks GitHub for the newest version. Meranti never does this by itself."}
+        </span>
+        {error && <span className="note error" role="alert">{error}</span>}
+      </span>
+      {(latest?.newer || error) && (
+        <button className="outlined" onClick={() => void api.openReleases().catch((e) => setError(String(e)))}>Open the release page</button>
+      )}
+      {!latest?.newer && (
+        <button className="outlined" disabled={checking} onClick={check}>{latest || error ? "Check again" : "Check for updates"}</button>
+      )}
+    </div>
+  );
+}
+
 function About() {
   const [version, setVersion] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -227,6 +263,7 @@ function About() {
   return (
     <>
       <Setting label={`Meranti ${version}`} note="Free to use, change and pass on, without conditions (0BSD)">{null}</Setting>
+      <Updates version={version} />
       <Setting label="Licences" note="Of the programs, fonts, dictionaries and libraries that come with Meranti, and where their source is">
         <button className="outlined" onClick={() => void api.openLicences().catch((e) => setError(String(e)))}>Show the files</button>
       </Setting>

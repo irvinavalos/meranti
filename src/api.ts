@@ -322,6 +322,9 @@ export const api = {
   /** Returns the new theme's name. */
   createTheme: (css: string) => invoke<string>("create_theme", { css }),
   openLicences: () => invoke<void>("open_licences"),
+  /** Asks GitHub, so only when the user wants to know. */
+  checkForUpdates: () => invoke<{ version: string; newer: boolean }>("check_for_updates"),
+  openReleases: () => invoke<void>("open_releases"),
   openThemesFolder: () => invoke<void>("open_themes_folder"),
   onThemesChanged: (cb: () => void) => listen("themes-changed", cb),
   listFonts: () => invoke<Font[]>("list_fonts"),

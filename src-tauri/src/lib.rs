@@ -16,6 +16,7 @@ mod search;
 mod spell;
 mod templates;
 mod unsaved;
+mod updates;
 mod synctex;
 
 use std::path::{Path, PathBuf};
@@ -90,6 +91,8 @@ pub fn run() {
             appearance::open_themes_folder,
             appearance::list_fonts,
             appearance::open_licences,
+            updates::check_for_updates,
+            updates::open_releases,
             compile::compile,
             compile::cancel_compile,
             compile::built_pdf,

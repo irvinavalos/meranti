@@ -3,7 +3,6 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -119,15 +118,7 @@ pub fn open_licences(app: AppHandle) -> Result<(), String> {
 }
 
 fn show(dir: &Path, what: &str) -> Result<(), String> {
-    let mut child = outside::command("xdg-open")
-        .arg(dir)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| format!("Couldn't open a file manager. {what} are in {}", dir.display()))?;
-    std::thread::spawn(move || child.wait());
-    Ok(())
+    outside::open(dir).map_err(|_| format!("Couldn't open a file manager. {what} are in {}", dir.display()))
 }
 
 fn parse_fonts(list: &str) -> Vec<Font> {

@@ -28,7 +28,7 @@ Not for reading through: `grep -i <topic> docs/map.md`. A path that no longer ex
 | `src-tauri/src/lib.rs` | Command registration and managed state |
 | `src-tauri/src/project.rs` | `resolve`, listing, `atomic_write`, main-file detection, watcher |
 | `src-tauri/src/appearance.rs` | The user's themes (`themes/*.css` in the app's config folder, watched) and the list of fonts. In the UI: `src/useAppearance.ts`, `src/themes.ts` |
-| `src-tauri/src/outside.rs` | Starts programs of the user's computer without the environment of an AppImage |
+| `src-tauri/src/outside.rs` | Starts programs of the user's computer without the environment of an AppImage; opens folders and addresses |
 | `src/editor/vim.ts` | Vim mode: switching it for open files, its file commands, the keys the app leaves to it |
 | `src/Preview.tsx` | A look at a file beside the list in the palette |
 | `src/editor/options.ts` | What the user can choose about the editor, changed in open files at once; tidying before a save |
@@ -49,7 +49,8 @@ Not for reading through: `grep -i <topic> docs/map.md`. A path that no longer ex
 | `src-tauri/src/unsaved.rs` | Copies of unsaved text in the app's data folder, for after a crash; put back in the editor as an unsaved change (`openProject` in `App.tsx`) |
 | `src-tauri/src/references.rs`, `src/editor/references.ts` | Finding and marking references to nothing and unused labels |
 | `src/editor/maths.ts`, `src/editor/formula.ts` | Finding the formula at the cursor, and showing it with KaTeX, which is only loaded for this |
-| `src-tauri/src/doi.rs`, `src/bibtex.ts`, `src/CitationDialog.tsx` | Looking up a DOI at doi.org when the user asks, and tidying the entry. The only place where Meranti itself sends something to the internet |
+| `src-tauri/src/doi.rs`, `src/bibtex.ts`, `src/CitationDialog.tsx` | Looking up a DOI at doi.org when the user asks, and tidying the entry. Besides `updates.rs`, the only place where Meranti itself sends something to the internet |
+| `src-tauri/src/updates.rs` | Asks GitHub for the newest release, when the user presses the button in Settings > About |
 | `src/Picture.tsx` | Viewing a picture, in place of the editor or in the palette |
 | `src/editor/figure.ts`, `src-tauri/src/images.rs`, `src-tauri/src/dropped.rs` | Pictures pasted or dropped in: the figure to write, saving the file without replacing any, and reading what was dropped. The page gets no paths of files outside the project |
 | `src-tauri/src/keys.rs`, `src/editor/keyAt.ts`, `src/RenameKeyDialog.tsx` | Where labels and citation keys are used, and renaming them |

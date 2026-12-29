@@ -32,7 +32,8 @@ trash = "5"
 spellbook = "0.4.2"
 # The version is exact as format.rs relies on what it does; its tests tell if a newer one differs.
 tex-fmt = "=0.6.0"
-ureq = "3"
+# Without its feature, a SOCKS proxy from the environment, such as Tor, is passed over silently.
+ureq = { version = "3", features = ["socks-proxy"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
