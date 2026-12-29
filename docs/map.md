@@ -28,6 +28,7 @@ Not for reading through: `grep -i <topic> docs/map.md`. A path that no longer ex
 | `src-tauri/src/lib.rs` | Command registration and managed state |
 | `src-tauri/src/project.rs` | `resolve`, listing, `atomic_write`, main-file detection, watcher |
 | `src-tauri/src/appearance.rs` | The user's themes (`themes/*.css` in the app's config folder, watched) and the list of fonts. In the UI: `src/useAppearance.ts`, `src/themes.ts` |
+| `src-tauri/src/outside.rs` | Starts programs of the user's computer without the environment of an AppImage |
 | `src/editor/vim.ts` | Vim mode: switching it for open files, its file commands, the keys the app leaves to it |
 | `src/Preview.tsx` | A look at a file beside the list in the palette |
 | `src/editor/options.ts` | What the user can choose about the editor, changed in open files at once; tidying before a save |
@@ -67,4 +68,6 @@ Not for reading through: `grep -i <topic> docs/map.md`. A path that no longer ex
 | `src/git/` | `useGit.ts` state and running of git actions; `GitPanel.tsx` the Git tab; `DiffView.tsx` changes of one file, over the editor, built by `diffState.ts`; `words.ts`, `chunks.ts` and `hunks.ts` are pure |
 | `src/merge/` | The merge view. `chunks.ts` compares three versions and `result.ts` tracks the decisions, both without a window; `panes.ts` shows three editors and keeps them level; `MergeView.tsx` also has the whole-file choice |
 | `src-tauri/binaries/` | Bundled tools; git-ignored, from `scripts/fetch-tools.sh` |
+| `src-tauri/licences/` | Notices shipped with the app, shown from Settings > About; `app.txt` is written by `scripts/notices.mjs` |
+| `packaging/` | Arch package, AppImage, and the sources to offer; see `docs/packaging.md` |
 | `samples/` | Projects used by the ignored Rust tests; `errors/` is broken on purpose, `momentum/` gets its data from `scripts/collisions.py`, and the courses `algebra/`, `combinatorics/` and `stochastic/` have a document for each week and a tour in its README |

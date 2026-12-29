@@ -1,0 +1,42 @@
+# Builds the AppImage. For a tag like v0.1.0 it also makes a draft of a release, which stays
+# invisible until it is published by hand.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+    branches: [packaging]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  appimage:
+    # The oldest there is, for the sake of glibc.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 11.9.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - run: rustup toolchain install 1.96 --profile minimal && rustup default 1.96
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri, cache-on-failure: true }
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf file xdg-utils zstd
+      - run: pnpm install --frozen-lockfile && pnpm fetch-tools
+      - run: packaging/appimage.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: src-tauri/target/release/bundle/appimage/*.AppImage
+          compression-level: 0
+      - name: Source code of what is inside
+        run: |
+          packaging/sources.sh "$PWD/sources"
+          mkdir -p release
+          mv src-tauri/target/release/bundle/appimage/*.AppImage release/
+          version=$(node -p "require('./package.json').version")
+          for part in tools system; do tar -cf "release/meranti-$version-sources-$part.tar" -C sources "sources-$part"; done
+          (cd release && sha256sum * > SHA256SUMS && ls -la)
+      - if: startsWith(github.ref, 'refs/tags/v')
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag --generate-notes

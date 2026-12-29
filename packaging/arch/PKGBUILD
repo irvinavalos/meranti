@@ -1,0 +1,70 @@
+# Maintainer: irvinavalos
+# The archives and their sums are those of scripts/fetch-tools.sh.
+pkgname=meranti
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Offline LaTeX editor with a built-in engine and git'
+arch=(x86_64)
+url='https://github.com/irvinavalos/meranti'
+license=(0BSD GPL-3.0-only GPL-2.0-or-later 'Artistic-2.0' LGPL-2.1-or-later MIT MPL-2.0 OFL-1.1)
+depends=(webkit2gtk-4.1 gtk3 git fontconfig xdg-utils hicolor-icon-theme)
+makedepends=(cargo nodejs pnpm)
+optdepends=('texlive-basic: compile with TeX Live too'
+            'texlive-binextra: compile with TeX Live too (latexmk)'
+            'python: run scripts of a project')
+# biber has an archive at its end, which strip cuts off.
+options=(!strip !debug !lto)
+source=("$pkgname::git+$url.git#tag=v$pkgver"
+  "tectonic.tar.gz::https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/tectonic-0.17.0-x86_64-unknown-linux-musl.tar.gz"
+  "biber.tar.gz::https://sourceforge.net/projects/biblatex-biber/files/biblatex-biber/2.17/binaries/Linux/biber-linux_x86_64.tar.gz/download"
+  "libcrypt.deb::https://launchpad.net/ubuntu/+archive/primary/+files/libcrypt1_4.4.27-1_amd64.deb"
+  "texlab.tar.gz::https://github.com/latex-lsp/texlab/releases/download/v5.26.0/texlab-x86_64-alpine.tar.gz"
+  "en-US.tgz::https://registry.npmjs.org/dictionary-en/-/dictionary-en-4.0.0.tgz"
+  "en-GB.tgz::https://registry.npmjs.org/dictionary-en-gb/-/dictionary-en-gb-3.0.0.tgz"
+  "es.tgz::https://registry.npmjs.org/dictionary-es/-/dictionary-es-4.0.0.tgz"
+  "de.tgz::https://registry.npmjs.org/dictionary-de/-/dictionary-de-3.0.0.tgz"
+  "fr.tgz::https://registry.npmjs.org/dictionary-fr/-/dictionary-fr-3.0.0.tgz"
+  "pt-BR.tgz::https://registry.npmjs.org/dictionary-pt/-/dictionary-pt-4.0.0.tgz"
+  "it.tgz::https://registry.npmjs.org/dictionary-it/-/dictionary-it-2.0.0.tgz"
+  "nl.tgz::https://registry.npmjs.org/dictionary-nl/-/dictionary-nl-2.0.0.tgz")
+noextract=(tectonic.tar.gz biber.tar.gz libcrypt.deb texlab.tar.gz en-US.tgz en-GB.tgz es.tgz de.tgz fr.tgz pt-BR.tgz it.tgz nl.tgz)
+sha256sums=('SKIP'
+            '8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7'
+            '129d2e0332a57e985ffa253e5e9fbd28ef99af5a068d1b141145211969aa8999'
+            '3fa566e9f861a08736cbc5a97562d9d6e4f0c00450fbeafcb6d7583423b04a98'
+            '66ed15ef745076a2d50594a13badbb9e8d54dd4eda2e2bbcf2bf9f8d97d27896'
+            '160cba5e6c0230d43d70b0c929e498566ff2c3c4bcf840318d98ce28e31ee756'
+            '67b3ac7f78c31408927b9e4e4f55bbd6a338ae6596a5c09bd937e471694fa218'
+            'b46986527b23ff1a578d601db7f1e6dc80cc36b728fdcb6044b5212e12e202d5'
+            '50b5640b33c276a49cc15f426f2d31ee5faf397f4a27e92b1678e77f43f8d14a'
+            'b20ab69249881bc36b1dcdfbfd2df226660a7cecc95f2cf122714008b491c78e'
+            '644a05af5c6d2c16eea1093c7ac4c14b45637170cf5b3dd1c07ae0f13256b54d'
+            'd004e1a9b9f41c262590164ba957bd75d376db8b9457e449b5dae60b4d020387'
+            '4e041c4622e51aa4dc1fd3a2cc2816c43808b26edc0c51511d4f716cf022d936')
+
+prepare() {
+  cd "$pkgname"
+  pnpm install --frozen-lockfile
+  DOWNLOADS="$srcdir" pnpm fetch-tools
+  cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+}
+
+build() {
+  cd "$pkgname"
+  CARGO_TARGET_DIR="$PWD/src-tauri/target" pnpm tauri build --no-bundle
+}
+
+package() {
+  cd "$pkgname"
+  install -Dm755 src-tauri/target/release/meranti -t "$pkgdir/usr/bin"
+  install -d "$pkgdir/usr/lib/Meranti"
+  cp -r src-tauri/binaries src-tauri/licences "$pkgdir/usr/lib/Meranti/"
+  install -Dm644 packaging/meranti.desktop -t "$pkgdir/usr/share/applications"
+  install -Dm644 src-tauri/icons/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/meranti.svg"
+  local size
+  for size in 32 128; do
+    install -Dm644 "src-tauri/icons/${size}x$size.png" "$pkgdir/usr/share/icons/hicolor/${size}x$size/apps/meranti.png"
+  done
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+  ln -s /usr/lib/Meranti/licences "$pkgdir/usr/share/licenses/$pkgname/parts"
+}

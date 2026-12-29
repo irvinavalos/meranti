@@ -5,9 +5,9 @@ Only what is open, and what was left out on purpose. What is done is in `git log
 All features planned for v1 are built. Next: a release others can install.
 
 ## Next: a release
-1. **Notices** for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1, KaTeX and its fonts MIT, spellbook MPL-2.0, ureq MIT or Apache-2.0, tex-fmt MIT, and the dictionaries, each with its licence beside it (German GPL-2.0 or 3.0, Italian GPL-3.0; the others are freer). Check what is packed inside the binaries.
-2. **Arch package and AppImage.** Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.
-3. **Other desktops and distributions.** So far only tried on one Arch machine with sway.
+1. **Publish 0.1.0**: the steps are in `docs/packaging.md`. The Arch package builds from the tag, so it needs it too.
+2. **The AUR**, once a release is out.
+3. **Other desktops and distributions.** Tried only with sway: on Arch, and the AppImage with the files of Ubuntu 22.04 and Fedora 44. Not yet with GNOME, KDE, X11 or NVIDIA.
 4. **The name.** No register of trademarks has been searched for Meranti.
 
 ## Later; ask before beginning

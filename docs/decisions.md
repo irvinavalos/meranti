@@ -43,7 +43,7 @@
 ## biber
 - Must match the biblatex in Tectonic's packages: biblatex 3.17 needs biber 2.17. A newer biber fails.
 - Tectonic prefers an executable named `tectonic-biber` on PATH.
-- It needs `libcrypt.so.1`, absent on current Arch, so that ships in `binaries/lib` behind a wrapper script.
+- It needs `libcrypt.so.1` and `libnsl.so.1`, absent on some systems. Both ship in `binaries/lib`, behind a wrapper.
 - TeX Live with biblatex is untested, as the machine has no system biber.
 
 ## texlab

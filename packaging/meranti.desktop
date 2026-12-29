@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Meranti
+GenericName=LaTeX editor
+Comment=Write LaTeX offline
+Exec=meranti %f
+Icon=meranti
+Categories=Office;Publishing;
+Keywords=latex;tex;pdf;maths;git;
+StartupWMClass=meranti

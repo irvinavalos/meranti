@@ -10,10 +10,20 @@ No account, no LaTeX setup, and your projects stay plain folders. For Linux (x86
 - Suggestions for commands, citations and labels; problems marked in the text
 - Git without a terminal: commit single changes, branch, push, pull, and merge conflicts side by side
 
-## Run it
+## Install
+
+For Linux on x86-64, from the [releases](https://github.com/irvinavalos/meranti/releases):
+
+- **Any distribution** as new as Ubuntu 22.04: download the `.AppImage`, allow it to run (`chmod +x`), and open it.
+- **Arch**: download [`PKGBUILD`](packaging/arch/PKGBUILD) into an empty folder and run `makepkg -si` there.
+
+The Git panel uses your installed `git`.
+
+## Build it
+
 
 Needs [Rust](https://rustup.rs), Node.js with pnpm, and
-[Tauri's Linux libraries](https://tauri.app/start/prerequisites/#linux). The Git panel uses your installed `git`.
+[Tauri's Linux libraries](https://tauri.app/start/prerequisites/#linux).
 
     pnpm install
     pnpm fetch-tools     # downloads the bundled tools (once)
@@ -21,7 +31,7 @@ Needs [Rust](https://rustup.rs), Node.js with pnpm, and
     src-tauri/target/debug/meranti samples/article
 
 The folder is optional. For work on Meranti itself, `pnpm tauri dev` reloads as you edit.
-`pnpm tauri build --bundles deb` makes an optimised Debian package in `src-tauri/target/release/bundle/deb/`.
+[docs/packaging.md](docs/packaging.md) tells how releases are made.
 
 ## Using it
 
@@ -134,4 +144,5 @@ The copies are in `~/.cache/meranti-samples` and keep your changes. `just` alone
 
 ## Licence
 [0BSD](LICENSE): do what you like with Meranti, its templates and its samples; you don't even have to mention it.
-The tools, fonts and dictionaries that come with it have licences of their own, and some, such as texlab, are under the GPL.
+The tools, fonts and dictionaries that come with it have [licences of their own](src-tauri/licences/README.txt), and some, such as
+Tectonic and texlab, are under the GPL. The app shows them under **Settings > About**.

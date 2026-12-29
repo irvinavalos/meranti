@@ -14,6 +14,7 @@ done <<'END'
 1150 docs/decisions.md
 500 docs/design.md
 350 docs/subagents.md
+350 docs/packaging.md
 END
 # The first column has the paths, in backticks.
 while read -r path; do

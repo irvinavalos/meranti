@@ -8,6 +8,7 @@ Offline desktop LaTeX IDE (Tauri 2: Rust + React/TS) with a built-in engine and 
 - `docs/decisions.md`: why, and quirks of each tool, by section. Before swapping or debugging that tool.
 - `docs/design.md`: before UI work.
 - `docs/subagents.md`: before starting a subagent.
+- `docs/packaging.md`: before a release, or changing a bundled tool.
 
 ## Commands
 - `just test`: types, unit tests, Rust tests, docs. `just test-all`: real compiles too. Both only print what fails.
@@ -19,7 +20,7 @@ Offline desktop LaTeX IDE (Tauri 2: Rust + React/TS) with a built-in engine and 
 - UI calls Rust only through `src/api.ts`. Every path from the UI goes through `project::resolve`.
 - Never lose user text: no overwriting, discarding or force-pushing without in-app confirmation.
 - Opening or compiling a project must never run its code (no shell escape, no `.latexmkrc`). Its scripts run only on request, after the user allowed them for that project.
-- Run external tools with argument arrays, never a shell string.
+- Run external tools with argument arrays, never a shell string; the user's own through `outside::command`.
 - Colours come from CSS variables: `src/themes.ts` sets them, `src/styles.css` derives the rest.
 - Stay on Tauri 2.x. Bundled biber stays at 2.17.
 
