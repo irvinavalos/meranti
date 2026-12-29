@@ -7,7 +7,7 @@ beforeEach(() => {
 });
 
 const empty = { tabs: [], active: null };
-const session = { tabs: [{ path: "a.tex", at: 5 }], active: "a.tex" };
+const session = { tabs: [{ path: "a.tex", at: 5 }], active: "a.tex", main: "b.tex" };
 
 test("remembers projects, the last opened first, and what was open", () => {
   expect(openedProject("/a", "a")).toEqual(empty);

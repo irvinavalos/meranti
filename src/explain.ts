@@ -3,7 +3,7 @@ import { sourceOf } from "./preamble";
 
 const BRACES = "A } is missing, or one too many is there. It can be some lines above this one, where the command or group begins.";
 
-const KNOWN: [RegExp, (...found: string[]) => string][] = [
+const KNOWN: [RegExp, (...found: string[]) => string | null][] = [
   [/^Undefined control sequence (\\.+)/, (name) => {
     const line = sourceOf(name);
     return line ? `The preamble needs ${line} for ${name}.` : `LaTeX doesn't know ${name}. Check its spelling. If it belongs to a package, the preamble has to load that.`;
@@ -23,7 +23,8 @@ const KNOWN: [RegExp, (...found: string[]) => string][] = [
   [/^LaTeX Error: Missing \\begin\{document\}/, () => "There is text before \\begin{document}, where only settings and definitions can be."],
   [/^LaTeX Error: Something's wrong--perhaps a missing \\item/, () => "The text of a list has to come after an \\item."],
   [/^Double (superscript|subscript)/, (what) => (what === "superscript" ? "There are two ^ in a row. Use braces to say what belongs together, as in x^{a^b}." : "There are two _ in a row. Use braces to say what belongs together, as in x_{a_b}.")],
-  [/^(?:Package amsmath Error: )?\\(\S+) allowed only in math mode/, (name) => `\\${name} only works in a formula. Put it between dollar signs.`],
+  [/^(?:LaTeX Error: |Package amsmath Error: )?\\(\S+) allowed only in math mode/, (name) => `\\${name} only works in a formula. Put it between dollar signs.`],
+  [/(?:Could not read table file|LaTeX Error: File) [`'](.+?)'/, (file) => (/\.(?:sty|cls)$/.test(file) ? null : `There is no ${file}, seen from the folder of the document. If a script makes it, run that first.`)],
   [/^cannot open ".*\.xdv"/, () => "No page was made. The document may have no text yet."],
 ];
 

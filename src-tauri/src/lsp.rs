@@ -10,9 +10,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{LazyLock, Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
+use regex::Regex;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State, Url};
@@ -268,6 +269,34 @@ fn completions(answer: &Value) -> Vec<Completion> {
     items.into_iter().flatten().filter_map(read).collect()
 }
 
+/// How the text of an environment begins, if `line` opens one and gives it no name.
+fn beginning(text: &[&str], line: usize) -> Option<String> {
+    static NOTHING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\label\s*\{[^{}]*\}|(?:^|\s)%.*|\$").unwrap());
+    let rest = text.get(line)?.trim_start().strip_prefix("\\begin{")?.split_once('}')?.1;
+    if rest.trim_start().starts_with('[') {
+        return None;
+    }
+    let words = std::iter::once(rest)
+        .chain(text.get(line + 1..)?.iter().copied().take(5))
+        .take_while(|l| !l.contains("\\end{"))
+        .map(|l| NOTHING.replace_all(l, "").trim().to_string())
+        .find(|l| !l.is_empty() && !l.starts_with("\\begin{"))?;
+    Some(words.chars().take(80).collect())
+}
+
+/// Problems and theorems without a name all look the same, so this adds how they begin.
+fn tell_apart(items: &mut [OutlineItem], text: &[&str]) {
+    for item in items {
+        // Figures with a caption have it already, as in "Figure: Two cats".
+        if !item.name.contains([':', '(', ' ']) && !["Equation", "Figure", "Table"].contains(&item.name.as_str())
+            && let Some(words) = beginning(text, item.line as usize - 1)
+        {
+            item.name = format!("{}: {words}", item.name);
+        }
+        tell_apart(&mut item.children, text);
+    }
+}
+
 /// Keep what helps to find your way; what is inside a dropped item moves up.
 fn outline_items(symbols: &Value) -> Vec<OutlineItem> {
     // LSP symbol kinds, as texlab uses them.
@@ -354,7 +383,9 @@ pub fn outline(
     text: String,
 ) -> Result<Vec<OutlineItem>, String> {
     let symbols = lsp.ask(&program(&app)?, &project.root()?, &path, &text, "textDocument/documentSymbol", json!({}))?;
-    Ok(outline_items(&symbols))
+    let mut items = outline_items(&symbols);
+    tell_apart(&mut items, &text.lines().collect::<Vec<_>>());
+    Ok(items)
 }
 
 /// Where the label, citation or file at a place is defined. Counts like `complete`.
@@ -506,6 +537,16 @@ mod tests {
         let two = item("Two", None, 3, vec![item("Equation", Some("e"), 5, vec![])]);
         let expected = vec![item("One", Some("s"), 1, vec![item("Figure: F", None, 2, vec![]), two])];
         assert_eq!(outline_items(&symbols.unwrap()), expected);
+    }
+
+    #[test]
+    fn problems_in_the_outline_differ() {
+        let text = "\\begin{problem} \\label{a}\n  Let $H$ be a group. % Hm\n\\end{problem}\n\\begin{lemma}[Bezout] x\n\\begin{problem}\n\\end{problem}\n\\section{Two}\nText";
+        let item = |name: &str, line| OutlineItem { name: name.into(), detail: None, line, children: vec![] };
+        let mut items = vec![item("Problem", 1), item("Lemma", 4), item("Problem", 5), item("Two", 7)];
+        tell_apart(&mut items, &text.lines().collect::<Vec<_>>());
+        let names: Vec<_> = items.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["Problem: Let H be a group.", "Lemma", "Problem", "Two"]);
     }
 
     #[test]

@@ -33,6 +33,7 @@ export const BUILT_IN: readonly SnippetSet[] = [
     imp: "\\implies ",
     impby: "\\impliedby ",
     iff: "\\iff ",
+    in: "\\in ",
     inn: "\\in ",
     nin: "\\notin ",
     sub: "\\subset ",
@@ -158,7 +159,7 @@ export const BUILT_IN: readonly SnippetSet[] = [
 const NO_FORMULA = new Set(["ali", "eq", "tab", "fig", "plot", "cd", "graph", "chain", ...BUILT_IN.find((s) => s.id === "proofs")!.snippets.map((s) => s.name)]);
 /** By their texts, so that a copy in a set of the user's own counts too. */
 const FORMULAS = new Set(BUILT_IN.flatMap((s) => s.snippets).filter((s) => !NO_FORMULA.has(s.name)).map((s) => s.text));
-const WORDS = new Set("and or not sub cap cup act empty set sum par floor cases gen stab orb semi bin fall rise multi seq one stat trans rec dist pie norm".split(" "));
+const WORDS = new Set("and or not in sub cap cup act empty set sum par floor cases gen stab orb semi bin fall rise multi seq one stat trans rec dist pie norm".split(" "));
 
 /** Of a user who had snippets before there were sets, and the first for everyone. */
 export const MINE = "mine";

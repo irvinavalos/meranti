@@ -9,6 +9,8 @@ export interface OpenTab {
 export interface Session {
   tabs: OpenTab[];
   active: string | null;
+  /** The document that was compiled, as the open file may be none. */
+  main?: string | null;
 }
 
 export interface Recent {
@@ -30,7 +32,8 @@ const isRecent = (v: unknown): v is Recent => {
   return (
     typeof r === "object" && r !== null && typeof r.root === "string" && typeof r.name === "string" &&
     Array.isArray(r.session?.tabs) && r.session.tabs.every(isTab) &&
-    (r.session.active === null || typeof r.session.active === "string")
+    (r.session.active === null || typeof r.session.active === "string") &&
+    (r.session.main == null || typeof r.session.main === "string")
   );
 };
 

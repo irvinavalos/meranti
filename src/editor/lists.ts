@@ -36,6 +36,18 @@ export const nextItem: Command = (view) => {
   const next = afterItem(state.doc.sliceString(0, main.head, "\n"));
   if (next === undefined) return false;
   if (next === null) {
+    const end = line.number < state.doc.lines ? state.doc.line(line.number + 1) : null;
+    if (end && /^[ \t]*\\end\s*\{[^{}]*\}[ \t]*$/.test(end.text)) {
+      // Out of the list, onto a line that is free or a new one.
+      const after = end.number < state.doc.lines ? state.doc.line(end.number + 1) : null;
+      const free = after && !after.text.trim() ? after : null;
+      const space = /^[ \t]*/.exec(end.text)![0];
+      const changes = [{ from: line.from, to: end.from, insert: state.toText("") }];
+      if (!free) changes.push({ from: end.to, to: end.to, insert: state.toText(state.lineBreak + space) });
+      const anchor = (free ? free.to : end.to + 1 + space.length) - (end.from - line.from);
+      view.dispatch({ changes, selection: { anchor }, userEvent: "input", scrollIntoView: true });
+      return true;
+    }
     const indent = /^[ \t]*/.exec(line.text)![0].length;
     view.dispatch({ changes: { from: line.from + indent, to: line.to }, userEvent: "delete", scrollIntoView: true });
   } else if (line.number < state.doc.lines && /^[ \t]*\\item[ \t]*(?:\[\])?[ \t]*$/.test(state.doc.line(line.number + 1).text)) {

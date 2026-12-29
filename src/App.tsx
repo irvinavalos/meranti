@@ -1065,7 +1065,7 @@ export default function App() {
     const root = projectRef.current?.root;
     if (!root) return;
     const open = [...buffers.current.keys()].map((path) => ({ path, at: stateOf(path)!.selection.main.head }));
-    keepSession(root, { tabs: open, active: activeRef.current });
+    keepSession(root, { tabs: open, active: activeRef.current, main: mainRef.current });
   }, [stateOf]);
 
   const confirmDiscardAll = useCallback(async () => {
@@ -1105,7 +1105,7 @@ export default function App() {
         setDirty(new Set());
         setPdf(null);
         builds.current.clear();
-        mainRef.current = null;
+        mainRef.current = last.main ?? null;
         setSpot(null);
         setSearchFor(null);
         setDone(null);
@@ -1125,7 +1125,7 @@ export default function App() {
         setShowScript(false);
         const loaded = await api.getSettings().catch((e) => (fail(e), null));
         keepSettings(loaded);
-        const main = chooseMain(info.documents, loaded?.main ?? null, null, null);
+        const main = chooseMain(info.documents, loaded?.main ?? null, null, last.main ?? null);
         const there = pathsIn(info.tree);
         for (const { path, at } of last.tabs) {
           if (!there.has(path)) continue;
@@ -1579,7 +1579,7 @@ export default function App() {
   /** What else the menu of a file offers. */
   const fileActions = ({ path }: Entry): { label: string; run: () => void }[] => {
     const found: { label: string; run: () => void }[] = [];
-    if (active && IS_LATEX.test(active) && !diff && canInsert(path) && path !== active && path !== main) found.push({ label: "Insert into the text", run: () => void insertFile(path) });
+    if (active && IS_LATEX.test(active) && !diff && canInsert(path) && path !== active && !documents.some((d) => d.path === path)) found.push({ label: "Insert into the text", run: () => void insertFile(path) });
     if (settings && settings.main === path) found.push({ label: "Stop always compiling this file", run: () => void changeSettings({ ...settings, main: null }) });
     else if (settings && documents.some((d) => d.path === path)) found.push({ label: "Always compile this file", run: () => void changeSettings({ ...settings, main: path }) });
     return found;

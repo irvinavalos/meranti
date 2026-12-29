@@ -31,6 +31,10 @@ it("keeps the line endings of the file, and only acts at the end of a line", () 
   const doc = "\\begin{enumerate}\r\n\\item one\r\n\\end{enumerate}";
   expect(run(doc, 27)).toEqual(["\\begin{enumerate}\r\n\\item one\r\n\\item \r\n\\end{enumerate}", 34]);
   expect(run(doc, 25)).toBe(false);
+  // Below the list, on a new line or one that is free.
+  const [list, below] = ["\\begin{itemize}\r\n\\item a\r\n", "\\end{itemize}\r\n"];
+  expect(run(`${list}\\item \r\n${below}More`, 30)).toEqual([`${list}${below}\r\nMore`, 38]);
+  expect(run(`${list}\\item \r\n${below}\r\nMore`, 30)).toEqual([`${list}${below}\r\nMore`, 38]);
   // Goes to an empty item that is there already.
   const waiting = "\\begin{enumerate}\r\n\\item one\r\n\\item \r\n\\end{enumerate}";
   expect(run(waiting, 27)).toEqual([waiting, 34]);

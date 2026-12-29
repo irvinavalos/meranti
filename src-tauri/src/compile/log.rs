@@ -111,6 +111,9 @@ pub fn parse_tex_log(log: &str, include_errors: bool) -> Vec<Diagnostic> {
             }
             let line_no = INPUT_LINE.captures(&message).and_then(|c| c[1].parse().ok());
             let message = INPUT_LINE.replace(&message, "").into_owned();
+            if is_chatter(&message) {
+                continue;
+            }
             push(
                 &mut out,
                 Diagnostic { severity: Severity::Warning, file: current, line: line_no, message },
@@ -173,6 +176,8 @@ pub fn parse_tex_log(log: &str, include_errors: bool) -> Vec<Diagnostic> {
 fn is_chatter(message: &str) -> bool {
     message.starts_with("Requested font ")
         || message.starts_with(" -> ")
+        // Underleaf keeps it off, so that compiling never runs a program.
+        || message.starts_with("Shell escape feature is not enabled")
 }
 
 /// Parse Tectonic's stderr. Only the last TeX pass counts, since earlier
@@ -289,6 +294,13 @@ mod tests {
         assert_eq!(d.len(), 1, "{d:?}");
         assert_eq!((d[0].file.as_deref(), d[0].line), (Some("a.sty"), Some(11)));
         assert!(d[0].message.starts_with("Invalid UTF-8"));
+    }
+
+    #[test]
+    fn shell_escape_being_off_is_no_news() {
+        let log = "(./main.tex\nPackage shellesc Warning: Shell escape feature is not enabled.\n\nPackage a Warning: Other.\n\n)";
+        let d = parse_tex_log(log, true);
+        assert_eq!(d.iter().map(|d| d.message.as_str()).collect::<Vec<_>>(), ["Other."]);
     }
 
     #[test]
