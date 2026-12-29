@@ -50,7 +50,7 @@ export const CHOICES = {
   needs: ["add", "ask"],
   /** Saving without being asked, and without compiling; a pause includes leaving. */
   autosave: ["off", "pause", "leave"],
-  /** These happen when the user saves, not when Underleaf does it by itself. */
+  /** These happen when the user saves, not when Meranti does it by itself. */
   trim: [false, true],
   finalNewline: [false, true],
   format: [false, true],

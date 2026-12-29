@@ -22,5 +22,5 @@ All sheets share `preamble.tex`. `scripts/count.py` counts permutations and neck
 4. Type `parts` and Tab, and write an answer. Enter starts the next one, and Enter twice leaves the list.
 5. Right-click `data/necklaces.csv` and choose "Insert into the text".
 6. Write `\nope` somewhere and compile, to see what an error looks like.
-7. Open `scripts/count.py`, change `BEADS`, and press F5. Underleaf asks before a project may run anything. (The formulas on sheet 3 are for six beads.)
+7. Open `scripts/count.py`, change `BEADS`, and press F5. Meranti asks before a project may run anything. (The formulas on sheet 3 are for six beads.)
 8. Ctrl+Shift+S saves the sheet as a PDF, ready to hand in.

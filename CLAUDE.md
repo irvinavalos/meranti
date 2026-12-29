@@ -1,4 +1,4 @@
-# Underleaf
+# Meranti
 Offline desktop LaTeX IDE (Tauri 2: Rust + React/TS) with a built-in engine and, soon, IntelliJ-style git. Solo project; Linux/sway first, public release later.
 
 ## Read only when needed
@@ -12,7 +12,7 @@ Offline desktop LaTeX IDE (Tauri 2: Rust + React/TS) with a built-in engine and,
 - UI typecheck + build: `pnpm build`
 - Rust tests: `cd src-tauri && cargo test` (real compiles: `-- --include-ignored`)
 - UI unit tests: `pnpm test`
-- Debug app: `pnpm tauri build --debug --no-bundle`, then `src-tauri/target/debug/underleaf <folder>`
+- Debug app: `pnpm tauri build --debug --no-bundle`, then `src-tauri/target/debug/meranti <folder>`
 - Fresh clone: `pnpm install && pnpm fetch-tools`
 - See and drive the real app: `tools/ui-test/ui` (start / restart / do / shot / log / stop). Never launch it on the user's screen.
 

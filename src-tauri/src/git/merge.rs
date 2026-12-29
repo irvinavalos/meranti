@@ -570,7 +570,7 @@ pub fn finish(repo: &Repo, drafts: &Drafts, message: &str, cancel: &AtomicBool) 
         return Err("Some files still have conflicts. Resolve them first.".into());
     }
     if op.kind == Kind::Am {
-        return Err("Underleaf can't finish applying patches. Use git in a terminal.".into());
+        return Err("Meranti can't finish applying patches. Use git in a terminal.".into());
     }
     if !repo.allowed && !rebase_programs(&repo.git_dir).is_empty() {
         return Err("This rebase would run programs that came with the project. Allow them first, or abort it.".into());
@@ -610,7 +610,7 @@ pub fn abort(repo: &Repo, drafts: &Drafts) -> Result<()> {
     let conflicts = unmerged(repo)?;
     let Some(op) = operation(repo, &conflicts)? else { return Err("There is nothing to abort any more.".into()) };
     if op.kind == Kind::Am {
-        return Err("Underleaf can't abort applying patches. Use git in a terminal.".into());
+        return Err("Meranti can't abort applying patches. Use git in a terminal.".into());
     }
     if op.kind == Kind::Files {
         restore_files(repo, &op, conflicts)?;

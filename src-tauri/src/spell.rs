@@ -13,8 +13,9 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::project::{self, ProjectState};
 
-/// The project's words, one per line, beside `underleaf.toml`.
-const PROJECT_WORDS: &str = "underleaf-words.txt";
+/// The project's words, one per line, beside `meranti.toml`.
+const PROJECT_WORDS: &str = "meranti-words.txt";
+const OLD_PROJECT_WORDS: &str = "underleaf-words.txt";
 const SYSTEM: &[&str] = &["/usr/share/hunspell", "/usr/share/myspell", "/usr/share/myspell/dicts"];
 /// Longer ones are no words, and would take long to look up.
 const LONGEST: usize = 60;
@@ -163,7 +164,7 @@ fn without(text: &str, word: &str) -> String {
 }
 
 fn list_path(app: &AppHandle, project: &ProjectState, of_project: bool) -> Result<PathBuf, String> {
-    if of_project { project::resolve(&project.root()?, PROJECT_WORDS) } else { Ok(config_dir(app)?.join("words.txt")) }
+    if of_project { Ok(project::own_file(&project.root()?, PROJECT_WORDS, OLD_PROJECT_WORDS)) } else { Ok(config_dir(app)?.join("words.txt")) }
 }
 
 fn read_words(app: &AppHandle, project: &ProjectState) -> Result<Words, String> {
@@ -171,6 +172,14 @@ fn read_words(app: &AppHandle, project: &ProjectState) -> Result<Words, String> 
         personal: words_in(&read_list(&list_path(app, project, false)?)?),
         project: if project.root().is_ok() { words_in(&read_list(&list_path(app, project, true)?)?) } else { vec![] },
     })
+}
+
+/// The list, under its new name if it is one of a project that had the old one.
+fn list_to_change(app: &AppHandle, project: &ProjectState, of_project: bool) -> Result<PathBuf, String> {
+    if !of_project {
+        return list_path(app, project, false);
+    }
+    project::rename_own_file(&project.root()?, PROJECT_WORDS, OLD_PROJECT_WORDS).map_err(|e| format!("{OLD_PROJECT_WORDS}: {e}"))
 }
 
 fn change(path: &Path, edit: impl Fn(&str) -> String) -> Result<(), String> {
@@ -203,7 +212,7 @@ pub fn spell_add(
     if word.is_empty() || word.contains(['\n', '\r']) || word.starts_with('#') {
         return Err("That isn't a word.".into());
     }
-    change(&list_path(&app, &project, of_project)?, |text| with(text, word))?;
+    change(&list_to_change(&app, &project, of_project)?, |text| with(text, word))?;
     read_words(&app, &project)
 }
 
@@ -216,7 +225,7 @@ pub fn spell_remove(
     of_project: bool,
 ) -> Result<Words, String> {
     let _one = state.lists.lock().map_err(|e| e.to_string())?;
-    change(&list_path(&app, &project, of_project)?, |text| without(text, word.trim()))?;
+    change(&list_to_change(&app, &project, of_project)?, |text| without(text, word.trim()))?;
     read_words(&app, &project)
 }
 

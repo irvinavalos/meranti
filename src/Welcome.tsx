@@ -8,7 +8,7 @@ export function Welcome({ onNew, onPick, onOpen }: { onNew: () => void; onPick: 
   const [recent, setRecent] = useState(recentProjects);
   return (
     <div className="welcome">
-      <h1>Underleaf</h1>
+      <h1>Meranti</h1>
       <p>Open a folder with your LaTeX files, or start a new one.</p>
       <div className="start">
         <button className="primary" onClick={onPick}><Icon name="folder" /> Open folder <kbd>{keyOf("open")}</kbd></button>

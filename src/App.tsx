@@ -576,7 +576,7 @@ export default function App() {
               return false;
             }
             const overwrite = await ask(
-              `${path} was changed outside Underleaf since you opened it. Replace it with your version?`,
+              `${path} was changed outside Meranti since you opened it. Replace it with your version?`,
               { title: "File changed on disk", kind: "warning", okLabel: "Replace", cancelLabel: "Cancel" },
             );
             if (!overwrite) return false;
@@ -795,7 +795,7 @@ export default function App() {
       const path = shown ?? last?.path;
       if (!root || startingScript.current) return;
       if (last && !last.result && !last.error) return toggleScript(true);
-      if (!path) return setMessage(`Open a script first, such as a .py file. Underleaf can run ${Object.values(LANGUAGES).map((l) => l.name).join(", ")}.`);
+      if (!path) return setMessage(`Open a script first, such as a .py file. Meranti can run ${Object.values(LANGUAGES).map((l) => l.name).join(", ")}.`);
       const program = programOf(languageOf(path)!, programs);
       startingScript.current = true;
       try {
@@ -1150,7 +1150,7 @@ export default function App() {
         keepFor.current = info.root;
         keepSoon();
         refreshDirty();
-        if (back.length > 0) setDone({ text: `Underleaf didn't close properly the last time. Your unsaved text is back in ${back.join(", ")}, but not saved yet.` });
+        if (back.length > 0) setDone({ text: `Meranti didn't close properly the last time. Your unsaved text is back in ${back.join(", ")}, but not saved yet.` });
         setTabs([...buffers.current.keys()]);
         const shown = last.active && buffers.current.has(last.active) ? last.active : [...buffers.current.keys()][0];
         const first = back[0] ?? shown ?? main;
@@ -1217,7 +1217,7 @@ export default function App() {
         });
       }
       // Compiled PDFs are loaded when the build finishes, not half-written.
-      if (pdfPath.current && !pdfPath.current.startsWith(".underleaf/")) {
+      if (pdfPath.current && !pdfPath.current.startsWith(".meranti/")) {
         const path = pdfPath.current;
         const data = await api.readBinary(path).catch(() => null);
         if (data && pdfPath.current === path) setPdf({ path, data });
@@ -1419,7 +1419,7 @@ export default function App() {
       await change((lf) => add.flatMap(({ line }) => {
         const at = `\n${lf}`.indexOf(`\n${line}\n`);
         return at < 0 ? [] : [{ from: at, to: at + line.length + 1, insert: "" }];
-      }).sort((a, b) => a.from - b.from), `Took ${what} out of ${main} again. Underleaf won't add this again until you reopen it.`);
+      }).sort((a, b) => a.from - b.from), `Took ${what} out of ${main} again. Meranti won't add this again until you reopen it.`);
     };
     const addAll = async () => {
       setDone(null);
@@ -1938,7 +1938,7 @@ export default function App() {
         )}
         {conflict ? (
           <button className="grow left error" role="alert" onClick={() => void (live ? saveAllAndCompile() : saveAll())}>
-            {live ? "Live compile is paused" : "Not saved"}: {conflict} also changed outside Underleaf. Click here{keyOf("compile") && ` or press ${keyOf("compile")}`} to choose.
+            {live ? "Live compile is paused" : "Not saved"}: {conflict} also changed outside Meranti. Click here{keyOf("compile") && ` or press ${keyOf("compile")}`} to choose.
           </button>
         ) : (
           <span className="grow">

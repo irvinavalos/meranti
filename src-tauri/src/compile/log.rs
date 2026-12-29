@@ -176,7 +176,7 @@ pub fn parse_tex_log(log: &str, include_errors: bool) -> Vec<Diagnostic> {
 fn is_chatter(message: &str) -> bool {
     message.starts_with("Requested font ")
         || message.starts_with(" -> ")
-        // Underleaf keeps it off, so that compiling never runs a program.
+        // Meranti keeps it off, so that compiling never runs a program.
         || message.starts_with("Shell escape feature is not enabled")
 }
 

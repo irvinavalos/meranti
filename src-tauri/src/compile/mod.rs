@@ -18,7 +18,9 @@ use tauri::{AppHandle, Manager, State};
 use crate::project::{self, BUILD_DIR, ProjectState};
 use log::{Diagnostic, Severity};
 
-const CONFIG_FILE: &str = "underleaf.toml";
+pub const CONFIG_FILE: &str = "meranti.toml";
+/// Read as long as a project has no other, and renamed when the settings change.
+pub const OLD_CONFIG_FILE: &str = "underleaf.toml";
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
@@ -94,7 +96,7 @@ trait Engine {
     fn hint(&self, stderr: &str, tex_log: &str) -> Option<&'static str>;
 }
 
-const NO_TECTONIC: &str = "The bundled LaTeX engine is missing. Run `pnpm fetch-tools`, then rebuild Underleaf.";
+const NO_TECTONIC: &str = "The bundled LaTeX engine is missing. Run `pnpm fetch-tools`, then rebuild Meranti.";
 
 fn tectonic(tools: &Path) -> Command {
     let mut cmd = Command::new(tools.join("tectonic"));
@@ -162,7 +164,7 @@ impl Engine for Tectonic {
     fn hint(&self, stderr: &str, tex_log: &str) -> Option<&'static str> {
         if no_bundle(stderr) {
             return Some(
-                "Underleaf needs the internet once to download its basic LaTeX files. Connect and compile again, or switch this project to TeX Live.",
+                "Meranti needs the internet once to download its basic LaTeX files. Connect and compile again, or switch this project to TeX Live.",
             );
         }
         let missing_package = [stderr, tex_log]
@@ -222,16 +224,18 @@ impl Engine for TexLive {
 }
 
 pub fn load_settings(root: &Path) -> Result<Settings, String> {
-    match fs::read_to_string(root.join(CONFIG_FILE)) {
+    let path = project::own_file(root, CONFIG_FILE, OLD_CONFIG_FILE);
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    match fs::read_to_string(&path) {
         Ok(text) => {
             let doc: toml_edit::DocumentMut =
-                text.parse().map_err(|e| format!("{CONFIG_FILE}: {e}"))?;
+                text.parse().map_err(|e| format!("{name}: {e}"))?;
             let engine = match doc.get("engine").and_then(|v| v.as_str()) {
                 None | Some("tectonic") => EngineKind::Tectonic,
                 Some("texlive") => EngineKind::Texlive,
                 Some(other) => {
                     return Err(format!(
-                        "{CONFIG_FILE}: unknown engine \"{other}\"; use \"tectonic\" or \"texlive\""
+                        "{name}: unknown engine \"{other}\"; use \"tectonic\" or \"texlive\""
                     ));
                 }
             };
@@ -242,13 +246,12 @@ pub fn load_settings(root: &Path) -> Result<Settings, String> {
             Ok(Settings { engine, main, language, snippets })
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
-        Err(e) => Err(format!("{CONFIG_FILE}: {e}")),
+        Err(e) => Err(format!("{name}: {e}")),
     }
 }
 
 pub fn store_settings(root: &Path, settings: &Settings) -> Result<(), String> {
-    let path = root.join(CONFIG_FILE);
-    let text = fs::read_to_string(&path).unwrap_or_default();
+    let text = fs::read_to_string(project::own_file(root, CONFIG_FILE, OLD_CONFIG_FILE)).unwrap_or_default();
     // Edit in place so comments and unknown keys survive.
     let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e| format!("{CONFIG_FILE}: {e}"))?;
     doc["engine"] = toml_edit::value(match settings.engine {
@@ -288,6 +291,7 @@ pub fn store_settings(root: &Path, settings: &Settings) -> Result<(), String> {
             }
         }
     }
+    let path = project::rename_own_file(root, CONFIG_FILE, OLD_CONFIG_FILE).map_err(|e| format!("{OLD_CONFIG_FILE}: {e}"))?;
     project::atomic_write(&path, doc.to_string().as_bytes()).map_err(|e| format!("{CONFIG_FILE}: {e}"))
 }
 
@@ -743,8 +747,8 @@ mod tests {
     fn documents_with_the_same_name_have_their_own_files() {
         let root = Path::new("p");
         let at = |main| out_dir(root, EngineKind::Tectonic, main);
-        assert_eq!(at("main.tex"), Path::new("p/.underleaf/tectonic"));
-        assert_eq!(at("hw1/main.tex"), Path::new("p/.underleaf/tectonic/hw1"));
+        assert_eq!(at("main.tex"), Path::new("p/.meranti/tectonic"));
+        assert_eq!(at("hw1/main.tex"), Path::new("p/.meranti/tectonic/hw1"));
     }
 
     #[test]
@@ -758,6 +762,23 @@ mod tests {
         fs::write(dir.path().join(CONFIG_FILE), "# one\nmain = \"a.tex\"\n# two\nengine = \"tectonic\"\n").unwrap();
         store_settings(dir.path(), &Settings::default()).unwrap();
         assert_eq!(fs::read_to_string(dir.path().join(CONFIG_FILE)).unwrap(), "# one\n# two\nengine = \"tectonic\"\n");
+    }
+
+    #[test]
+    fn settings_of_the_old_name_are_read_and_renamed_when_they_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let (old, new) = (dir.path().join(OLD_CONFIG_FILE), dir.path().join(CONFIG_FILE));
+        fs::write(&old, "# mine\nengine = \"texlive\"\n").unwrap();
+        let s = load_settings(dir.path()).unwrap();
+        assert_eq!(s.engine, EngineKind::Texlive);
+        assert!(old.exists() && !new.exists());
+        store_settings(dir.path(), &s).unwrap();
+        assert!(!old.exists() && fs::read_to_string(&new).unwrap().contains("# mine"));
+        // With both, such as after a merge, the new one counts, and the other is left alone.
+        fs::write(&old, "engine = \"tectonic\"\n").unwrap();
+        assert_eq!(load_settings(dir.path()).unwrap(), s);
+        store_settings(dir.path(), &s).unwrap();
+        assert!(old.exists());
     }
 
     #[test]

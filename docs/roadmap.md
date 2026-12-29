@@ -83,7 +83,7 @@ Not built: starting a rebase or a stash in the UI (their conflicts can be resolv
 - [x] The editor options usual elsewhere: relative line numbers, wrapping, ruler, guides, visible spaces, cursor shape, indentation, tidying on save, text size from the keyboard. Settings in sections.
 - [x] A top bar like that of Terax, for the panel switches, the project, finding files, shortcuts and settings.
 
-## 9. What other editors have and Underleaf lacks (next)
+## 9. What other editors have and Meranti lacks (next)
 Wanted by the user, in this order:
 - [x] Checking spelling: offline, skipping commands, maths and keys; suggestions, a personal and a project word list, choice of language. Off at first.
 - [x] Changing keyboard shortcuts, in the list on F1, with a warning when two clash and a way back to the defaults. Vim keeps its keys while writing.
@@ -108,10 +108,10 @@ Agreed on (Dec 2026), after those:
 Put off: two files side by side (the app is built around one editor), headings that stay at the top while scrolling, a focus mode, searching the settings, reordering tabs. Left out for now: pinning tabs, exporting settings.
 
 ## 10. Starting quickly: snippet sets and templates
-A project folder is the workspace: what is chosen for it is in its `underleaf.toml`, so there is no second thing to manage.
-- [x] Snippets in sets, turned on per project or by default; six come with Underleaf (logic, everyday maths, proofs, algebra, combinatorics, probability). Of two snippets with the same name, that of the set that comes first is used, and the settings say so.
+A project folder is the workspace: what is chosen for it is in its `meranti.toml`, so there is no second thing to manage.
+- [x] Snippets in sets, turned on per project or by default; six come with Meranti (logic, everyday maths, proofs, algebra, combinatorics, probability). Of two snippets with the same name, that of the set that comes first is used, and the settings say so.
 - [x] The sets of the open project in the status bar: a button with their number opens a list to turn them on and off, look into one, or make a new one.
-- [x] What a snippet needs from the preamble is added, or offered, with a way back; where that could collide, Underleaf says what to do instead.
+- [x] What a snippet needs from the preamble is added, or offered, with a way back; where that could collide, Meranti says what to do instead.
 - [x] New projects from templates: seven built in, others the user's own (saved from a project, or taken from any .tex file), each with its sets of snippets.
 
 ## 11. Numbers from scripts
@@ -123,18 +123,19 @@ Left out on purpose: cells, a debugger, looking at variables, installing package
 ## 12. A sheet of homework, from start to finish
 From a walk through a week of homework, looking for what gets in the way.
 - [x] Typing `''` or a prime no longer leaves a second quote behind.
-- [x] Tab knows maths from prose: a formula from Underleaf's sets gets its dollar signs, and words such as “and” or “empty” stay words. Snippets work inside a solution or proof without losing the place.
+- [x] Tab knows maths from prose: a formula from Meranti's sets gets its dollar signs, and words such as “and” or “empty” stay words. Snippets work inside a solution or proof without losing the place.
 - [x] Enter after an `\item` starts the next one; on an empty one it ends the list. Shift+Enter makes a plain line.
 - [x] A folder with several documents: the open one is compiled, or the one that the open file belongs to. Each keeps its own PDF, problems and place. The file menu can fix one with “Always compile this file”.
-- [x] Errors name the unknown command, and the common ones say in a sentence what to do, with the package if Underleaf knows it.
+- [x] Errors name the unknown command, and the common ones say in a sentence what to do, with the package if Meranti knows it.
 - [x] Snippets are found by what they put in, in the palette, and by the start of their name with Ctrl+Space.
 - [x] The file menu puts a picture, a `.tex` file or a table of data into the text; snippets `tab`, `fig` and `plot`.
 - [x] A course of abstract algebra as a sample (`samples/algebra`), and what using it showed: problems in the outline say how they begin, Enter twice goes below a list, `in` is a snippet, the last document is remembered, missing files are explained.
 - [x] Courses of combinatorics and stochastic processes as samples too (`samples/combinatorics`, `samples/stochastic`), each with a script behind its tables and plots. A line that is too wide no longer brings a warning without a reason along.
+- [x] A new name: Meranti, before that Underleaf. Settings, themes, templates and unsaved text move along, and projects with an `underleaf.toml` keep working. Still to come: an icon of its own (it is that of Tauri).
 - [x] Saving the PDF as a file (Ctrl+Shift+S), compiled anew if it is behind the text, with a warning about errors and question marks.
 
 Later, not started; ask before beginning:
-- Licences: one for Underleaf (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1, KaTeX and its fonts MIT, spellbook MPL-2.0, ureq MIT or Apache-2.0, tex-fmt MIT, and the dictionaries, each with its licence beside it (German is GPL-2.0 or 3.0, Italian GPL-3.0; the others are freer). Check what is packed inside the binaries before any public release.
+- Licences: one for Meranti (undecided), notices for bundled tools and libraries. So far: Tectonic MIT, texlab GPL-3.0, biber Artistic 2.0, libxcrypt LGPL 2.1+, the fonts Inter and JetBrains Mono OFL 1.1, KaTeX and its fonts MIT, spellbook MPL-2.0, ureq MIT or Apache-2.0, tex-fmt MIT, and the dictionaries, each with its licence beside it (German is GPL-2.0 or 3.0, Italian GPL-3.0; the others are freer). Check what is packed inside the binaries before any public release.
 - Arch package and AppImage. Packagers strip programs, which may break biber's self-contained binary. An AppImage's library paths must not reach the system's `git`, `ssh` and `latexmk`.
 - Faster still: every pass rewrites the whole PDF, which takes most of the time when figures are large (46 of 51 s in one thesis).
 

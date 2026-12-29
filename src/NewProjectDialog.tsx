@@ -20,7 +20,7 @@ const keyOf = (t: Template) => `${t.own ? "own" : "built-in"}:${t.id}`;
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 /** Beside the last project, unless that was a template being changed. */
 const nearby = () => {
-  const root = recentProjects().map((r) => r.root).find((r) => !r.includes("/io.github.irvinavalos.underleaf/templates/"));
+  const root = recentProjects().map((r) => r.root).find((r) => !/\/io\.github\.irvinavalos\.\w+\/templates\//.test(r));
   return root?.slice(0, root.lastIndexOf("/")) ?? "";
 };
 

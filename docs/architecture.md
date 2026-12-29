@@ -42,14 +42,14 @@ Rust owns files, processes and git. The UI holds editor state and calls typed co
 | `src-tauri/src/search.rs`, `src/SearchPanel.tsx` | Searching and replacing in all files. Rust only says what would change (`FileChange`); `changeFiles` in `App.tsx` does it, in the editor or on disk, and can take it back |
 | `src/editor/count.ts`, `src/CountDialog.tsx` | Counting words, also of all files the main file includes |
 | `src/editor/snippets.ts` | Expanding snippets with Tab, and putting commands and environments around text |
-| `src/snippetSets.ts`, `src/useSnippets.ts`, `src/SnippetSettings.tsx`, `src/SnippetList.tsx`, `src/SnippetMenu.tsx` | Sets of snippets: those of Underleaf, which are on and which one wins; the user's own are in `localStorage`, and a project names those it uses in `underleaf.toml` |
+| `src/snippetSets.ts`, `src/useSnippets.ts`, `src/SnippetSettings.tsx`, `src/SnippetList.tsx`, `src/SnippetMenu.tsx` | Sets of snippets: those of Meranti, which are on and which one wins; the user's own are in `localStorage`, and a project names those it uses in `meranti.toml` |
 | `src-tauri/src/templates.rs`, `src/NewProjectDialog.tsx`, `src/SaveTemplateDialog.tsx` | What new projects are made from. Built-in ones are in `src-tauri/templates/`, the homework ones put together from parts; the user's own are small projects in `templates/` in the app's config folder, edited by opening them. `<<title>>`, `<<author>>` and `<<course>>` are filled in |
 | `src/preamble.ts` | What a snippet needs, whether the preamble has it, and where it goes; `provideFor` in `App.tsx` adds it |
 | `src/editor/environment.ts` | Which `\begin` and `\end` belong together, and changing both names at once |
 | `src-tauri/src/unsaved.rs` | Copies of unsaved text in the app's data folder, for after a crash; put back in the editor as an unsaved change (`openProject` in `App.tsx`) |
 | `src-tauri/src/references.rs`, `src/editor/references.ts` | Finding and marking references to nothing and unused labels |
 | `src/editor/maths.ts`, `src/editor/formula.ts` | Finding the formula at the cursor, and showing it with KaTeX, which is only loaded for this |
-| `src-tauri/src/doi.rs`, `src/bibtex.ts`, `src/CitationDialog.tsx` | Looking up a DOI at doi.org when the user asks, and tidying the entry. The only place where Underleaf itself sends something to the internet |
+| `src-tauri/src/doi.rs`, `src/bibtex.ts`, `src/CitationDialog.tsx` | Looking up a DOI at doi.org when the user asks, and tidying the entry. The only place where Meranti itself sends something to the internet |
 | `src/Picture.tsx` | Viewing a picture, in place of the editor or in the palette |
 | `src/editor/figure.ts`, `src-tauri/src/images.rs`, `src-tauri/src/dropped.rs` | Pictures pasted or dropped in: the figure to write, saving the file without replacing any, and reading what was dropped. The page gets no paths of files outside the project |
 | `src-tauri/src/keys.rs`, `src/editor/keyAt.ts`, `src/RenameKeyDialog.tsx` | Where labels and citation keys are used, and renaming them |
@@ -97,8 +97,8 @@ Renaming and deleting save the files first, then run in `queued`, so no save can
 ## Compiling
 1. Ctrl+S, Ctrl+Enter or the button saves everything, then calls `compile`.
 2. A new build cancels the running one (process group killed). `buildId` in the UI drops stale results.
-3. Output goes to `.underleaf/tectonic/` or `.underleaf/texlive/`, in the same folder there as the document has in the project. `.underleaf/` ignores itself through its own `.gitignore`.
+3. Output goes to `.meranti/tectonic/` or `.meranti/texlive/`, in the same folder there as the document has in the project. `.meranti/` ignores itself through its own `.gitignore`.
 4. Live compile (off by default) does the same 0.8 s after the last edit, but `quiet`: no dialogs and no problems panel. If the last full build took over 3 s, it asks for a quick build: one pass that reuses the last build's files. A file that also changed on disk stops it, shown in the status bar, until a save settles it.
 5. `CompileResult.pdf` is null if this run made no PDF; the UI keeps the last good one.
 
-Settings (`engine`, `main`, `language` for spelling, and `snippets`) are in the project's `underleaf.toml`, edited in place so comments survive.
+Settings (`engine`, `main`, `language` for spelling, and `snippets`) are in the project's `meranti.toml`, edited in place so comments survive.

@@ -365,7 +365,7 @@ impl Repo {
             // Submodules do this; a project aimed at some other folder must not.
             let back = ask(&top, &["rev-parse", "--absolute-git-dir"])?;
             if !top.join(".git").exists() || back.text().trim_end() != git_dir.to_string_lossy() {
-                return Err("This repository's files are set to be in another folder, which Underleaf doesn't support.".into());
+                return Err("This repository's files are set to be in another folder, which Meranti doesn't support.".into());
             }
         }
 

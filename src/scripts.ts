@@ -61,6 +61,6 @@ export function hintFor(output: string, program: string, environment: string | n
   if (missing && environment)
     return `The project's Python environment, ${environment}, doesn't have the package ${missing}. Install it there, for example with this in a terminal: ${environment}/bin/pip install ${missing}`;
   return missing
-    ? `Python (${program}) doesn't have the package ${missing}. Install it, or make an environment called .venv in the project folder, which Underleaf then uses by itself.`
+    ? `Python (${program}) doesn't have the package ${missing}. Install it, or make an environment called .venv in the project folder, which Meranti then uses by itself.`
     : null;
 }

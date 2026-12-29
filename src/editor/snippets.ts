@@ -9,7 +9,7 @@ export interface Snippet {
   name: string;
   /** With places to fill in as ${1} or ${1:text}, and ${0} for the end. */
   text: string;
-  /** Belongs in a formula. Not kept, but found out for those of Underleaf. */
+  /** Belongs in a formula. Not kept, but found out for those of Meranti. */
   maths?: boolean;
   /** Its name is also a word, which in prose is meant as that. */
   word?: boolean;

@@ -1,6 +1,6 @@
-//! What new projects are made from: templates that come with Underleaf, and folders of the user's own.
+//! What new projects are made from: templates that come with Meranti, and folders of the user's own.
 //!
-//! A template of the user is a small project in the app's config folder. Its `underleaf.toml` also says
+//! A template of the user is a small project in the app's config folder. Its `meranti.toml` also says
 //! which sets of snippets go with it.
 
 use std::collections::BTreeSet;
@@ -13,7 +13,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
-use crate::compile::{load_settings, store_settings};
+use crate::compile::{CONFIG_FILE, OLD_CONFIG_FILE, load_settings, store_settings};
 use crate::project::{self, Entry, ProjectState};
 
 struct BuiltIn {
@@ -117,7 +117,7 @@ const BUILT_IN: &[BuiltIn] = &[
     },
 ];
 
-/// Name, main file and other files of those that come with Underleaf, for working offline.
+/// Name, main file and other files of those that come with Meranti, for working offline.
 pub fn documents() -> impl Iterator<Item = (&'static str, &'static str, &'static [(&'static str, &'static str)])> {
     // Nothing to typeset, so no PDF.
     BUILT_IN.iter().filter(|t| t.id != "blank").map(|t| (t.name, t.main, t.others))
@@ -156,6 +156,9 @@ pub struct Values {
     author: String,
     course: String,
 }
+
+/// The project's settings, under either name.
+const SETTINGS: [&str; 2] = [CONFIG_FILE, OLD_CONFIG_FILE];
 
 type Files = Vec<(String, Vec<u8>)>;
 
@@ -291,7 +294,7 @@ fn list(templates: &Path) -> Vec<Template> {
         let main = settings.main.or_else(|| project::main_file(&root))?;
         let text = String::from_utf8_lossy(&fs::read(project::resolve(&root, &main).ok()?).ok()?).into_owned();
         let tex: Vec<String> = paths.iter().filter(|p| is_tex(p)).cloned().collect();
-        let more = paths.iter().filter(|p| **p != main && *p != "underleaf.toml").count();
+        let more = paths.iter().filter(|p| **p != main && !SETTINGS.contains(&p.as_str())).count();
         Some(Template {
             fields: fields_in(&read_all(&root, &tex).ok()?),
             about: match more {
@@ -377,7 +380,7 @@ fn preamble_files(main: &str, text: &str, there: &BTreeSet<String>) -> Vec<Strin
     }
     // Packages and classes can ask for one another, so all of them.
     found.extend(there.iter().filter(|p| [".sty", ".cls", ".def", ".cfg", ".bst", ".bbx", ".cbx"].iter().any(|end| p.ends_with(end))).cloned());
-    found.extend(there.iter().filter(|p| *p == "underleaf.toml").cloned());
+    found.extend(there.iter().filter(|p| SETTINGS.contains(&p.as_str())).cloned());
     found.retain(|p| p != main);
     found.sort();
     found.dedup();
@@ -505,7 +508,7 @@ mod tests {
         assert!(text.contains("\\title{Groups \\& 100\\% \\textbackslash{}input\\{x\\}}") && text.contains("\\author{Å. B\\_c}"));
         assert!(!text.contains("<<"));
         assert_eq!(load_settings(&made).unwrap().snippets, Some(vec!["logic".to_string()]));
-        assert!(!make(&root, "plain", &files, None).unwrap().join("underleaf.toml").exists());
+        assert!(!make(&root, "plain", &files, None).unwrap().join("meranti.toml").exists());
     }
 
     #[test]
@@ -528,19 +531,19 @@ mod tests {
         let (_d, root) = dir();
         let (_t, templates) = dir();
         let main = "\\documentclass{article}\n% \\begin{document}\n\\input{macros}\n\\title{On $\\{x\\}$ and {y}}\n\\author{Me}\n\\lhead{Me}\n\\begin{document}\n\\maketitle\n\\thispagestyle{empty}\nSecret\n\\end{document}\n";
-        put(&root, &[("main.tex", main), ("macros.tex", "m"), ("own.sty", "s"), ("part.tex", "p"), ("fig/a.png", "i"), (".git/config", "g"), (&format!("{BUILD_DIR}/x"), "b"), ("underleaf.toml", "language = \"de\"\n")]);
+        put(&root, &[("main.tex", main), ("macros.tex", "m"), ("own.sty", "s"), ("part.tex", "p"), ("fig/a.png", "i"), (".git/config", "g"), (&format!("{BUILD_DIR}/x"), "b"), ("meranti.toml", "language = \"de\"\n")]);
         #[cfg(unix)]
         std::os::unix::fs::symlink("/etc/hostname", root.join("link.tex")).unwrap();
 
         let small = save(&templates, &root, "main.tex", "Small", false, vec!["mine".into()]).unwrap();
-        assert_eq!(files_in(&small), ["macros.tex", "main.tex", "own.sty", "underleaf.toml"]);
+        assert_eq!(files_in(&small), ["macros.tex", "main.tex", "meranti.toml", "own.sty"]);
         let text = fs::read_to_string(small.join("main.tex")).unwrap();
         assert!(text.contains("\\title{<<title>>}\n\\author{<<author>>}\n\\lhead{<<author>>}\n\\begin{document}\n\\maketitle\n\\thispagestyle{empty}\n") && !text.contains("Secret"), "{text}");
         assert!(text.ends_with("\\end{document}\n"));
         assert_eq!(load_settings(&small).unwrap().language.as_deref(), Some("de"));
 
         let whole = save(&templates, &root, "main.tex", "Whole", true, vec![]).unwrap();
-        assert_eq!(files_in(&whole), ["fig/a.png", "macros.tex", "main.tex", "own.sty", "part.tex", "underleaf.toml"]);
+        assert_eq!(files_in(&whole), ["fig/a.png", "macros.tex", "main.tex", "meranti.toml", "own.sty", "part.tex"]);
         assert!(fs::read_to_string(whole.join("main.tex")).unwrap().contains("Secret"));
         assert!(save(&templates, &root, "main.tex", "Whole", true, vec![]).is_err());
 

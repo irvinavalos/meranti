@@ -1,8 +1,8 @@
-// Snippets come in sets. Which are on is chosen per project; these are the ones Underleaf brings along.
+// Snippets come in sets. Which are on is chosen per project; these are the ones Meranti brings along.
 import { isSnippets, isUsable, type Snippet } from "./editor/snippets";
 
 export interface SnippetSet {
-  /** Names it in underleaf.toml, and stays when the set is renamed. */
+  /** Names it in meranti.toml, and stays when the set is renamed. */
   id: string;
   name: string;
   snippets: Snippet[];
@@ -155,7 +155,7 @@ export const BUILT_IN: readonly SnippetSet[] = [
   }),
 ];
 
-/** Those of Underleaf that are no formulas, or that bring their own environment. */
+/** Those of Meranti that are no formulas, or that bring their own environment. */
 const NO_FORMULA = new Set(["ali", "eq", "tab", "fig", "plot", "cd", "graph", "chain", ...BUILT_IN.find((s) => s.id === "proofs")!.snippets.map((s) => s.name)]);
 /** By their texts, so that a copy in a set of the user's own counts too. */
 const FORMULAS = new Set(BUILT_IN.flatMap((s) => s.snippets).filter((s) => !NO_FORMULA.has(s.name)).map((s) => s.text));
@@ -179,7 +179,7 @@ export function newId(name: string, taken: readonly SnippetSet[]): string {
 export const chosen = (ids: readonly string[], all: readonly SnippetSet[]) =>
   [...new Set(ids)].flatMap((id) => all.find((s) => s.id === id) ?? []);
 
-/** Turns one on or off. The user's own go before those of Underleaf. */
+/** Turns one on or off. The user's own go before those of Meranti. */
 export function toggled(ids: readonly string[], id: string): string[] {
   if (ids.includes(id)) return ids.filter((other) => other !== id);
   return isBuiltIn(id) ? [...ids, id] : [id, ...ids];

@@ -19,7 +19,7 @@ All sheets share `preamble.tex`. `scripts/simulate.py` does the experiments, and
 1. In sheet 6, go into the first `solution`, type `chain` and Tab: a drawing of a Markov chain. Tab goes through its states and probabilities.
 2. In a formula, type `trans` and Tab for a transition matrix, or `stat` and Tab for the stationary distribution.
 3. Type `PP` or `EE` and Tab in a sentence: they bring their own dollar signs. One Tab more than there are places leaves the formula.
-4. Open `scripts/simulate.py`, change `SEED`, and press F5. Underleaf asks before a project may run anything. The dots and runs on the sheets are then different ones.
+4. Open `scripts/simulate.py`, change `SEED`, and press F5. Meranti asks before a project may run anything. The dots and runs on the sheets are then different ones.
 5. Right-click `data/tosses.csv` and choose "Insert into the text".
 6. Press F12 on a `\cref` to go to what it refers to, and Alt+Left to come back.
 

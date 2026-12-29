@@ -64,7 +64,7 @@ export function SnippetSettings({ of, first, project, needs, onNeeds }: { of: Sn
                     <div key={name}><dt>{name}</dt><dd>{text.replace(/\$\{\d:([^{}\n]*)\}/g, "$1").replace(/\$\{\d\}/g, "")}</dd></div>
                   ))}
                 </dl>
-                <button className="outlined" title="Underleaf's own sets can't be changed, but a copy can" onClick={() => setOpen(of.add(`${s.name} (mine)`, s.snippets, s.id))}>Copy it to change it</button>
+                <button className="outlined" title="Meranti's own sets can't be changed, but a copy can" onClick={() => setOpen(of.add(`${s.name} (mine)`, s.snippets, s.id))}>Copy it to change it</button>
               </>
             )}
           </td>
@@ -76,7 +76,7 @@ export function SnippetSettings({ of, first, project, needs, onNeeds }: { of: Sn
     <>
       <p className="note">
         In a .tex file, type a snippet's name and press Tab.
-        {project && (of.ofProject ? ` ${project} has its own choice of sets, kept in underleaf.toml.` : ` ${project} uses the default sets until you choose others for it.`)}
+        {project && (of.ofProject ? ` ${project} has its own choice of sets, kept in meranti.toml.` : ` ${project} uses the default sets until you choose others for it.`)}
       </p>
       <table className="sets" ref={table}>
         <thead>

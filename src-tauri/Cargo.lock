@@ -2015,6 +2015,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "meranti"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "libc",
+ "notify",
+ "regex",
+ "serde",
+ "serde_json",
+ "spellbook",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tempfile",
+ "tex-fmt",
+ "toml_edit",
+ "trash",
+ "ureq",
+]
+
+[[package]]
 name = "mime"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3956,27 +3977,6 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
-
-[[package]]
-name = "underleaf"
-version = "0.1.0"
-dependencies = [
- "flate2",
- "libc",
- "notify",
- "regex",
- "serde",
- "serde_json",
- "spellbook",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tempfile",
- "tex-fmt",
- "toml_edit",
- "trash",
- "ureq",
-]
 
 [[package]]
 name = "unicode-ident"

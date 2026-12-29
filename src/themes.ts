@@ -32,7 +32,7 @@ type Palette = [name: string, light: string, dark: string];
 
 const PALETTES: Palette[] = [
   [
-    "Underleaf",
+    "Meranti",
     "f1f1f1 ffffff f7f7f7 ffffff e3e3e3 262626 111111 636363 1f7a5c ffffff d9e2ec b3261e 2f62b5 1f7a5c 96580f 7a4bab",
     "222222 141414 1b1b1b 1f1f1f 2e2e2e dedede f7f7f7 a0a0a0 62cba6 0b1712 2f3d4d ff8f85 8ab6f5 8fd6b8 e5b87a c3a3ee",
   ],
@@ -98,7 +98,7 @@ export function colourOf(theme: Theme, name: keyof typeof COLOURS): string {
 /** A file to start from, with the colours of the theme in use. */
 export function starterCss(from: Theme): string {
   const lines = names.map((n) => `  --${n}: ${colourOf(from, n)}; /* ${COLOURS[n]} */`);
-  return `/* A theme for Underleaf. Changes show as soon as you save this file.
+  return `/* A theme for Meranti. Changes show as soon as you save this file.
    Rename the file to rename the theme; delete it to remove the theme.
 
    light-dark(a, b) is a in light mode and b in dark mode. A single colour is

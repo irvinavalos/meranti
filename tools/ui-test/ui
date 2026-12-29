@@ -12,8 +12,8 @@
 #   ui stop
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-app="${UI_APP:-$here/../../src-tauri/target/debug/underleaf}"
-st="$XDG_RUNTIME_DIR/underleaf-ui-test"
+app="${UI_APP:-$here/../../src-tauri/target/debug/meranti}"
+st="$XDG_RUNTIME_DIR/meranti-ui-test"
 
 stop() {
   for p in app sway; do

@@ -26,7 +26,7 @@ it("makes a formula in prose, but leaves words as words", () => {
   expect(expansion(get("fa"), "other", "text")).toBeNull();
 });
 
-it("leaves the user's own as they are, but knows copies of Underleaf's", () => {
+it("leaves the user's own as they are, but knows copies of Meranti's", () => {
   const own = active([{ id: "x", name: "x", snippets: [{ name: "hi", text: "\\alpha" }, { name: "every", text: "\\forall " }] }]);
   expect(expansion(own[0], "prose", "none")).toBe("\\alpha");
   expect(expansion(own[1], "prose", "none")).toBe("$\\forall ${1}$${0}");

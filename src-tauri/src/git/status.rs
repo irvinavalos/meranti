@@ -97,7 +97,7 @@ fn parse(text: &str, prefix: &str) -> GitStatus {
             }
             "u" => (path(9), None, None, None, true),
             // A folder is another repository inside this one.
-            "?" if !rest.ends_with('/') && !rest.contains(".underleaf-save-") => {
+            "?" if !rest.ends_with('/') && !rest.contains(".meranti-save-") => {
                 (rest, None, None, Some(Change::Added), false)
             }
             _ => continue,

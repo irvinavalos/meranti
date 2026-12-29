@@ -21,22 +21,24 @@ use std::path::{Path, PathBuf};
 
 use tauri::Manager;
 
-/// The app's id names its data folder: settings and half-resolved merges.
-const OLD_ID: &str = "io.github.underleaf.app";
+/// The app's id names its folders: remembered choices, unsaved text and half-resolved merges in
+/// the one for data, and themes, templates and words in the one for settings. These are the ids
+/// it had before, the latest first.
+const OLD_IDS: [&str; 2] = ["io.github.irvinavalos.underleaf", "io.github.underleaf.app"];
 
-/// Move the data folder of versions that had another id.
-fn move_old_data(data: &Path, id: &str) {
-    let (old, new) = (data.join(OLD_ID), data.join(id));
-    if old.is_dir() && !new.exists() {
+/// Move the folder of versions that had another id.
+fn move_old_folder(home: &Path, id: &str) {
+    let new = home.join(id);
+    if let Some(old) = OLD_IDS.iter().map(|old| home.join(old)).find(|old| old.is_dir()) && !new.exists() {
         if let Err(e) = std::fs::rename(&old, &new) {
             eprintln!("couldn't move {}: {e}", old.display());
         }
     }
 }
 
-fn data_home() -> Option<PathBuf> {
-    let set = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    set.or_else(|| Some(std::env::home_dir()?.join(".local/share")))
+fn home(variable: &str, usual: &str) -> Option<PathBuf> {
+    let set = std::env::var_os(variable).map(PathBuf::from).filter(|p| p.is_absolute());
+    set.or_else(|| Some(std::env::home_dir()?.join(usual)))
 }
 
 /// The window never shows anything but the app, such as a file or link that was
@@ -53,9 +55,9 @@ fn stay_in_app() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let context = tauri::generate_context!();
-    // Before the window opens, which creates the new folder.
-    if let Some(data) = data_home() {
-        move_old_data(&data, &context.config().identifier);
+    // Before the window opens, which creates the new folders.
+    for home in [home("XDG_DATA_HOME", ".local/share"), home("XDG_CONFIG_HOME", ".config")].into_iter().flatten() {
+        move_old_folder(&home, &context.config().identifier);
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -172,15 +174,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn data_moves_to_the_new_id_once() {
+    fn folders_move_to_the_new_id_once() {
         let dir = tempfile::tempdir().unwrap();
-        let (old, new) = (dir.path().join(OLD_ID), dir.path().join("new"));
-        std::fs::create_dir_all(old.join("merges")).unwrap();
-        move_old_data(dir.path(), "new");
-        assert!(new.join("merges").is_dir() && !old.exists());
+        let at = |id: &str| dir.path().join(id);
+        for old in OLD_IDS {
+            std::fs::create_dir_all(at(old).join(old)).unwrap();
+        }
+        move_old_folder(dir.path(), "new");
+        // The latest of them.
+        assert!(at("new").join(OLD_IDS[0]).is_dir() && !at(OLD_IDS[0]).exists() && at(OLD_IDS[1]).exists());
         // Never over data that is already there.
-        std::fs::create_dir_all(&old).unwrap();
-        move_old_data(dir.path(), "new");
-        assert!(new.join("merges").is_dir() && old.exists());
+        move_old_folder(dir.path(), "new");
+        assert!(at("new").join(OLD_IDS[0]).is_dir() && at(OLD_IDS[1]).exists());
     }
 }

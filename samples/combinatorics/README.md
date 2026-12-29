@@ -21,7 +21,7 @@ All sheets share `preamble.tex`. `scripts/count.py` counts the slow way, one cas
 3. Type `indu` and Tab for a proof by induction. Its variable changes everywhere at once.
 4. Type `graph` and Tab for a drawing with three vertices.
 5. Right-click `data/partitions.csv` and choose "Insert into the text".
-6. Open `scripts/count.py`, change `POINTS` to 6, and press F5. Underleaf asks before a project may run anything. The plot on sheet 4 changes with it.
+6. Open `scripts/count.py`, change `POINTS` to 6, and press F5. Meranti asks before a project may run anything. The plot on sheet 4 changes with it.
 7. Double-click something in the PDF to get to its source.
 
 The samples `algebra` and `stochastic` are courses like this one.

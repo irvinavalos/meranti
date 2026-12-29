@@ -8,7 +8,7 @@ const NONE: Snippet[] = [];
 const FIRST = [MINE];
 
 export interface Snippets {
-  /** The user's sets, then those of Underleaf. */
+  /** The user's sets, then those of Meranti. */
   all: SnippetSet[];
   own: SnippetSet[];
   /** On in the open project, in the order in which they win; null if it has no choice of its own. */

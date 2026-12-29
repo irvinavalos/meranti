@@ -26,7 +26,7 @@ fn address(doi: &str) -> Option<String> {
 
 fn fetch(doi: &str) -> Result<String, String> {
     let url = address(doi).ok_or("This isn't a DOI. One looks like 10.1093/comjnl/27.2.97.")?;
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).https_only(true).user_agent("Underleaf").build().into();
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).https_only(true).user_agent("Meranti").build().into();
     let mut response = agent.get(&url).header("Accept", "application/x-bibtex").call().map_err(|e| match e {
         Error::StatusCode(404) => format!("There is nothing with the DOI {doi}."),
         Error::StatusCode(406) => format!("There is no BibTeX entry for {doi}."),

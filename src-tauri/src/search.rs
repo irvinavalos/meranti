@@ -274,11 +274,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
         fs::create_dir_all(root.join("parts")).unwrap();
-        fs::create_dir_all(root.join(".underleaf")).unwrap();
+        fs::create_dir_all(root.join(".meranti")).unwrap();
         fs::write(root.join("parts/one.tex"), "Einé 😀 cat\r\nCatalogue \\cat{a.b}\r\n").unwrap();
         fs::write(root.join("main.tex"), "axb a.b").unwrap();
         fs::write(root.join("image.png"), b"cat\0").unwrap();
-        fs::write(root.join(".underleaf/main.log"), "cat").unwrap();
+        fs::write(root.join(".meranti/main.log"), "cat").unwrap();
         (dir, root)
     }
 

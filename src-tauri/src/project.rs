@@ -16,8 +16,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
 /// Folder for build output inside a project. Never shown in the tree.
-pub const BUILD_DIR: &str = ".underleaf";
-const HIDDEN: &[&str] = &[".git", BUILD_DIR, "node_modules", ".venv", "__pycache__"];
+pub const BUILD_DIR: &str = ".meranti";
+/// The last one is of versions that had another name.
+const HIDDEN: &[&str] = &[".git", BUILD_DIR, ".underleaf", "node_modules", ".venv", "__pycache__"];
 
 #[derive(Default)]
 pub struct ProjectState(pub Mutex<Option<OpenProject>>);
@@ -219,6 +220,21 @@ pub fn list_documents(state: State<'_, ProjectState>) -> Result<Vec<Document>, S
     Ok(documents(&root, &list_dir(&root, "")))
 }
 
+/// Where a file of the app's own is in a project: `new`, or `old` as long as only that is there.
+pub fn own_file(root: &Path, new: &str, old: &str) -> PathBuf {
+    let (new, old) = (root.join(new), root.join(old));
+    if !new.exists() && old.is_file() { old } else { new }
+}
+
+/// Gives it its new name, for when it is about to be written.
+pub fn rename_own_file(root: &Path, new: &str, old: &str) -> std::io::Result<PathBuf> {
+    let (now, new) = (own_file(root, new, old), root.join(new));
+    if now != new {
+        fs::rename(now, &new)?;
+    }
+    Ok(new)
+}
+
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     // Write through a symlink instead of replacing it with a regular file.
     let target = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
@@ -227,7 +243,7 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         .ok_or_else(|| std::io::Error::other("path has no parent folder"))?;
     let existing = fs::metadata(&target).ok();
     let mut builder = tempfile::Builder::new();
-    builder.prefix(".underleaf-save-");
+    builder.prefix(".meranti-save-");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -250,7 +266,7 @@ fn is_noise(root: &Path, path: &Path) -> bool {
     };
     rel.components().any(|c| {
         let name = c.as_os_str().to_string_lossy();
-        HIDDEN.contains(&name.as_ref()) || name.starts_with(".underleaf-save-")
+        HIDDEN.contains(&name.as_ref()) || name.starts_with(".meranti-save-")
     })
 }
 
@@ -309,7 +325,7 @@ pub fn open_project(
     Ok(info)
 }
 
-/// Folder passed on the command line: `underleaf ~/papers/thesis`.
+/// Folder passed on the command line: `meranti ~/papers/thesis`.
 #[tauri::command]
 pub fn startup_project() -> Option<String> {
     std::env::args_os()
@@ -512,7 +528,7 @@ mod tests {
         rename(&root, "new", "chapters").unwrap();
         assert!(root.join("chapters/deep/one.tex").exists());
         assert!(rename(&root, "chapters", "chapters/inner").is_err());
-        for bad in ["../x", "/x", "", ".", "..", "a/../../x", ".git/hooks/post-commit", ".underleaf"] {
+        for bad in ["../x", "/x", "", ".", "..", "a/../../x", ".git/hooks/post-commit", ".meranti"] {
             assert!(create(&root, bad, false).is_err(), "{bad} should be rejected");
             assert!(rename(&root, "two.tex", bad).is_err(), "{bad} should be rejected");
         }

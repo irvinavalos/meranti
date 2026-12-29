@@ -1,10 +1,10 @@
-# Shortcuts for trying and testing Underleaf. `just` alone lists them.
+# Shortcuts for trying and testing Meranti. `just` alone lists them.
 
 set positional-arguments
 
-app := justfile_directory() / "src-tauri/target/debug/underleaf"
-# Outside the repository, so that the Git panel doesn't show Underleaf's own.
-copies := env("XDG_CACHE_HOME", home_directory() / ".cache") / "underleaf-samples"
+app := justfile_directory() / "src-tauri/target/debug/meranti"
+# Outside the repository, so that the Git panel doesn't show Meranti's own.
+copies := env("XDG_CACHE_HOME", home_directory() / ".cache") / "meranti-samples"
 
 _default:
     @just --list --unsorted
@@ -30,7 +30,7 @@ samples:
 # Build the app for testing (quick if little changed)
 build: _tools
     #!/usr/bin/env bash
-    echo "Building Underleaf (minutes the first time, then seconds)…"
+    echo "Building Meranti (minutes the first time, then seconds)…"
     out=$(pnpm tauri build --debug --no-bundle 2>&1) || { echo "$out"; exit 1; }
 
 # Types and the quick tests, a minute or less
@@ -47,6 +47,8 @@ _known sample:
     @[ -n "{{sample}}" ] && [ -d "samples/{{sample}}" ] || { echo "There is no sample called '{{sample}}'. There are:"; ls samples; exit 1; }
 
 _copy sample: (_known sample)
+    @# From before the app was renamed.
+    @[ -e "{{copies}}" ] || [ ! -d "{{parent_directory(copies)}}/underleaf-samples" ] || mv "{{parent_directory(copies)}}/underleaf-samples" "{{copies}}"
     @mkdir -p "{{copies}}"
     @[ -e "{{copies}}/{{sample}}" ] || cp -r "samples/{{sample}}" "{{copies}}/{{sample}}"
 

@@ -167,7 +167,7 @@ function EditorSettings({ options, onOption, spell, look, vim, onVim }: Pick<Pro
       <h2>References</h2>
       {toggle("references", "Check references", "Marks those to labels and entries that don't exist, and fades labels nothing refers to")}
       <h2>Saving</h2>
-      {choice("autosave", "Save by itself", "Without compiling. A file that also changed outside Underleaf is never replaced without asking.")}
+      {choice("autosave", "Save by itself", "Without compiling. A file that also changed outside Meranti is never replaced without asking.")}
       <h2>When you save</h2>
       {toggle("trim", "Remove spaces at the ends of lines", "Not when files are saved by themselves")}
       {toggle("format", "Format LaTeX files", "Tidies indentation and blank lines without changing the PDF. Files where that isn't certain stay as they are.")}
@@ -230,7 +230,7 @@ function ScriptSettings({ programs, onPrograms, project }: { programs: Programs;
   return (
     <>
       <p className="note">
-        Open a script and press {keyOf("runScript") || "Run"}. It runs in the project folder, and the PDF is updated if it changed any files. Underleaf never runs one by itself.
+        Open a script and press {keyOf("runScript") || "Run"}. It runs in the project folder, and the PDF is updated if it changed any files. Meranti never runs one by itself.
       </p>
       {ALL_LANGUAGES.map((l) => (
         <Setting key={l} label={LANGUAGES[l].name} note={l === "python" ? "A .venv folder in the project goes first, unless you name a program here" : undefined}>
@@ -356,10 +356,10 @@ export function SettingsDialog(p: Props) {
                   <LanguageOptions languages={p.spell.languages} chosen={settings.language} />
                 </select>
               </Setting>
-              <p className="note">Kept in the project, in underleaf.toml.</p>
+              <p className="note">Kept in the project, in meranti.toml.</p>
             </>
           ) : (
-            <p className="note">This project's settings can't be read. Correct underleaf.toml, then open the project again.</p>
+            <p className="note">This project's settings can't be read. Correct meranti.toml (underleaf.toml in older projects), then open the project again.</p>
           )}
         </>
       )}
