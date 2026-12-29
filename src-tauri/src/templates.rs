@@ -108,6 +108,14 @@ const BUILT_IN: &[BuiltIn] = &[
         snippets: &["logic", "maths", "proofs"],
     },
     BuiltIn {
+        id: "topic",
+        name: "Maths notes",
+        about: "Notes on a topic, to learn from: the idea, definitions, examples and results in colours, what to be careful about, and a list of your open questions.",
+        main: include_str!("../templates/topic.tex"),
+        others: &[],
+        snippets: &["logic", "maths", "proofs"],
+    },
+    BuiltIn {
         id: "paper",
         name: "Short paper",
         about: "An abstract, sections and a bibliography in a file of its own.",

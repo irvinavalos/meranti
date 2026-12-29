@@ -1,0 +1,125 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[skins, breakable]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise, noabbrev]{cleveref}
+
+% All count together, by section: Definition 1.1, Theorem 1.2, ...
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{nonexample}[theorem]{Non-example}
+\newtheorem*{idea}{Idea}
+\newtheorem*{warning}{Careful}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+% A colour for each kind, to find things again when leafing through
+\definecolor{defcolour}{HTML}{2F62B5}
+\definecolor{thmcolour}{HTML}{1F7A5C}
+\definecolor{ideacolour}{HTML}{96580F}
+\definecolor{warncolour}{HTML}{B3261E}
+\newcommand{\marked}[2]{\tcolorboxenvironment{#1}{enhanced jigsaw, breakable, frame hidden, boxrule=0pt,
+  sharp corners, colback=#2!5, borderline west={2pt}{0pt}{#2}, left=8pt, right=8pt, top=4pt, bottom=4pt,
+  before skip=10pt, after skip=10pt}}
+\marked{definition}{defcolour}
+\marked{theorem}{thmcolour}
+\marked{proposition}{thmcolour}
+\marked{lemma}{thmcolour}
+\marked{corollary}{thmcolour}
+\marked{idea}{ideacolour}
+\marked{warning}{warncolour}
+
+% \question{...} marks what isn't clear yet; \listofquestions lists them all, with their pages
+\makeatletter
+\newcommand{\question}[1]{\par\smallskip\noindent\textcolor{warncolour}{\textbf{?}}\enspace\textit{#1}%
+  \addcontentsline{que}{section}{\normalfont #1}\par\smallskip}
+\newcommand{\listofquestions}{\@starttoc{que}}
+\makeatother
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+\DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+\DeclarePairedDelimiter{\set}{\{}{\}}
+
+\title{<<title>>}
+\author{<<author>>}
+\date{<<course>>}
+
+\begin{document}
+\maketitle
+
+% The examples show what each part is for. Write over them, and copy the section for the next topic.
+\section{Continuity}
+
+\begin{idea}
+  In a sentence or two, in your own words: small changes in $x$ make only small changes in $f(x)$.
+\end{idea}
+
+\subsection*{Definitions}
+
+\begin{definition}[Continuity at a point] \label{def:continuous}
+  A function $f \colon \R \to \R$ is \emph{continuous} at $a$ if for every $\varepsilon > 0$ there is a
+  $\delta > 0$ such that $\abs{x - a} < \delta$ implies $\abs{f(x) - f(a)} < \varepsilon$.
+\end{definition}
+
+\begin{example}
+  Every polynomial is continuous at every point.
+\end{example}
+
+\begin{nonexample}
+  The function with $f(x) = 0$ for $x < 0$ and $f(x) = 1$ for $x \ge 0$ isn't continuous at $0$: no
+  $\delta$ works for $\varepsilon = \frac{1}{2}$.
+\end{nonexample}
+
+\subsection*{Results}
+
+\begin{theorem}[Intermediate value theorem] \label{thm:ivt}
+  Let $f \colon [a, b] \to \R$ be continuous, and let $y$ be between $f(a)$ and $f(b)$. Then $f(c) = y$ for
+  some $c \in [a, b]$.
+\end{theorem}
+
+\begin{proof}[Idea of the proof]
+  If $f(a) \le y$, take the supremum $c$ of all $x \in [a, b]$ with $f(x) \le y$. By \cref{def:continuous},
+  $f(c)$ can be neither above nor below $y$. The other case is the same with $-f$.
+\end{proof}
+
+\begin{warning}
+  \Cref{thm:ivt} needs every point of the interval: it fails for $f(x) = x^2$ on $\Q$, with $y = 2$.
+\end{warning}
+
+\question{Is every function with the property in \cref{thm:ivt} continuous?}
+
+\subsection*{In short}
+
+\begin{center}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    To show & Try \\
+    \midrule
+    $f$ is continuous at $a$ & bound $\abs{f(x) - f(a)}$ by a multiple of $\abs{x - a}$ \\
+    $f$ isn't continuous at $a$ & find $x_n \to a$ where $f(x_n)$ doesn't tend to $f(a)$ \\
+    $f(x) = y$ has a solution & find values on both sides of $y$, and use \cref{thm:ivt} \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+\section*{Open questions}
+\listofquestions
+
+\end{document}

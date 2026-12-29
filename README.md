@@ -80,8 +80,8 @@ file itself doesn't change.
 
 ## New projects
 
-Ctrl+Shift+N starts one from a template: homework (also for algebra, combinatorics and probability), lecture notes, a
-short paper or a blank page. Choose which snippets go with it. For a template of your own, save the open project as one
+Ctrl+Shift+N starts one from a template: homework (also for algebra, combinatorics and probability), lecture notes,
+maths notes on a topic, a short paper or a blank page. Choose which snippets go with it. For a template of your own, save the open project as one
 (Ctrl+Shift+P, "template"), take the preamble of any `.tex` file, or change a copy of a built-in one.
 
 ## Snippets
