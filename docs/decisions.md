@@ -7,16 +7,14 @@
 | Tectonic by default, TeX Live as a switch | Works out of the box; TeX Live covers offline gaps and incompatible documents |
 | System `git`, not a library | Keeps the user's SSH keys, credential helpers and hooks |
 | Typed Rust commands for texlab, not raw LSP in the UI | Paths go through `project::resolve`; no protocol state in the UI |
-| Full 3-way merge in v1 | User's explicit choice |
 | `latexmk -norc` | `.latexmkrc` is Perl, so opening someone's project would run code. `% !TEX program =` covers engine choice |
 | spellbook with Hunspell dictionaries, not WebKitGTK's checker | WebKitGTK needs dictionaries on the system, and can't skip citation keys or keep a word list per project. nspell is unmaintained since 2021 |
-| The project's words are in `meranti-words.txt` | Plain text beside `meranti.toml`, so git shares it with co-authors |
 | tex-fmt behind a check of our own, not latexindent | In tests both changed the PDF of an `alltt` block; tex-fmt also added a space before a `tabular` inside a line and broke `First\\item` (its issue 167), so its output is never used as it is. latexindent is GPL, 8 MB and 100 times slower. `cargo test pdfs_stay -- --ignored` compares PDFs; `FORMAT_CORPUS` names a folder with more projects |
 | A minimap of our own | `@replit/codemirror-minimap` was last released in 2023 and has an open issue about wrapped lines, which are the default here |
 | Panics unwind, also in release builds | A panic in tex-fmt is caught instead of closing the app with unsaved text |
 | App id `io.github.irvinavalos.meranti` | Matches the GitHub account. The folders of the earlier ids are moved at startup (`lib.rs`) |
 | The name Meranti (Dec 2026, before that Underleaf) | A tree with winged fruits, chosen by the user. Maple is a maths program and Samara a trademark for software. No register of trademarks has been searched |
-| Similar apps: PaperForge, FreeLeaf, Syrax | From search summaries, none clearly has both a bundled engine and a 3-way merge |
+| The icon is `src-tauri/icons/icon.svg`, a meranti fruit | After a change: `pnpm tauri icon src-tauri/icons/icon.svg -o <temp>`, then copy the six files that are in `icons/` |
 
 ## git
 - Plain `git status` can run a repository's own programs: `core.fsmonitor`, `filter.*`, the `post-index-change` hook and `hook.*.command` settings (all confirmed by test). `git clone` never brings these, but a copied or unzipped folder does.
@@ -45,7 +43,7 @@
 - Must match the biblatex in Tectonic's packages: biblatex 3.17 needs biber 2.17. A newer biber fails.
 - Tectonic prefers an executable named `tectonic-biber` on PATH.
 - It needs `libcrypt.so.1`, absent on current Arch, so that ships in `binaries/lib` behind a wrapper script.
-- TeX Live with biblatex is untested: the user's machine has no system biber.
+- TeX Live with biblatex is untested, as the machine has no system biber.
 
 ## texlab
 - On finding a `.latexmkrc` it runs `latexmk` on it, which executes the project's Perl. It is started with a `PATH` on which nothing exists; a test covers this. Completion doesn't need any programs.

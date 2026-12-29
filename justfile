@@ -33,15 +33,23 @@ build: _tools
     echo "Building Meranti (minutes the first time, then seconds)…"
     out=$(pnpm tauri build --debug --no-bundle 2>&1) || { echo "$out"; exit 1; }
 
-# Types and the quick tests, a minute or less
+# Types, the quick tests and the docs, a minute or less; prints only what fails
 test: _tools
-    pnpm exec tsc
-    pnpm test
-    cd src-tauri && cargo test
+    @scripts/check-docs.sh
+    @just _quiet pnpm exec tsc
+    @just _quiet pnpm test
+    @cd src-tauri && just _quiet cargo test
+    @echo "All passed."
 
-# Also really compile the samples; takes minutes, and TeX Live
+# Also really compile the samples; takes minutes, and TeX Live. CORPUS=<folder of papers> checks those too
 test-all: test
-    cd src-tauri && cargo test -- --ignored --skip real_papers
+    @cd src-tauri && just _quiet cargo test -- --ignored $([ -n "${CORPUS:-}" ] || echo --skip real_papers)
+    @echo "Real compiles passed too."
+
+[no-cd]
+_quiet *command:
+    #!/usr/bin/env bash
+    out=$("$@" 2>&1) || { echo "$out" | grep -vE '^(test .* ok|   Compiling .*)$' | tail -60; exit 1; }
 
 _known sample:
     @[ -n "{{sample}}" ] && [ -d "samples/{{sample}}" ] || { echo "There is no sample called '{{sample}}'. There are:"; ls samples; exit 1; }
