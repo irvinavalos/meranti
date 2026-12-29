@@ -131,3 +131,7 @@ The copies are in `~/.cache/meranti-samples` and keep your changes. `just` alone
     cd src-tauri
     cargo test                        # quick
     cargo test -- --include-ignored   # also compiles samples and downloads the common packages
+
+## Licence
+[0BSD](LICENSE): do what you like with Meranti, its templates and its samples; you don't even have to mention it.
+The tools, fonts and dictionaries that come with it have licences of their own, and some, such as texlab, are under the GPL.

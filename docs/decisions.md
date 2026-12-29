@@ -13,7 +13,8 @@
 | A minimap of our own | `@replit/codemirror-minimap` was last released in 2023 and has an open issue about wrapped lines, which are the default here |
 | Panics unwind, also in release builds | A panic in tex-fmt is caught instead of closing the app with unsaved text |
 | App id `io.github.irvinavalos.meranti` | Matches the GitHub account. The folders of the earlier ids are moved at startup (`lib.rs`) |
-| The name Meranti (Dec 2026, before that Underleaf) | A tree with winged fruits, chosen by the user. Maple is a maths program and Samara a trademark for software. No register of trademarks has been searched |
+| The name Meranti (Dec 2026, before that Underleaf) | A tree with winged fruits, chosen by the user. Maple is a maths program and Samara a trademark for software |
+| Licence 0BSD | The user wants no conditions at all. Tools under the GPL stay separate programs, and their sources have to be offered with a release |
 | The icon is `src-tauri/icons/icon.svg`, a meranti fruit | After a change: `pnpm tauri icon src-tauri/icons/icon.svg -o <temp>`, then copy the six files that are in `icons/` |
 
 ## git
