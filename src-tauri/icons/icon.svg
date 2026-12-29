@@ -1,0 +1,20 @@
+<!-- A meranti fruit: a nut under three long wings and two short ones.
+     After a change, see docs/decisions.md for making the other files. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f5d50"/>
+      <stop offset="1" stop-color="#1c3b34"/>
+    </linearGradient>
+    <path id="wing" d="M0 0 C-34 -110 -104 -250 -96 -400 C-91 -486 -46 -530 0 -530 C46 -530 91 -486 96 -400 C104 -250 34 -110 0 0 Z"/>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#tile)"/>
+  <g transform="translate(512 724)">
+    <use href="#wing" transform="rotate(-74) scale(.62)" fill="#b5532f"/>
+    <use href="#wing" transform="rotate(74) scale(.62)" fill="#b5532f"/>
+    <use href="#wing" transform="rotate(-37)" fill="#e07a48"/>
+    <use href="#wing" transform="rotate(37)" fill="#e07a48"/>
+    <use href="#wing" fill="#f7e3c8"/>
+    <path d="M0 -92 C62 -92 92 -44 86 10 C80 66 36 98 0 128 C-36 98 -80 66 -86 10 C-92 -44 -62 -92 0 -92 Z" fill="#7a3420"/>
+  </g>
+</svg>

@@ -1,3 +1,5 @@
+<img src="src-tauri/icons/128x128.png" alt="" width="72" align="right">
+
 # Meranti
 
 An offline desktop editor for LaTeX projects, with the LaTeX engine and git built into the interface.
