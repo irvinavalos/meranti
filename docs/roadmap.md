@@ -2,7 +2,7 @@
 Only what is open, and what was left out on purpose. What is done is in `git log`, and what the app can do in `README.md`.
 
 ## Status (Dec 2026)
-All features planned for v1 are built, and 0.1.0 is released.
+All features planned for v1 are built, and it is released.
 
 ## Next
 1. **Other desktops and distributions.** Tried only with sway: on Arch, and the AppImage with the files of Ubuntu 22.04 and Fedora 44. Not yet with GNOME, KDE, X11 or NVIDIA.

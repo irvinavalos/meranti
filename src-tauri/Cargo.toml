@@ -1,6 +1,6 @@
 [package]
 name = "meranti"
-version = "0.1.0"
+version = "0.1.1"
 description = "An offline LaTeX IDE with first-class git"
 authors = ["irvin"]
 edition = "2024"
