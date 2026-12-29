@@ -1,0 +1,13 @@
+\usepackage{amsthm}
+\usepackage{enumitem}
+
+% Problems are numbered by themselves. With the number of a textbook: \begin{exercise}{3.1.7}
+\theoremstyle{definition}
+\newtheorem{problem}{Problem}
+\newtheorem*{bookexercise}{Exercise \exercisenumber}
+\newcommand{\exercisenumber}{}
+\newenvironment{exercise}[1]{\renewcommand{\exercisenumber}{#1}\begin{bookexercise}}{\end{bookexercise}}
+\newenvironment{solution}{\begin{proof}[Solution]}{\end{proof}}
+
+% Parts of a problem: (a), (b), ...
+\setlist[enumerate, 1]{label=(\alph*)}

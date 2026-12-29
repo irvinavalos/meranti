@@ -3,7 +3,7 @@
 The manual. To install Meranti, see the [front page](../README.md).
 
 [The window](#the-window) · [Shortcuts](#shortcuts) · [Looks](#looks) · [New projects](#new-projects) ·
-[Snippets](#snippets) · [Vim mode](#vim-mode) · [Git](#git) · [LaTeX engines](#latex-engines)
+[Preambles](#preambles) · [Snippets](#snippets) · [Vim mode](#vim-mode) · [Git](#git) · [LaTeX engines](#latex-engines)
 
 ## The window
 
@@ -67,6 +67,19 @@ notes, maths notes on a topic, a short paper or a blank page. Choose which snipp
 
 For a template of your own, save the open project as one (Ctrl+Shift+P, "template"), take the preamble of any
 `.tex` file, or change a copy of a built-in one.
+
+## Preambles
+
+Under **Settings > Preambles** are parts to build a preamble from, such as everyday maths, theorems, or links and
+references. Tick one under **This project**, and Meranti puts it in the project's folder `preamble` and loads it in
+the main file, in a place where it works with the other packages. The project also compiles without Meranti. If the
+part would define something twice, Meranti asks first.
+
+**Import from a file** makes a part of your own from the preamble of any `.tex` file, or from a simple `.sty` file.
+**New part** starts an empty one, and Meranti's own can be copied and changed. Those ticked under **New projects**
+are ticked when you start from a blank page.
+
+A project keeps its own copy of a part. If the two differ, the settings offer to update the project's.
 
 ## Snippets
 

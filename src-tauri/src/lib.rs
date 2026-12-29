@@ -145,6 +145,7 @@ pub fn run() {
             templates::copy_template,
             templates::save_template,
             templates::import_template,
+            templates::read_preamble,
             templates::template_folder,
             templates::trash_template,
             unsaved::lost_text,

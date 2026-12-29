@@ -65,10 +65,10 @@ const NEVER_WITH: Record<string, string[]> = {
 };
 
 /** These want to be loaded after all others. */
-const LAST = ["hyperref", "cleveref", "unicode-math", "bookmark", "glossaries"];
+export const LAST = ["hyperref", "cleveref", "unicode-math", "bookmark", "glossaries"];
 
 /** Where nothing but LaTeX's own definitions are to be expected, so that adding one can't collide. */
-const PLAIN_CLASS = /^(?:(?:ext)?(?:article|report|book)|amsart|amsbook|amsproc|scrartcl|scrreprt|scrbook|memoir)$/;
+export const PLAIN_CLASS = /^(?:(?:ext)?(?:article|report|book)|amsart|amsbook|amsproc|scrartcl|scrreprt|scrbook|memoir)$/;
 
 export const packageNeed = (name: string): Need => ({ kind: "package", name, line: `\\usepackage{${name}}` });
 
@@ -88,36 +88,45 @@ export function sourceOf(use: string): string | null {
 }
 
 /** With comments as spaces, so that places stay the same. */
-const live = (text: string) => text.replace(/(^|[^\\])((?:\\\\)*)(%.*)/g, (_, a: string, b: string, c: string) => a + b + " ".repeat(c.length));
+export const live = (text: string) => text.replace(/(^|[^\\])((?:\\\\)*)(%.*)/g, (_, a: string, b: string, c: string) => a + b + " ".repeat(c.length));
 
-const LOADS = /\\(usepackage|RequirePackage|RequirePackageWithOptions|LoadClass|documentclass)\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}/g;
+const LOADS = /\\(usepackage|RequirePackage|RequirePackageWithOptions|LoadClass|documentclass)\s*(?:\[([^\]]*)\]\s*)?\{([^{}]*)\}/g;
+/** Fails if there is one already, unlike \\providecommand and \\renewcommand. */
+const COMMANDS = /\\(?:newcommand|DeclareMathOperator|NewDocumentCommand|DeclarePairedDelimiterX?P?P?)\*?\s*\{?\s*\\([A-Za-z@]+)/g;
 
 /** What is loaded and defined, by the main file's preamble and the files of the project it uses. */
 export interface Preamble {
   packages: Set<string>;
+  /** By package, what it is loaded with. */
+  options: Map<string, Set<string>>;
   environments: Set<string>;
+  /** Without the backslash. */
+  commands: Set<string>;
   documentClass: string | null;
 }
 
 /** `there` are all files of the project. */
 export async function readPreamble(main: string, there: ReadonlySet<string>, read: (path: string) => Promise<string>): Promise<Preamble> {
-  const found: Preamble = { packages: new Set(), environments: new Set(), documentClass: null };
+  const found: Preamble = { packages: new Set(), options: new Map(), environments: new Set(), commands: new Set(), documentClass: null };
   const folder = main.slice(0, main.lastIndexOf("/") + 1);
   const seen = new Set<string>();
   const visit = async (path: string) => {
     if (seen.has(path)) return;
     seen.add(path);
     const text = live(await read(path)).split("\\begin{document}")[0];
-    for (const [, command, names] of text.matchAll(LOADS)) {
+    for (const [, command, options, names] of text.matchAll(LOADS)) {
       const isClass = command === "documentclass" || command === "LoadClass";
       for (const name of names.split(",").map((n) => n.trim()).filter(Boolean)) {
         found.packages.add(isClass ? `class:${name}` : name);
+        const given = options?.split(",").map((o) => o.replace(/\s+/g, "")).filter(Boolean) ?? [];
+        if (!isClass && given.length > 0) found.options.set(name, new Set([...(found.options.get(name) ?? []), ...given]));
         if (command === "documentclass") found.documentClass = name;
         const own = `${folder}${name}.${isClass ? "cls" : "sty"}`;
         if (there.has(own)) await visit(own);
       }
     }
     for (const [, name] of text.matchAll(/\\(?:(?:re)?newtheorem|(?:re)?newenvironment|(?:New|Renew|Provide|Declare)DocumentEnvironment|newtcbtheorem|newtcolorbox|newmdenv|newmdtheoremenv|spnewtheorem)\*?\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}/g)) found.environments.add(name.trim());
+    for (const [, name] of text.matchAll(COMMANDS)) found.commands.add(name);
     for (const [, names] of text.matchAll(/\\declaretheorem\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}/g)) names.split(",").forEach((n) => found.environments.add(n.trim()));
     for (const maybe of includes(text, path, folder)) {
       const part = maybe.find((p) => there.has(p));
@@ -160,8 +169,8 @@ export interface Insertion {
   insert: string;
 }
 
-/** Where the lines go in the text of the main file, which has \n between its lines. Null if there is no preamble to put them in. */
-export function insertions(text: string, needs: readonly Need[]): Insertion[] | null {
+/** Where the lines go in the text of the main file, which has \n between its lines. Null if there is no preamble to put them in. `partIs` says what a file in `preamble/` is like. */
+export function insertions(text: string, needs: readonly Need[], partIs: (id: string) => "packages" | "last" | "end" = () => "end"): Insertion[] | null {
   const all = live(text);
   const end = all.indexOf("\\begin{document}");
   const head = /\\documentclass\s*(?:\[[^\]]*\]\s*)?\{[^{}]*\}/.exec(all);
@@ -172,12 +181,13 @@ export function insertions(text: string, needs: readonly Need[]): Insertion[] | 
     return next < 0 || next >= end ? end : next + 1;
   };
   // Those inside a condition or a definition may not be reached.
-  const plain = [...preamble.matchAll(/^[ \t]*\\usepackage\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}/gm)].filter(({ index }) => {
+  const plain = [...preamble.matchAll(/^[ \t]*\\(?:usepackage\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}|input\s*\{(?:\.\/)?preamble\/([a-z0-9-]+)(?:\.tex)?\})/gm)].filter(({ index, 2: part }) => {
+    if (part && partIs(part) === "end") return false;
     const before = preamble.slice(0, index).replace(/\\newif\s*\\if[A-Za-z]+/g, "").replace(/\\[{}]/g, "");
     const open = (before.match(/\\if(?!f(?![A-Za-z]))[A-Za-z@]*/g) ?? []).length - (before.match(/\\fi(?![A-Za-z])/g) ?? []).length;
     return open === 0 && before.split("{").length === before.split("}").length;
   });
-  const isLast = (m: RegExpMatchArray) => m[1].split(",").some((n) => LAST.includes(n.trim()));
+  const isLast = (m: RegExpMatchArray) => m[2] ? partIs(m[2]) === "last" : m[1].split(",").some((n) => LAST.includes(n.trim()));
   const late = plain.find(isLast);
   const early = plain.filter((m) => !isLast(m) && (!late || m.index! < late.index!)).at(-1);
   const after = (m: { index?: number; 0: string }) => lineAfter(m.index! + m[0].length);

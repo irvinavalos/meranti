@@ -7,11 +7,13 @@ import { Icon } from "./Icon";
 import { FontPicker } from "./FontPicker";
 import { EDITOR_SIZES, isCorners, isLineSpacing, isRowSpacing, isSide, isTheme, type Side } from "./prefs";
 import { ALL_LANGUAGES, LANGUAGES, type Programs } from "./scripts";
+import { PreambleSettings, type ProjectParts } from "./PreambleSettings";
 import { SnippetSettings } from "./SnippetSettings";
 import { keyOf, tip } from "./shortcuts";
 import { colourOf } from "./themes";
 import type { Appearance } from "./useAppearance";
 import type { Packages } from "./usePackages";
+import type { Preambles } from "./usePreambles";
 import type { Snippets } from "./useSnippets";
 import { languageName, type Spelling } from "./useSpelling";
 
@@ -38,6 +40,8 @@ interface Props {
   snippets: Snippets;
   /** Set of snippets to begin with. */
   snippetSet?: string;
+  preambles: Preambles;
+  projectParts: ProjectParts | null;
   programs: Programs;
   onPrograms: (next: Programs) => void;
   onShortcuts: () => void;
@@ -75,7 +79,7 @@ const NAMES = {
   tabWidth: { 2: "2 columns", 4: "4 columns", 8: "8 columns" },
 } satisfies { [K in keyof EditorOptions]?: Record<EditorOptions[K] & (string | number), string> };
 
-export type Section = "look" | "editor" | "snippets" | "pdf" | "scripts" | "project" | "about";
+export type Section = "look" | "editor" | "snippets" | "preambles" | "pdf" | "scripts" | "project" | "about";
 
 /** The words the user added, each with a button to take it off the list. */
 function WordList({ label, words, onRemove }: { label: string; words: string[]; onRemove: (word: string) => void }) {
@@ -308,7 +312,7 @@ export function SettingsDialog(p: Props) {
   const { settings, packages, appearance: look } = p;
   useEffect(look.loadFonts, [look.loadFonts]);
   const { progress } = packages;
-  const sections: [Section, string][] = [["look", "Appearance"], ["editor", "Editor"], ["snippets", "Snippets"], ["pdf", "PDF and compiling"], ["scripts", "Scripts"]];
+  const sections: [Section, string][] = [["look", "Appearance"], ["editor", "Editor"], ["snippets", "Snippets"], ["preambles", "Preambles"], ["pdf", "PDF and compiling"], ["scripts", "Scripts"]];
   if (p.projectName !== null) sections.push(["project", p.projectName]);
   sections.push(["about", "About"]);
   const section = sections.some(([id]) => id === p.section) ? p.section : "look";
@@ -385,6 +389,7 @@ export function SettingsDialog(p: Props) {
       </div>
       </>}
       {section === "scripts" && <ScriptSettings programs={p.programs} onPrograms={p.onPrograms} project={p.projectName} />}
+      {section === "preambles" && <PreambleSettings of={p.preambles} project={p.projectParts} />}
       {section === "about" && <About />}
       {section === "project" && (
         <>

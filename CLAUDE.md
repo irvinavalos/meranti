@@ -12,7 +12,7 @@ Offline desktop LaTeX IDE (Tauri 2: Rust + React/TS) with a built-in engine and 
 
 ## Commands
 - `just test`: types, unit tests, Rust tests, docs. `just test-all`: real compiles too. Both only print what fails.
-- `just build`: the debug app, `src-tauri/target/debug/meranti <folder>`.
+- `just build`: the debug app, `src-tauri/target/debug/meranti <folder>`. Stop the test app first, or the build fails.
 - `tools/ui-test/ui`: see and drive the real app (start / restart / do / shot / log / stop). Never launch it on the user's screen.
 - Fresh clone: `pnpm install && pnpm fetch-tools`.
 

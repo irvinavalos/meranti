@@ -406,6 +406,8 @@ export const api = {
   saveTemplate: (main: string, name: string, whole: boolean, snippets: string[]) => invoke<void>("save_template", { main, name, whole, snippets }),
   /** The same of the preamble of a file the user picked. Resolves to the template's id. */
   importTemplate: (file: string) => invoke<string>("import_template", { file }),
+  /** The text of a file the user picked, with what it loads by \input before the document begins, and the names of the user's own packages it needs. */
+  readPreamble: (file: string) => invoke<{ text: string; packages: string[] }>("read_preamble", { file }),
   templateFolder: (id: string) => invoke<string>("template_folder", { id }),
   trashTemplate: (id: string) => invoke<void>("trash_template", { id }),
   /** Text that was never saved, as the app crashed, of the project that is open. */

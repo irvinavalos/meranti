@@ -44,6 +44,7 @@ import { isWithin, movedPath, folderOf } from "./paths";
 import { DEFAULT_EDITOR_SIZE, EDITOR_SIZES, isBoolean, isRecord, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
 import { IS_PICTURE, Picture } from "./Picture";
 import { insertions, missing, needsOf, readPreamble } from "./preamble";
+import { clashesOf, pathOf, placesFor, rolesOf, sameText, usedIn, withoutPart, type Part } from "./preambleParts";
 import { ProblemsPanel } from "./ProblemsPanel";
 import { LANGUAGES, addOutput, languageOf, programOf, readPrograms } from "./scripts";
 import { ScriptPanel, failed, outcome, type ScriptRun } from "./ScriptPanel";
@@ -60,6 +61,7 @@ import { SHORTCUTS, keyOf, matches, readChanges, setShortcuts, tip, type Shortcu
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useAppearance } from "./useAppearance";
 import { usePackages } from "./usePackages";
+import { usePreambles } from "./usePreambles";
 import { useSnippets } from "./useSnippets";
 import { useSpelling } from "./useSpelling";
 
@@ -859,6 +861,7 @@ export default function App() {
     [fail, keepSettings, saveAllAndCompile, settings],
   );
 
+  const preambles = usePreambles();
   const snippets = useSnippets(settings, (next) => void changeSettings(next));
 
   /** Git compares files on disk, so unsaved edits go there first. */
@@ -1378,6 +1381,85 @@ export default function App() {
     }
   };
 
+  /** The parts that a main file loads, as they are in the project. */
+  const partsUsed = async (main: string) =>
+    Promise.all(usedIn(await textOf(main)).map(async (id) => ({ id, text: await textOf(pathOf(id, main)).catch(() => "") })));
+  /** Makes the project load these parts. A file that is there already is used as it is. */
+  const addParts = async (main: string, parts: Part[], sure = false) => {
+    const files = await api.listFiles();
+    const there = pathsIn(files);
+    const old = await textOf(main);
+    const lf = old.replace(/\r\n/g, "\n");
+    const mine = await Promise.all(parts.map(async (p) => {
+      const path = pathOf(p.id, main);
+      return { ...p, path, isNew: !there.has(path), text: there.has(path) ? await textOf(path) : p.text };
+    }));
+    const places = placesFor(lf, mine, await partsUsed(main));
+    if (!places) throw `${main} has no preamble to add this to: it needs a \\documentclass and a \\begin{document}.`;
+    if (!sure) {
+      const now = await readPreamble(main, there, textOf);
+      const problems = (await Promise.all(mine.map((p) => clashesOf(p, now)))).flat();
+      if (problems.length > 0 && !(await ask(`${problems.join(" ")} LaTeX will probably stop at this until you take one of them out. Add ${parts.map((p) => p.name).join(", ")} anyway?`, { title: "Add to the preamble", kind: "warning", okLabel: "Add anyway", cancelLabel: "Cancel" }))) return;
+    }
+    const edits = places.map(({ at, insert }) => ({ from: at, to: at, insert }));
+    const after = ChangeSet.of(edits, lf.length).apply(Text.of(lf.split("\n"))).sliceString(0, undefined, old.includes("\r\n") ? "\r\n" : "\n");
+    const fresh = mine.filter((p) => p.isNew);
+    for (const p of fresh) await api.createEntry(p.path, false);
+    const kept = mine.filter((p) => !p.isNew && !sameText(p.text, parts.find((q) => q.id === p.id)!.text));
+    const names = parts.map((p) => p.name).join(", ");
+    await changeFiles(
+      [...fresh.map((p) => ({ path: p.path, old: "", new: p.text, edits: [{ from: 0, to: 0, insert: p.text }] })), { path: main, old, new: after, edits }],
+      `Added ${names} to the preamble of ${main}.${kept.length > 0 ? ` ${kept.map((p) => p.path).join(", ")} was there already and is used as it is.` : ""}`,
+      async () => {
+        setDone(null);
+        for (const p of parts) await removePart(main, p.id);
+        setDone({ text: `Took ${names} out of ${main} again.` });
+      },
+    );
+    setTree(await api.listFiles());
+  };
+  /** Its file goes to the trash, unless it has something that isn't in the settings. */
+  const removePart = async (main: string, id: string) => {
+    const path = pathOf(id, main);
+    const old = await textOf(main);
+    const lf = old.replace(/\r\n/g, "\n");
+    const edits = withoutPart(lf, id);
+    const text = await textOf(path).catch(() => null);
+    const known = preambles.all.find((p) => p.id === id);
+    const drop = text !== null && known !== undefined && sameText(text, known.text);
+    const after = ChangeSet.of(edits, lf.length).apply(Text.of(lf.split("\n"))).sliceString(0, undefined, old.includes("\r\n") ? "\r\n" : "\n");
+    const name = known?.name ?? id;
+    await changeFiles([{ path: main, old, new: after, edits }], `Took ${name} out of the preamble of ${main}.${text !== null && !drop ? ` ${path} is still there, as it has changes of its own.` : ""}`, async () => {
+      setDone(null);
+      await addParts(main, [{ id, name, text: text ?? known?.text ?? "" }], true);
+    });
+    if (drop) {
+      if (buffers.current.has(path)) await closeTab(path);
+      await queued(() => api.trashEntry(path));
+    }
+    setTree(await api.listFiles());
+  };
+  const replacePart = async (main: string, part: Part) => {
+    const path = pathOf(part.id, main);
+    const old = await textOf(path);
+    await changeFiles([{ path, old, new: part.text, edits: [{ from: 0, to: old.replace(/\r\n/g, "\n").length, insert: part.text }] }], `${path} is as in your settings now.`);
+  };
+
+  /** `parts` is null for a template to change, rather than a project that is new. */
+  const openNew = async (root: string, parts: Part[] | null) => {
+    await openProject(root);
+    if (projectRef.current?.root !== root || !parts) return;
+    try {
+      if (parts.length > 0) {
+        await addParts(mainRef.current ?? "main.tex", parts, true);
+        await saveAll();
+      }
+    } catch (e) {
+      fail(e);
+    }
+    toBody();
+  };
+
   /** What the user was told about and didn't want, or has to settle: once is enough. */
   const told = useRef(new Set<string>());
   /** One at a time, or the same line could be added twice. */
@@ -1423,7 +1505,8 @@ export default function App() {
     };
     const addAll = async () => {
       setDone(null);
-      const put = await change((lf) => insertions(lf, add)?.map(({ at, insert }) => ({ from: at, to: at, insert })) ?? null, [`Added ${what} to ${main}, for ${forWhat}.`, ...problems].join(" "), takeBack);
+      const partIs = rolesOf(await partsUsed(main));
+      const put = await change((lf) => insertions(lf, add, partIs)?.map(({ at, insert }) => ({ from: at, to: at, insert })) ?? null, [`Added ${what} to ${main}, for ${forWhat}.`, ...problems].join(" "), takeBack);
       if (!put && projectRef.current?.root === root) setDone({ text: `${capital(forWhat)} needs this before \\begin{document}, but ${main} has no place for it: ${lines}` });
     };
     if (add.length > 0 && optionsRef.current.needs === "add") return addAll();
@@ -1643,6 +1726,7 @@ export default function App() {
             command("reopenTab", () => void reopenTab().catch(fail)),
             { label: "Add a citation from a DOI", run: () => setPanel("citation") },
             ...(main ? [{ label: "Save this project as a template", run: () => setPanel("template") }] : []),
+            { label: "Preamble: Choose or import parts", run: () => openSettings("preambles") },
             ...(settings ? [{ label: "Snippets: Choose the sets of this project", run: () => setShowSets(true) }] : []),
             { label: "Count words", run: () => setPanel("count") },
             ...(pdf ? [command("findInPdf", searchPdf)] : []),
@@ -2044,7 +2128,7 @@ export default function App() {
           onClose={() => (setPanel(null), view.current?.focus())}
         />
       )}
-      {panel === "new" && <NewProjectDialog snippets={snippets} onOpen={(root, isNew) => void openProject(root).then(() => isNew && toBody())} onClose={() => (setPanel(null), view.current?.focus())} />}
+      {panel === "new" && <NewProjectDialog snippets={snippets} preambles={preambles} onOpen={(root, parts) => void openNew(root, parts)} onClose={() => (setPanel(null), view.current?.focus())} />}
       {panel === "template" && project && (
         <SaveTemplateDialog
           name={project.name}
@@ -2081,6 +2165,8 @@ export default function App() {
           projectName={project?.name ?? null}
           snippets={snippets}
           snippetSet={snippetSet}
+          preambles={preambles}
+          projectParts={project && main ? { name: project.name, main, used: () => partsUsed(main), add: (parts) => addParts(main, parts), remove: (id) => removePart(main, id), replace: (part) => replacePart(main, part) } : null}
           programs={programs}
           onPrograms={storePrograms}
           onShortcuts={() => setPanel("shortcuts")}

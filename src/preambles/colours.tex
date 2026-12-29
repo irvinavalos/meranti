@@ -1,0 +1,16 @@
+\usepackage[skins, breakable]{tcolorbox}
+
+% A colour for each kind of theorem that the document has
+\definecolor{defcolour}{HTML}{2F62B5}
+\definecolor{thmcolour}{HTML}{1F7A5C}
+\newcommand{\marked}[2]{\ifcsname #1\endcsname
+  \tcolorboxenvironment{#1}{enhanced jigsaw, breakable, frame hidden, boxrule=0pt,
+    sharp corners, colback=#2!5, borderline west={2pt}{0pt}{#2}, left=8pt, right=8pt, top=4pt, bottom=4pt,
+    before skip=10pt, after skip=10pt}\fi}
+\AtBeginDocument{%
+  \marked{definition}{defcolour}%
+  \marked{theorem}{thmcolour}%
+  \marked{proposition}{thmcolour}%
+  \marked{lemma}{thmcolour}%
+  \marked{corollary}{thmcolour}%
+}

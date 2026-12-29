@@ -372,6 +372,9 @@ dialog.palette::backdrop { background: light-dark(#18181b1f, #00000059); }
 .sets thead th + th, .sets th + td, .sets td + td { width: 92px; text-align: center; }
 .sets th button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 34px; padding: 0; text-align: left; }
 .sets .set { padding: 4px 0 14px 18px; }
+.sets .part { width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 8px 10px; font: 12px/1.6 var(--mono); tab-size: 2; }
+.sets pre.part { max-height: 320px; overflow: auto; background: var(--hover); border-radius: var(--r-m); -webkit-user-select: text; user-select: text; }
+.sets textarea.part { display: block; margin-top: 8px; resize: vertical; white-space: pre; }
 .sets dl { margin: 0 0 8px; font: 12px/1.6 var(--mono); }
 .sets dl > div { display: flex; gap: 12px; padding: 2px 0; }
 .sets dt { flex: 0 0 72px; color: var(--strong); }

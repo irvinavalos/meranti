@@ -3,15 +3,19 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, type Template } from "./api";
 import { Dialog } from "./Dialog";
 import { Twisty } from "./Icon";
+import { readPreamble } from "./preamble";
+import { clashesOf, type Part } from "./preambleParts";
 import { isRecord, isString, usePref } from "./prefs";
 import { recentProjects } from "./session";
 import { isIds, toggled } from "./snippetSets";
+import type { Preambles } from "./usePreambles";
 import type { Snippets } from "./useSnippets";
 
 interface Props {
   snippets: Snippets;
-  /** Opens a folder as a project, once this is closed. */
-  onOpen: (root: string, isNew: boolean) => void;
+  preambles: Preambles;
+  /** Opens a folder as a project, once this is closed. `parts` are to be added to its preamble; null if it isn't new. */
+  onOpen: (root: string, parts: Part[] | null) => void;
   onClose: () => void;
 }
 
@@ -24,7 +28,7 @@ const nearby = () => {
   return root?.slice(0, root.lastIndexOf("/")) ?? "";
 };
 
-export function NewProjectDialog({ snippets, onOpen, onClose }: Props) {
+export function NewProjectDialog({ snippets, preambles, onOpen, onClose }: Props) {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [last, setLast] = usePref("new.template", "built-in:homework", isString);
   const [parent, setParent] = usePref("new.folder", "", isString);
@@ -35,6 +39,9 @@ export function NewProjectDialog({ snippets, onOpen, onClose }: Props) {
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("");
   const [changed, setChanged] = useState<string[] | null>(null);
+  /** Parts of preambles that the template has no conflict with, and those that are ticked. */
+  const [fitting, setFitting] = useState<Part[]>([]);
+  const [parts, setParts] = useState<string[] | null>(null);
   const [remember, setRemember] = useState(false);
   const [looking, setLooking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,7 +52,20 @@ export function NewProjectDialog({ snippets, onOpen, onClose }: Props) {
   const fail = (e: unknown) => setError(String(e));
   useEffect(() => void load().catch(fail), []);
   const chosen = templates.find((t) => keyOf(t) === last) ?? templates[0];
-  const choose = (key: string) => (setLast(key), setChanged(null), setRemember(false), setError(null));
+  const choose = (key: string) => (setLast(key), setChanged(null), setParts(null), setRemember(false), setError(null));
+
+  useEffect(() => {
+    if (!chosen) return;
+    let stale = false;
+    void (async () => {
+      const there = await readPreamble("main.tex", new Set(), async () => chosen.main);
+      const fit = await Promise.all(preambles.all.map(async (p) => p.text.trim() !== "" && (await clashesOf(p, there)).length === 0));
+      if (!stale) setFitting(preambles.all.filter((_, i) => fit[i]));
+    })();
+    return () => void (stale = true);
+  }, [chosen, preambles.all]);
+  // The other templates have a preamble that is complete.
+  const ticked = parts ?? (chosen && !chosen.own && chosen.id === "blank" ? preambles.defaults : []);
 
   const usual = (t: Template) => {
     const kept = remembered[keyOf(t)];
@@ -69,7 +89,7 @@ export function NewProjectDialog({ snippets, onOpen, onClose }: Props) {
       const root = await api.createProject({ id: chosen.id, own: chosen.own }, folder, name, values, same(sets, snippets.defaults) ? null : sets);
       if (remember) setRemembered({ ...remembered, [keyOf(chosen)]: sets });
       onClose();
-      onOpen(root, true);
+      onOpen(root, fitting.filter((p) => ticked.includes(p.id)));
     });
   };
   const pickFolder = async () => {
@@ -94,7 +114,7 @@ export function NewProjectDialog({ snippets, onOpen, onClose }: Props) {
       setLast(`own:${copy}`);
     }
     onClose();
-    onOpen(root, false);
+    onOpen(root, null);
   });
   const remove = () => run(async () => {
     const yes = await ask(`Move the template ${chosen.name} to the trash? Projects made from it stay as they are.`, { title: "Delete template", kind: "warning", okLabel: "Move to trash", cancelLabel: "Keep" });
@@ -138,6 +158,14 @@ export function NewProjectDialog({ snippets, onOpen, onClose }: Props) {
               <label key={s.id}><input type="checkbox" checked={sets.includes(s.id)} onChange={() => setChanged(toggled(sets, s.id))} /> {s.name}</label>
             ))}
           </fieldset>
+          {fitting.length > 0 && (
+            <fieldset aria-label="Add to the preamble">
+              <span>Add to the preamble</span>
+              {fitting.map((p) => (
+                <label key={p.id}><input type="checkbox" checked={ticked.includes(p.id)} onChange={() => setParts(toggled(ticked, p.id))} /> {p.name}</label>
+              ))}
+            </fieldset>
+          )}
           {changed && !same(changed, usual(chosen)) && (
             <label className="remember"><input type="checkbox" checked={remember} onChange={() => setRemember(!remember)} /> Always use these snippets with this template</label>
           )}

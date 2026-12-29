@@ -333,6 +333,7 @@ static BEGIN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^([^%\n]*?)\\b
 /// The title, and what belongs to it.
 static OPENING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\maketitle(?:\s*\\(?:tableofcontents|thispagestyle\{\w+\}))*").unwrap());
 static INPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^[^%\n]*?\\(?:input|include)\s*\{([^{}]*)\}").unwrap());
+static LOADS_FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^([^%\n]*?)\\input\s*\{([^{}]*)\}").unwrap());
 static LOADED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\(?:usepackage|RequirePackage|documentclass|LoadClass)\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}").unwrap());
 
 fn preamble(text: &str) -> &str {
@@ -438,6 +439,50 @@ fn import(templates: &Path, file: &Path) -> Result<String, String> {
     let name = free.unwrap_or_default();
     make(templates, &name, &files, None)?;
     Ok(name)
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Source {
+    text: String,
+    /// Packages that lie beside the file and that it loads.
+    packages: Vec<String>,
+}
+
+/// A file with what its preamble loads by `\input` put in its place, as only its text is taken.
+fn source(file: &Path) -> Result<Source, String> {
+    const MOST: u64 = 1024 * 1024;
+    fn read(file: &Path) -> Result<String, String> {
+        let shown = file.display();
+        if fs::metadata(file).map_err(|e| format!("{shown}: {e}"))?.len() > MOST {
+            return Err(format!("{shown} is too big for a preamble (over 1 MB)."));
+        }
+        String::from_utf8(fs::read(file).map_err(|e| format!("{shown}: {e}"))?).map_err(|_| format!("{shown} is not a UTF-8 text file"))
+    }
+    fn whole(text: &str, beside: &Path, depth: u8) -> String {
+        let end = preamble(text).len();
+        let head = LOADS_FILE.replace_all(&text[..end], |m: &regex::Captures| {
+            let name = m[2].trim();
+            let found = [format!("{name}.tex"), name.to_string()].iter().find_map(|p| project::resolve(beside, p).ok().filter(|full| full.is_file()));
+            match found.and_then(|full| read(&full).ok()).filter(|_| depth < 5) {
+                Some(inside) => format!("{}{}", &m[1], whole(&inside, beside, depth + 1).trim_end()),
+                None => m[0].to_string(),
+            }
+        });
+        format!("{head}{}", &text[end..])
+    }
+    let beside = file.parent().unwrap_or(Path::new("")).canonicalize().map_err(|e| format!("{}: {e}", file.display()))?;
+    let text = whole(&read(file)?, &beside, 0);
+    let names = LOADED.captures_iter(preamble(&text)).flat_map(|m| m[1].split(',').map(|n| format!("{}.sty", n.trim())).collect::<Vec<_>>());
+    let mut packages: Vec<String> = names.filter(|p| project::resolve(&beside, p).is_ok_and(|full| full.is_file())).collect();
+    packages.sort();
+    packages.dedup();
+    Ok(Source { text, packages })
+}
+
+/// `file` is one the user picked.
+#[tauri::command(async)]
+pub fn read_preamble(file: String) -> Result<Source, String> {
+    source(Path::new(&file))
 }
 
 fn shown(path: PathBuf) -> String {
@@ -572,6 +617,52 @@ mod tests {
         assert_eq!(import(&templates, &root.join("old hw.tex")).unwrap(), "old hw 2");
         assert_eq!(files_in(&templates.join("old hw")), ["main.tex", "mine.sty"]);
         assert!(import(&templates, &root.join("part.tex")).unwrap_err().contains("no preamble"));
+    }
+
+    #[test]
+    fn reads_a_preamble_with_what_it_loads() {
+        let (_d, root) = dir();
+        put(&root, &[
+            ("a.tex", "\\documentclass{article}\n\\usepackage{amsmath, own}\n\\input{defs}\n% \\input{defs}\n\\input{gone}\n\\input{../out}\n\\begin{document}\n\\input{defs}\n\\end{document}\n"),
+            ("defs.tex", "\\newcommand{\\A}{a}\n\\input{more.tex}\n"),
+            ("more.tex", "\\newcommand{\\B}{$1}\n"),
+            ("loop.tex", "\\input{loop}"),
+            ("own.sty", "s"),
+        ]);
+        let found = source(&root.join("a.tex")).unwrap();
+        let expected = "\\documentclass{article}\n\\usepackage{amsmath, own}\n\\newcommand{\\A}{a}\n\\newcommand{\\B}{$1}\n% \\input{defs}\n\\input{gone}\n\\input{../out}\n\\begin{document}\n\\input{defs}\n\\end{document}\n";
+        assert_eq!(found, Source { text: expected.into(), packages: vec!["own.sty".into()] });
+        assert!(source(&root.join("loop.tex")).is_ok());
+        assert!(source(&root.join("none.tex")).is_err());
+    }
+
+    /// The order is what `placesFor` in `src/preambleParts.ts` makes of them; its test has it too.
+    #[test]
+    #[ignore]
+    fn parts_of_preambles_compile_together() {
+        const ORDER: [&str; 11] = ["page", "maths", "figures", "drawings", "links", "theorems", "homework", "colours", "algebra", "combinatorics", "probability"];
+        let parts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/preambles");
+        assert_eq!(fs::read_dir(&parts).unwrap().count(), ORDER.len());
+        let copy = |root: &Path, ids: &[&str], body: &str| {
+            let loads: String = ids.iter().map(|id| format!("\\input{{preamble/{id}}}\n")).collect();
+            put(root, &[("main.tex", &format!("\\documentclass{{article}}\n{loads}\\begin{{document}}\n{body}\n\\end{{document}}\n"))]);
+            fs::create_dir_all(root.join("preamble")).unwrap();
+            for id in ids {
+                fs::copy(parts.join(format!("{id}.tex")), root.join(format!("preamble/{id}.tex"))).unwrap();
+            }
+            crate::compile::build_for_test(root)
+        };
+        let (_d, root) = dir();
+        let all = r"\section{A}\begin{lemma}\label{l}$\abs{x} \in \R$, $\Hom(\F, \Z)$\end{lemma}\begin{definition}\label{d}$\stirling{n}{k}$\end{definition}
+            \begin{problem}\label{p}$\P(A) = \E[\ind{A}]$\end{problem}\begin{solution}\begin{enumerate}\item By \cref{l,d,p}.\end{enumerate}\end{solution}
+            \begin{tikzcd}A \arrow[r] & B\end{tikzcd}\begin{tabular}{l}\toprule a\\\bottomrule\end{tabular}";
+        let r = copy(&root, &ORDER, all);
+        assert!(r.pdf.is_some() && r.diagnostics.is_empty(), "{:?}", r.diagnostics);
+        for id in ORDER {
+            let (_d, root) = dir();
+            let r = copy(&root, &[id], "Text");
+            assert!(r.pdf.is_some() && r.diagnostics.is_empty(), "{id}: {:?}", r.diagnostics);
+        }
     }
 
     #[test]

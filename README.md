@@ -5,7 +5,7 @@
 An offline desktop editor for LaTeX on Linux. It comes with a LaTeX engine and a Git panel, needs no account
 and no setup, and your projects stay plain folders.
 
-[Install](#install) · [Manual](docs/guide.md): shortcuts, themes, templates, snippets, Vim mode, git, LaTeX engines
+[Install](#install) · [Manual](docs/guide.md): shortcuts, themes, templates, preambles, snippets, Vim mode, git, LaTeX engines
 
 ![Meranti in a dark theme: LaTeX source on the left, and the compiled PDF beside it](docs/images/main.webp)
 
@@ -20,7 +20,8 @@ and no setup, and your projects stay plain folders.
 - **Does git without a terminal.** Commit single changes, branch, push and pull, and settle merge conflicts
   side by side.
 - **Runs nothing behind your back.** A project's scripts and git hooks stay off until you allow them.
-- **Starts you off** with templates for homework, notes and short papers, or one of your own.
+- **Starts you off** with templates for homework, notes and short papers, or one of your own, and
+  preambles to build from parts.
 - **Looks the way you like**, with light and dark themes, or one you write. There is a Vim mode too.
 
 | Committing a single change | A light theme |
