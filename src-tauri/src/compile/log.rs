@@ -206,6 +206,8 @@ pub fn parse_tectonic(stderr: &str, log: &str) -> Vec<Diagnostic> {
         }
         if message.is_empty()
             || message.starts_with("errors were issued by the TeX engine")
+            // The warnings themselves are in the list.
+            || message.starts_with("warnings were issued by the TeX engine")
             || message.starts_with("something bad happened inside")
             || (&c[1] == "warning" && is_chatter(&message))
         {
@@ -294,6 +296,15 @@ mod tests {
         assert_eq!(d.len(), 1, "{d:?}");
         assert_eq!((d[0].file.as_deref(), d[0].line), (Some("a.sty"), Some(11)));
         assert!(d[0].message.starts_with("Invalid UTF-8"));
+    }
+
+    #[test]
+    fn a_line_that_is_too_wide_is_no_warning() {
+        let d = parse_tectonic(
+            "warning: main.tex:3: Overfull \\hbox (40.0pt too wide) detected at line 3\nwarning: warnings were issued by the TeX engine; use --print and/or --keep-logs for details.\n",
+            "",
+        );
+        assert!(matches!(d.as_slice(), [Diagnostic { severity: Severity::Info, .. }]), "{d:?}");
     }
 
     #[test]
