@@ -6,6 +6,7 @@ Offline desktop LaTeX IDE (Tauri 2: Rust + React/TS) with a built-in engine and,
 - `docs/architecture.md`: file map, data flow, invariants. Read before changing unfamiliar code.
 - `docs/decisions.md`: what was chosen, why, and tool quirks. Read before swapping a tool or debugging engines.
 - `docs/design.md`: product and UI principles. Read before UI work.
+- `docs/subagents.md`: when a subagent helps and how to brief it. Read before starting one.
 
 ## Commands
 - UI typecheck + build: `pnpm build`
