@@ -179,7 +179,11 @@ fn list_to_change(app: &AppHandle, project: &ProjectState, of_project: bool) -> 
     if !of_project {
         return list_path(app, project, false);
     }
-    project::rename_own_file(&project.root()?, PROJECT_WORDS, OLD_PROJECT_WORDS).map_err(|e| format!("{OLD_PROJECT_WORDS}: {e}"))
+    project_words_to_change(&project.root()?)
+}
+
+fn project_words_to_change(root: &Path) -> Result<PathBuf, String> {
+    project::rename_own_file(root, PROJECT_WORDS, OLD_PROJECT_WORDS).map_err(|e| format!("{OLD_PROJECT_WORDS}: {e}"))
 }
 
 fn change(path: &Path, edit: impl Fn(&str) -> String) -> Result<(), String> {
@@ -235,6 +239,15 @@ mod tests {
 
     fn bundled() -> BTreeMap<String, PathBuf> {
         find(&[Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries/dictionaries")])
+    }
+
+    #[test]
+    fn a_list_of_the_old_name_keeps_its_words() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(OLD_PROJECT_WORDS), "Sylow\n").unwrap();
+        change(&project_words_to_change(dir.path()).unwrap(), |text| with(text, "Galois")).unwrap();
+        assert_eq!(fs::read_to_string(dir.path().join(PROJECT_WORDS)).unwrap(), "Sylow\nGalois\n");
+        assert!(!dir.path().join(OLD_PROJECT_WORDS).exists());
     }
 
     #[test]
