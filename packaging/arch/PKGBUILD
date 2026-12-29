@@ -1,7 +1,7 @@
 # Maintainer: irvinavalos
 # The archives and their sums are those of scripts/fetch-tools.sh.
 pkgname=meranti
-pkgver=0.1.1
+pkgver=0.1.2
 pkgrel=1
 pkgdesc='Offline LaTeX editor with a built-in engine and git'
 arch=(x86_64)
