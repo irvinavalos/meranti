@@ -1,0 +1,3 @@
+# No main file is set, so the sheet that is open gets compiled.
+engine = "tectonic"
+snippets = ["logic", "maths", "proofs", "probability"]

@@ -1,0 +1,91 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{2}{Pigeonholes, inclusion and exclusion}
+
+\begin{problem}
+  Let $n \ge 1$, and choose $n + 1$ different numbers from $[2n]$. Show that one of them divides another.
+\end{problem}
+\begin{solution}
+  Write each chosen number as $2^a m$ with $m$ odd. There are only $n$ odd numbers in $[2n]$, so two of the $n + 1$ numbers have the same $m$. Of $2^a m$ and $2^b m$ with $a < b$, the first divides the second.
+\end{solution}
+
+\begin{problem}
+  Let $r, s \ge 1$. Show that every sequence of $rs + 1$ different real numbers has an increasing subsequence of length $r + 1$ or a decreasing one of length $s + 1$.
+\end{problem}
+\begin{solution}
+  Let the sequence be $x_1, \dots, x_{rs+1}$. Let $u_k$ be the length of the longest increasing subsequence that ends with $x_k$, and $d_k$ that of the longest decreasing one.
+
+  If $j < k$, then $(u_j, d_j) \ne (u_k, d_k)$. Indeed, if $x_j < x_k$, then $x_k$ can be added to an increasing subsequence that ends with $x_j$, so $u_k > u_j$. If $x_j > x_k$, then $d_k > d_j$ in the same way.
+
+  Suppose there is no subsequence as claimed. Then $1 \le u_k \le r$ and $1 \le d_k \le s$ for all $k$, which leaves only $rs$ pairs for $rs + 1$ indices. So two pairs are equal, a contradiction.
+\end{solution}
+
+\begin{problem} \label{prob:derangements}
+  A permutation $\pi$ of $[n]$ is a \emph{derangement} if $\pi(i) \ne i$ for all $i$. Let $D_n$ be the number of derangements, with $n \ge 1$. Show that
+  \[
+    D_n = n! \sum_{k = 0}^{n} \frac{(-1)^k}{k!},
+  \]
+  and that $D_n$ is the integer nearest to $n!/e$.
+\end{problem}
+\begin{solution}
+  Let $A_i$ be the set of permutations with $\pi(i) = i$. For $J \subseteq [n]$, the permutations that are in $A_i$ for all $i \in J$ permute the other $n - \abs{J}$ numbers freely, so there are $(n - \abs{J})!$ of them. By inclusion and exclusion,
+  \[
+    D_n = \sum_{J \subseteq [n]} (-1)^{\abs{J}} (n - \abs{J})!
+        = \sum_{k = 0}^{n} (-1)^k \binom{n}{k} (n - k)!
+        = \sum_{k = 0}^{n} (-1)^k \frac{n!}{k!}.
+  \]
+  The series $1/e = \sum_{k \ge 0} (-1)^k / k!$ alternates, and its terms get strictly smaller from $k = 1$ on. So the error of stopping after $k = n$ is less than the next term:
+  \[
+    \left\lvert D_n - \frac{n!}{e} \right\rvert < \frac{n!}{(n+1)!} = \frac{1}{n + 1} \le \frac{1}{2}.
+  \]
+  So no other integer is as near to $n!/e$. \Cref{tab:derangements} shows how fast the share of derangements approaches $1/e \approx 0.367879$.
+\end{solution}
+
+\begin{table}[htbp]
+  \centering
+  \caption{All permutations of up to eight things, counted by \texttt{scripts/count.py}}
+  \label{tab:derangements}
+  \pgfplotstabletypeset[
+    columns/n/.style={column name=$n$},
+    columns/derangements/.style={column name=$D_n$},
+    columns/permutations/.style={column name=$n!$},
+    columns/share/.style={column name=$D_n / n!$, fixed, fixed zerofill, precision=6},
+  ]{data/derangements.csv}
+\end{table}
+
+\begin{problem}
+  Let $n, k \ge 1$. Show that the number of surjective maps from $[n]$ to $[k]$ is
+  \[
+    \sum_{j = 0}^{k} (-1)^j \binom{k}{j} (k - j)^n.
+  \]
+  In how many ways can five different books be given to three children so that each gets at least one?
+\end{problem}
+\begin{solution}
+  Let $B_i$ be the set of maps that don't take the value $i$. For a set $J \subseteq [k]$ of $j$ values, there are $(k - j)^n$ maps that avoid all of $J$. A map is surjective if it lies in no $B_i$, so inclusion and exclusion gives the sum.
+
+  Giving the books away is a surjective map from the books to the children, so there are
+  \[
+    3^5 - 3 \cdot 2^5 + 3 \cdot 1^5 - 0 = 243 - 96 + 3 = 150
+  \]
+  ways.
+\end{solution}
+
+\begin{problem}
+  Let $n \ge 2$ have the different prime factors $p_1, \dots, p_r$. Show that the number $\varphi(n)$ of integers in $[n]$ that have no common factor with $n$ except $1$ is
+  \[
+    \varphi(n) = n \prod_{i = 1}^{r} \left( 1 - \frac{1}{p_i} \right).
+  \]
+\end{problem}
+\begin{solution}
+  We count the integers in $[n]$ that no $p_i$ divides. For $J \subseteq [r]$, a number is divisible by all $p_i$ with $i \in J$ exactly if it is divisible by their product $d_J$. As $d_J$ divides $n$, there are $n / d_J$ such numbers in $[n]$. By inclusion and exclusion,
+  \[
+    \varphi(n) = \sum_{J \subseteq [r]} (-1)^{\abs{J}} \frac{n}{d_J}
+      = n \sum_{J \subseteq [r]} \prod_{i \in J} \left( -\frac{1}{p_i} \right)
+      = n \prod_{i = 1}^{r} \left( 1 - \frac{1}{p_i} \right).
+  \]
+  The last step is multiplying out the product: $J$ says from which factors the second term is taken.
+\end{solution}
+
+\end{document}

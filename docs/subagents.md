@@ -3,7 +3,7 @@ For Claude, about this project. Written from what worked and what didn't; correc
 
 ## When
 Only if the user asks for it or agrees. A subagent starts cold and costs as much as reading everything again, so it has to bring something the main session can't:
-- **Fresh eyes on something just written.** The best use so far: grading the proofs of `samples/algebra`, and arguing about a list of features. Whoever wrote it reads over the gaps.
+- **Fresh eyes on something just written.** The best use so far: grading the proofs of the sample courses (one grader for each, at the same time), and arguing about a list of features. Whoever wrote it reads over the gaps.
 - **Reading a lot to learn a little**, such as where something is done across the whole code. Ask for the conclusion with `file:line`.
 
 Do it yourself if it is a few edits, needs what was said in the conversation, or touches `src/App.tsx`, where parallel changes collide.

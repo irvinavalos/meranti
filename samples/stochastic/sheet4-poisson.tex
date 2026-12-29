@@ -1,0 +1,101 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{4}{Poisson processes}
+
+A \emph{Poisson process} with rate $\lambda > 0$ counts events: $N_t$ is the number up to time $t \ge 0$, with $N_0 = 0$. It goes up by one at each event, the numbers of events in intervals that don't overlap are independent, and in an interval of length $s$ there are $k$ events with probability $e^{-\lambda s} (\lambda s)^k / k!$. \Cref{fig:path} shows an example.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.7\linewidth, height=5.4cm,
+      axis lines=left, enlargelimits=0.05,
+      xlabel={Time $t$}, ylabel={Events}, ymin=0,
+      legend pos=north west, legend style={draw=none, fill=none},
+      domain=0:10, samples=2,
+    ]
+      \addplot[teal, thick, const plot] table[col sep=comma, x=time, y=events] {data/poisson.csv};
+      \addplot[gray, dashed] {2*x};
+      \legend{$N_t$, $2t$}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{A process with rate $2$, from \texttt{scripts/simulate.py}, and its average}
+  \label{fig:path}
+\end{figure}
+
+\begin{problem} \label{prob:gaps}
+  Let $T$ be the time of the first event of a Poisson process with rate $\lambda$. Find the distribution of $T$, and show that $\P(T > s + t \mid T > s) = \P(T > t)$ for $s, t \ge 0$.
+\end{problem}
+\begin{solution}
+  The first event comes after $t$ exactly if there is none up to $t$, so $\P(T > t) = \P(N_t = 0) = e^{-\lambda t}$. This is the exponential distribution with rate $\lambda$. Therefore
+  \[
+    \P(T > s + t \mid T > s) = \frac{\P(T > s + t)}{\P(T > s)} = \frac{e^{-\lambda (s + t)}}{e^{-\lambda s}} = e^{-\lambda t} = \P(T > t).
+  \]
+  Having waited for some time already doesn't make the rest of the wait shorter.
+\end{solution}
+
+\begin{problem} \label{prob:merge}
+  Let $A$ and $B$ be independent Poisson processes with rates $\lambda$ and $\mu$. Show that $A_t + B_t$ is a Poisson process with rate $\lambda + \mu$. You may use that $A$ and $B$ almost surely have no event at the same time.
+\end{problem}
+\begin{solution}
+  The sum starts at $0$ and goes up by one at each event. Its numbers of events in intervals that don't overlap are independent, as this holds for $A$ and for $B$, and these are independent of each other. In an interval of length $s$, the probability of $k$ events in total is
+  \[
+    \sum_{i = 0}^{k} e^{-\lambda s} \frac{(\lambda s)^i}{i!} \cdot e^{-\mu s} \frac{(\mu s)^{k - i}}{(k - i)!}
+      = \frac{e^{-(\lambda + \mu) s}}{k!} \sum_{i = 0}^{k} \binom{k}{i} (\lambda s)^i (\mu s)^{k - i}
+      = e^{-(\lambda + \mu) s} \frac{((\lambda + \mu) s)^k}{k!}. \qedhere
+  \]
+\end{solution}
+
+\begin{problem} \label{prob:thin}
+  Each event of a Poisson process with rate $\lambda$ is coloured red with probability $p$ and blue otherwise, where $0 < p < 1$, independently of everything else. Let $R_t$ and $B_t$ count the red and the blue events up to time $t$. Show that $R_t$ and $B_t$ are independent, and find their distributions.
+\end{problem}
+\begin{solution}
+  Let $q = 1 - p$. There are $j$ red and $k$ blue events exactly if there are $j + k$ in total and $j$ of them are red. So
+  \[
+    \P(R_t = j, \, B_t = k)
+      = e^{-\lambda t} \frac{(\lambda t)^{j + k}}{(j + k)!} \cdot \binom{j + k}{j} p^j q^k
+      = e^{-\lambda p t} \frac{(\lambda p t)^j}{j!} \cdot e^{-\lambda q t} \frac{(\lambda q t)^k}{k!}.
+  \]
+  The two factors are the probabilities of Poisson distributions with means $\lambda p t$ and $\lambda q t$. Summing over $k$ or over $j$ shows that they are the distributions of $R_t$ and $B_t$, so the formula also says that these are independent.
+\end{solution}
+
+\begin{problem}
+  Let $0 < s < t$ and $n \ge 1$. Show that, given $N_t = n$, the number $N_s$ of events up to time $s$ has the binomial distribution with $n$ trials and success probability $s/t$. What does this say about the case $n = 1$?
+\end{problem}
+\begin{solution}
+  For $0 \le k \le n$, the events $N_s = k$ and $N_t = n$ mean $k$ events up to $s$ and $n - k$ between $s$ and $t$, which are independent. So
+  \[
+    \P(N_s = k \mid N_t = n)
+      = \frac{e^{-\lambda s} \frac{(\lambda s)^k}{k!} \cdot e^{-\lambda (t - s)} \frac{(\lambda (t - s))^{n - k}}{(n - k)!}}{e^{-\lambda t} \frac{(\lambda t)^n}{n!}}
+      = \binom{n}{k} \left( \frac{s}{t} \right)^k \left( 1 - \frac{s}{t} \right)^{n - k}.
+  \]
+  For $n = 1$, the only event happens before $s$ with probability $s/t$. So its time is uniformly distributed between $0$ and $t$, whatever the rate is.
+\end{solution}
+
+\begin{problem}
+  At a stop, buses come as a Poisson process with rate $6$ per hour, and trams as an independent one with rate $4$ per hour.
+  \begin{enumerate}
+    \item What is the probability that a bus comes before the first tram?
+    \item What is the probability that exactly three vehicles come in the first half hour?
+    \item Given that, what is the probability that all three are buses?
+    \item How long does it take on average until there has been at least one of each?
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+  \begin{enumerate}
+    \item Let $S$ and $T$ be the times of the first bus and the first tram. By \cref{prob:gaps} they are exponentially distributed, so
+    \[
+      \P(S < T) = \int_0^\infty 6 e^{-6x} \, \P(T > x) \, dx = \int_0^\infty 6 e^{-10x} \, dx = \frac{6}{10}.
+    \]
+    \item By \cref{prob:merge} all vehicles together have rate $10$, so in half an hour their number has a Poisson distribution with mean $5$. The probability is $e^{-5} \cdot 5^3 / 3! \approx 0.140$.
+    \item The number of buses in the half hour has mean $3$, and that of trams mean $2$. So it is
+    \[
+      \frac{e^{-3} \frac{3^3}{3!} \cdot e^{-2}}{e^{-5} \frac{5^3}{3!}} = \left( \frac{3}{5} \right)^3 = 0.216.
+    \]
+    \item The first moment when there was one of each is $\max(S, T) = S + T - \min(S, T)$. An exponential distribution with rate $\nu$ has mean $1/\nu$, and $\min(S, T)$ is the time of the first vehicle, with rate $10$. So the average is $\frac{1}{6} + \frac{1}{4} - \frac{1}{10} = \frac{19}{60}$ hours, or $19$ minutes. \qedhere
+  \end{enumerate}
+\end{solution}
+
+\end{document}

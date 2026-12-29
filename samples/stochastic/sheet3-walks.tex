@@ -1,0 +1,91 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{3}{Random walks}
+
+Let $0 < p < 1$ and $q = 1 - p$. A random walk goes up by one with probability $p$ and down by one with probability $q$, independently in each step. Its position after $n$ steps is $S_n$. It is \emph{symmetric} if $p = \frac{1}{2}$.
+
+\begin{problem} \label{prob:ruin}
+  A player has $k$ coins and bets one in each round, winning another with probability $p$ and losing it with probability $q$. The game stops at $0$ or $N$ coins, where $0 \le k \le N$ and $N \ge 1$. Find the probability $h_k$ of reaching $N$.
+\end{problem}
+\begin{solution}
+  Looking at the first round, $h_k = p h_{k+1} + q h_{k-1}$ for $0 < k < N$, with $h_0 = 0$ and $h_N = 1$. Since $p + q = 1$, this says
+  \[
+    p (h_{k+1} - h_k) = q (h_k - h_{k-1}).
+  \]
+  So with $r = q/p$, each difference is $r$ times the one before, and $h_k = h_1 (1 + r + \dots + r^{k-1})$. The condition $h_N = 1$ determines $h_1$, and
+  \[
+    h_k = \begin{cases}
+      \dfrac{k}{N} & \text{if } p = \tfrac{1}{2}, \\[8pt]
+      \dfrac{1 - r^k}{1 - r^N} & \text{if } p \ne \tfrac{1}{2}.
+    \end{cases}
+  \]
+  \Cref{fig:ruin} shows what a small disadvantage does. In American roulette, betting on red wins with $p = \frac{18}{38}$. A player who starts with $50$ coins and wants $100$ gets there with probability $1 / (1 + (\frac{10}{9})^{50}) \approx 0.5\,\%$.
+\end{solution}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.62\linewidth, height=5.6cm,
+      axis lines=left, enlargelimits=0.06,
+      xlabel={Coins at the start}, ylabel={Probability of reaching 20},
+      legend pos=north west, legend style={draw=none, fill=none},
+      domain=0:20, samples=60,
+    ]
+      \addplot[teal, thick] {x / 20};
+      \addplot[orange, thick] {(1 - (0.55/0.45)^x) / (1 - (0.55/0.45)^20)};
+      \addplot[only marks, teal, forget plot] table[col sep=comma, x=start, y=fair] {data/ruin.csv};
+      \addplot[only marks, orange, forget plot] table[col sep=comma, x=start, y=unfair] {data/ruin.csv};
+      \legend{$p = 0.5$, $p = 0.45$}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{The formula (lines), and $5000$ simulated games for each dot}
+  \label{fig:ruin}
+\end{figure}
+
+\begin{problem}
+  Show that the game of \cref{prob:ruin} takes $k (N - k)$ rounds on average if $p = \frac{1}{2}$.
+\end{problem}
+\begin{solution}
+  Let $e_k$ be the average number of rounds. It is finite: within any $N$ rounds the player may win all, which ends the game at the latest then, and this has probability $2^{-N}$. So the number of blocks of $N$ rounds needed is on average at most $2^N$.
+
+  Looking at the first round, $e_k = 1 + \frac{1}{2} e_{k+1} + \frac{1}{2} e_{k-1}$ for $0 < k < N$, and $e_0 = e_N = 0$. The numbers $f_k = k (N - k)$ satisfy the same: they are $0$ at both ends, and
+  \[
+    \tfrac{1}{2} (k + 1)(N - k - 1) + \tfrac{1}{2} (k - 1)(N - k + 1) = k(N - k) - 1.
+  \]
+  The difference $g_k = e_k - f_k$ satisfies $g_k = \frac{1}{2} g_{k+1} + \frac{1}{2} g_{k-1}$, so all steps $g_{k+1} - g_k$ are equal. As $g_0 = g_N = 0$, they are $0$, and $e_k = f_k$.
+\end{solution}
+
+\begin{problem} \label{prob:recurrent}
+  Let the walk start at $0$. Show that it returns to $0$ with probability $1$ exactly if $p = \frac{1}{2}$. You may use that a state $x$ is recurrent exactly if $\sum_n P^n(x, x) = \infty$.
+\end{problem}
+\begin{solution}
+  A return takes an even number of steps, half of them up, so $\P(S_{2n} = 0) = \binom{2n}{n} p^n q^n$.
+
+  If $p = \frac{1}{2}$, this is $\binom{2n}{n} / 4^n$. The binomial coefficient $\binom{2n}{n}$ is the largest of the $2n + 1$ terms of $\sum_k \binom{2n}{k} = 4^n$, so it is at least $4^n / (2n + 1)$. Hence
+  \[
+    \sum_{n \ge 0} \P(S_{2n} = 0) \ge \sum_{n \ge 0} \frac{1}{2n + 1} = \infty,
+  \]
+  and $0$ is recurrent. If $p \ne \frac{1}{2}$, then $4pq = 1 - (p - q)^2 < 1$. As $\binom{2n}{n} \le 4^n$, the sum is at most $\sum_n (4pq)^n < \infty$, and $0$ is transient.
+\end{solution}
+
+\begin{problem}
+  Let the walk be symmetric and start at $0$, let $M_n = \max(S_0, \dots, S_n)$, and let $a \ge 1$ be an integer. Show that
+  \[
+    \P(M_n \ge a) = \P(S_n \ge a) + \P(S_n > a),
+  \]
+  and conclude that the walk reaches $a$ with probability $1$. You may use the central limit theorem.
+\end{problem}
+\begin{solution}
+  If $S_n \ge a$, then $M_n \ge a$ too. So
+  \[
+    \P(M_n \ge a) = \P(S_n \ge a) + \P(M_n \ge a, \, S_n < a).
+  \]
+  Take a path of the second kind, and reflect everything after its first visit to $a$ in the line at height $a$. It then ends at $2a - S_n > a$. Conversely, a path that ends above $a$ must visit $a$, and the same reflection leads back. All paths of $n$ steps are equally likely, so the last probability is $\P(S_n > a)$.
+
+  Both terms on the right are at least $\P(S_n > a) = \P(S_n / \sqrt{n} > a / \sqrt{n})$. As $a / \sqrt{n} \to 0$, this converges to $\frac{1}{2}$ by the central limit theorem. So $\P(M_n \ge a) \to 1$, and the walk reaches $a$ with probability $1$.
+\end{solution}
+
+\end{document}

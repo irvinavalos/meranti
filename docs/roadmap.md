@@ -130,6 +130,7 @@ From a walk through a week of homework, looking for what gets in the way.
 - [x] Snippets are found by what they put in, in the palette, and by the start of their name with Ctrl+Space.
 - [x] The file menu puts a picture, a `.tex` file or a table of data into the text; snippets `tab`, `fig` and `plot`.
 - [x] A course of abstract algebra as a sample (`samples/algebra`), and what using it showed: problems in the outline say how they begin, Enter twice goes below a list, `in` is a snippet, the last document is remembered, missing files are explained.
+- [x] Courses of combinatorics and stochastic processes as samples too (`samples/combinatorics`, `samples/stochastic`), each with a script behind its tables and plots. A line that is too wide no longer brings a warning without a reason along.
 - [x] Saving the PDF as a file (Ctrl+Shift+S), compiled anew if it is behind the text, with a warning about errors and question marks.
 
 Later, not started; ask before beginning:

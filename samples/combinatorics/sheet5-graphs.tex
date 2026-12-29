@@ -1,0 +1,106 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{5}{Graphs}
+
+All graphs are finite, without loops or double edges.
+
+\begin{problem}
+  Let $G$ be a graph with $n \ge 2$ vertices. Show that the number of vertices of odd degree is even, and that two vertices have the same degree.
+\end{problem}
+\begin{solution}
+  Adding up all degrees counts each edge twice, once at each end. So the sum of the degrees is even, and it must have an even number of odd terms.
+
+  Every degree is one of the $n$ numbers $0, 1, \dots, n - 1$. If all were different, each of these would occur. But a vertex of degree $n - 1$ is joined to all others, so none of them has degree $0$, a contradiction.
+\end{solution}
+
+\begin{problem} \label{prob:tree}
+  A \emph{tree} is a connected graph without cycles. Show that a tree with $n \ge 1$ vertices has $n - 1$ edges.
+\end{problem}
+\begin{solution}
+  We use induction on $n$. For $n = 1$ there are no edges.
+
+  Let $T$ be a tree with $n + 1 \ge 2$ vertices, and take a longest path in it. As $T$ is connected, the path has at least one edge. Let $v$ be one of its ends. A neighbour of $v$ outside the path would make it longer, and a second neighbour on the path would close a cycle. So $v$ has degree $1$.
+
+  Remove $v$ and its edge. What is left has no cycles, and it is connected, because a path between two other vertices can't pass through a vertex of degree $1$. So it is a tree with $n$ vertices, which has $n - 1$ edges by assumption. Hence $T$ has $n$ edges.
+\end{solution}
+
+\begin{problem}
+  Show that there are $n^{n-2}$ trees with the vertices $1, \dots, n$, for $n \ge 1$.
+\end{problem}
+\begin{solution}
+  Let $T_n$ be this number. A \emph{rooted} tree is one where a vertex is chosen as the root, so there are $n T_n$ of them. Direct all edges away from the root. We count in two ways how a rooted tree can be built from $n$ separate vertices by adding its directed edges one after another. By \cref{prob:tree} there are $n - 1$ of them.
+
+  \emph{By the result.} Each of the $n T_n$ rooted trees can be built in $(n-1)!$ ways, as its edges can come in any order.
+
+  \emph{By the steps.} At every moment there is a collection of rooted trees, at first $n$ of them with one vertex each. If there are $k$ trees, the next edge can start at any of the $n$ vertices, and it must end at the root of one of the $k - 1$ other trees. (If it ended at any other vertex, that vertex would have two incoming edges.) So there are $n(k-1)$ possibilities, and the number of trees drops to $k - 1$. In total this makes
+  \[
+    \prod_{k = 2}^{n} n (k - 1) = n^{n-1} (n - 1)!
+  \]
+  ways. Comparing the two, $n T_n = n^{n-1}$, so $T_n = n^{n-2}$.
+\end{solution}
+
+\begin{problem} \label{prob:petersen}
+  The vertices of the \emph{Petersen graph} are the ten subsets of $\{1, 2, 3, 4, 5\}$ with two elements. Two of them are joined if they are disjoint (\cref{fig:petersen}). Show that it can't be drawn in the plane without crossings.
+\end{problem}
+\begin{solution}
+  Each vertex has $\binom{3}{2} = 3$ neighbours, so there are $10 \cdot 3 / 2 = 15$ edges.
+
+  \emph{There are no cycles of length $3$ or $4$.} Three pairwise disjoint sets with two elements would need six numbers. In a cycle of length $4$, two opposite vertices would not be joined, as this would make a cycle of length $3$, and they would have two common neighbours. But two vertices that aren't joined are of the form $\{a, b\}$ and $\{a, c\}$, and their only common neighbour consists of the other two numbers.
+
+  This also shows that the graph is connected: any two vertices are joined or have a common neighbour.
+
+  \emph{Counting faces.} Suppose it were drawn without crossings. By Euler's formula there would be $15 - 10 + 2 = 7$ faces. The graph is connected and has more than $9$ edges, so it isn't a tree, and the boundary of each face contains a cycle. So it has at least $5$ edges. Adding up the lengths of all boundaries counts each edge twice, so $7 \cdot 5 \le 2 \cdot 15$, which is false.
+\end{solution}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[every node/.style={circle, draw, inner sep=1.5pt, font=\footnotesize}]
+    \foreach \name [count=\i from 0] in {12, 34, 15, 23, 45} \node (o\i) at ({90 + 72*\i}:2.3) {$\name$};
+    \foreach \name [count=\i from 0] in {35, 25, 24, 14, 13} \node (i\i) at ({90 + 72*\i}:1.2) {$\name$};
+    \draw[teal, thick] (o0) -- (o1) -- (o2) -- (o3) -- (o4) -- (o0);
+    \draw[orange, thick] (i0) -- (i2) -- (i4) -- (i1) -- (i3) -- (i0);
+    \foreach \i in {0, ..., 4} \draw[gray, thick] (o\i) -- (i\i);
+  \end{tikzpicture}
+  \caption{The Petersen graph, where $12$ stands for $\{1, 2\}$}
+  \label{fig:petersen}
+\end{figure}
+
+\begin{problem}
+  Let $R(k)$ be the smallest $n$ such that, however the edges of the complete graph $K_n$ are coloured red and blue, there are $k$ vertices with all edges between them in the same colour. You may use that $R(k)$ exists. Show:
+  \begin{enumerate}
+    \item $R(3) = 6$.
+    \item If $\binom{n}{k} 2^{1 - \binom{k}{2}} < 1$, then $R(k) > n$.
+    \item $R(k) > 2^{k/2}$ for all $k \ge 3$.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+  If some colouring of $K_n$ has no $k$ such vertices, then leaving out vertices gives one of every smaller complete graph. So one such colouring of $K_n$ is enough to show that $R(k) > n$.
+  \begin{enumerate}
+    \item In $K_6$, a vertex $v$ has five edges, so at least three have the same colour, say red. Let them lead to $a$, $b$ and $c$. If one of the edges between $a$, $b$ and $c$ is red, it forms a red triangle with $v$. If none is, then $a$, $b$ and $c$ form a blue one. So $R(3) \le 6$. The colouring of $K_5$ in \cref{fig:k5} has no triangle in one colour, as each colour forms a cycle of length five. So $R(3) > 5$.
+    \item Colour each edge red or blue by tossing a fair coin. The $\binom{k}{2}$ edges between $k$ given vertices all get the same colour with probability $2 \cdot 2^{-\binom{k}{2}}$. The probability that this happens for some $k$ vertices is at most $\binom{n}{k} 2^{1 - \binom{k}{2}} < 1$. So there is a colouring where it doesn't happen, and $R(k) > n$.
+    \item Let $n = \floor{2^{k/2}}$. Then
+    \[
+      \binom{n}{k} 2^{1 - \binom{k}{2}}
+        \le \frac{n^k}{k!} \, 2^{1 - k(k-1)/2}
+        \le \frac{2^{k^2/2} \cdot 2^{1 - k^2/2 + k/2}}{k!}
+        = \frac{2^{1 + k/2}}{k!}.
+    \]
+    For $k = 3$ this is $\sqrt{32} / 6 < 1$. When $k$ grows by one, the numerator grows by the factor $\sqrt{2}$ and the denominator by $k + 1 > \sqrt{2}$, so it stays below $1$. By (b), $R(k) > n$. As $R(k)$ is an integer, $R(k) \ge n + 1 > 2^{k/2}$. \qedhere
+  \end{enumerate}
+\end{solution}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \foreach \i in {0, ..., 4} \coordinate (p\i) at ({90 + 72*\i}:1.5);
+    \draw[red!75!black, thick] (p0) -- (p1) -- (p2) -- (p3) -- (p4) -- cycle;
+    \draw[blue!70!black, thick, dashed] (p0) -- (p2) -- (p4) -- (p1) -- (p3) -- cycle;
+    \foreach \i in {0, ..., 4} \fill (p\i) circle (2pt);
+  \end{tikzpicture}
+  \caption{Five vertices without a triangle in one colour}
+  \label{fig:k5}
+\end{figure}
+
+\end{document}

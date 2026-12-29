@@ -116,7 +116,7 @@ which git ignores automatically.
 With [just](https://just.systems):
 
     just try              # build, and open a copy of the sample `momentum`; run its script with F5
-    just try algebra      # a course of homework, with a tour in its README; `just samples` lists the others
+    just try algebra      # a course of homework, with a tour in its README; so are `combinatorics` and `stochastic`
     just fresh thesis     # the same, starting over
     just open ~/thesis    # a folder of your own
     just test             # the quick tests

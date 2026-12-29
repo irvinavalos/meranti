@@ -1,0 +1,112 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{2}{The long run}
+
+A distribution $\pi$ on the states is \emph{stationary} for $P$ if $\pi P = \pi$, that is, $\sum_i \pi(i) P(i, j) = \pi(j)$ for all $j$.
+
+\begin{problem}
+  Look at the chain in \cref{fig:classes}.
+  \begin{enumerate}
+    \item Find its communicating classes and their periods. Which are recurrent?
+    \item Find all stationary distributions.
+    \item The chain starts in $1$. Does $\P(X_n = 3)$ converge? Does $\P(X_n = 4)$?
+  \end{enumerate}
+\end{problem}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[chain]
+    \node[state] (1) at (0, 0) {$1$};
+    \node[state] (2) at (-2.5, 0) {$2$};
+    \node[state] (3) at (-5, 0) {$3$};
+    \node[state] (4) at (2.5, 0) {$4$};
+    \node[state] (5) at (5, 0) {$5$};
+    \draw (1) to[loop above] node {$1/2$} (1);
+    \draw (1) to node {$1/4$} (2);
+    \draw (1) to node {$1/4$} (4);
+    \draw (2) to[bend left] node {$1$} (3);
+    \draw (3) to[bend left] node {$1/2$} (2);
+    \draw (3) to[loop left] node {$1/2$} (3);
+    \draw (4) to[bend left] node {$1$} (5);
+    \draw (5) to[bend left] node {$1$} (4);
+  \end{tikzpicture}
+  \caption{A chain with five states}
+  \label{fig:classes}
+\end{figure}
+
+\begin{solution}
+  \begin{enumerate}
+    \item The classes are $\{1\}$, $\{2, 3\}$ and $\{4, 5\}$. State $1$ is left for good with probability $\frac{1}{2}$ at each step, so it is transient. The other two are finite and can't be left, so they are recurrent. As $1$ and $3$ can stay where they are, the first two classes have period $1$. The last has period $2$.
+    \item A stationary distribution is $0$ on the transient state $1$. On $\{2, 3\}$, $\pi(2) = \frac{1}{2} \pi(3)$, so $\pi$ is a multiple of $\alpha = (0, \frac{1}{3}, \frac{2}{3}, 0, 0)$ there. On $\{4, 5\}$, $\pi(4) = \pi(5)$, so it is a multiple of $\beta = (0, 0, 0, \frac{1}{2}, \frac{1}{2})$. So the stationary distributions are $t \alpha + (1 - t) \beta$ with $0 \le t \le 1$.
+    \item From $1$, the chain is as likely to end up in $\{2, 3\}$ as in $\{4, 5\}$. The class $\{2, 3\}$ has period $1$, so the distribution converges there, and $\P(X_n = 3) \to \frac{1}{2} \cdot \frac{2}{3} = \frac{1}{3}$.
+
+    The chain goes from $1$ to $4$ with step $k \ge 1$ with probability $(\frac{1}{2})^{k-1} \cdot \frac{1}{4}$. After that, it is in $4$ at time $n \ge k$ exactly if $n - k$ is even. So for odd $n$ only odd $k$ count, and for even $n$ only even $k$:
+    \[
+      \P(X_n = 4) \to \tfrac{1}{4} \left( 1 + \tfrac{1}{4} + \tfrac{1}{16} + \cdots \right) = \tfrac{1}{3}
+      \text{ for odd } n, \qquad
+      \P(X_n = 4) \to \tfrac{1}{2} \cdot \tfrac{1}{3} = \tfrac{1}{6}
+      \text{ for even } n.
+    \]
+    So this doesn't converge. \qedhere
+  \end{enumerate}
+\end{solution}
+
+\begin{problem} \label{prob:balance}
+  \begin{enumerate}
+    \item Let a distribution $\pi$ satisfy $\pi(i) P(i, j) = \pi(j) P(j, i)$ for all $i, j$. Show that it is stationary.
+    \item A box with $N \ge 1$ balls has two halves. In each step, one ball is chosen at random and moved to the other half. Let $X_n$ be the number of balls on the left. Find a stationary distribution.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+  \begin{enumerate}
+    \item Sum over $i$: $\sum_i \pi(i) P(i, j) = \pi(j) \sum_i P(j, i) = \pi(j)$.
+    \item With $i$ balls on the left, $P(i, i - 1) = i/N$ and $P(i, i + 1) = (N - i)/N$. We try the distribution where each ball is on either side with probability $\frac{1}{2}$, independently of the others, so $\pi(i) = \binom{N}{i} 2^{-N}$. For $0 \le i < N$,
+    \[
+      \binom{N}{i} \frac{N - i}{N} = \binom{N - 1}{i} = \binom{N}{i + 1} \frac{i + 1}{N}.
+    \]
+    So $\pi(i) P(i, i + 1) = \pi(i + 1) P(i + 1, i)$. All other pairs $i \ne j$ have $P(i, j) = P(j, i) = 0$, and (a) applies. \Cref{fig:urn} compares $\pi$ with an experiment. \qedhere
+  \end{enumerate}
+\end{solution}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.7\linewidth, height=5.2cm,
+      ybar, area legend, bar width=7pt, axis lines=left, enlarge x limits=0.06,
+      xlabel={Balls on the left}, ylabel={Share of the time}, xtick={0, ..., 10}, ymin=0, ymax=0.28,
+      yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+      legend pos=north east, legend style={draw=none, fill=none},
+    ]
+      \addplot[fill=teal!60, draw=none] table[col sep=comma, x=left, y=expected] {data/urn.csv};
+      \addplot[fill=orange!70, draw=none] table[col sep=comma, x=left, y=simulated] {data/urn.csv};
+      \legend{$\pi$, simulated}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Ten balls: the stationary distribution, and the first $100\,000$ steps of a simulation}
+  \label{fig:urn}
+\end{figure}
+
+\begin{problem}
+  A random walk on a finite connected graph with at least one edge goes to a random neighbour in each step. Show that $\pi(v) = \deg(v) / 2m$ is stationary, where $m$ is the number of edges. A knight moves at random on an empty chessboard, starting in a corner. How many moves does it take on average until it is back?
+\end{problem}
+\begin{solution}
+  The degrees add up to $2m$, so $\pi$ is a distribution. If $v$ and $w$ are neighbours, $\pi(v) P(v, w) = \frac{\deg(v)}{2m} \cdot \frac{1}{\deg(v)} = \frac{1}{2m}$, which is also $\pi(w) P(w, v)$. If they aren't, both are $0$. So $\pi$ is stationary by \cref{prob:balance}.
+
+  The graph of the knight's moves is connected, so the average time to return to $v$ is $1 / \pi(v) = 2m / \deg(v)$. To find $m$, look at the $2 \times 3$ rectangles on the board, standing or lying. There are $2 \cdot 7 \cdot 6 = 84$ of them. Each contains two moves, between opposite corners, and each move lies in exactly one rectangle. So $m = 168$. A corner has degree $2$, so the average is $336 / 2 = 168$ moves.
+\end{solution}
+
+\begin{problem}
+  Show that every Markov chain with finitely many states has a stationary distribution.
+\end{problem}
+\begin{solution}
+  Start with any distribution $\nu$, and let $\mu_n = \frac{1}{n} \sum_{k = 0}^{n - 1} \nu P^k$ be the average of the first $n$ distributions. It is again a distribution, and
+  \[
+    \mu_n P - \mu_n = \frac{1}{n} \left( \nu P^n - \nu \right) \to 0,
+  \]
+  since the entries of $\nu P^n - \nu$ lie between $-1$ and $1$. The distributions on a finite set form a closed and bounded subset of $\mathbb{R}^d$, so a subsequence of $\mu_n$ converges to a distribution $\pi$. Multiplying by $P$ is continuous, so $\pi P - \pi = 0$.
+\end{solution}
+
+\end{document}

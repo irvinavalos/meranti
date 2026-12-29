@@ -642,16 +642,18 @@ mod tests {
     #[test]
     #[ignore]
     fn every_sheet_compiles_with_both_engines() {
-        let (_d, root) = sample("algebra");
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
-        let sheets = project::documents(&root, &project::list_dir(&root, ""));
-        assert_eq!(sheets.len(), 6);
-        for engine in [EngineKind::Tectonic, EngineKind::Texlive] {
-            store_settings(&root, &Settings { engine, ..Default::default() }).unwrap();
-            for sheet in &sheets {
-                let r = build(&root, Some(sheet.path.clone()), &tools, &AtomicBool::new(false), false).unwrap();
-                let bad: Vec<_> = r.diagnostics.iter().filter(|d| d.severity != Severity::Info).collect();
-                assert!(r.pdf.is_some() && bad.is_empty(), "{engine:?} {}: {bad:?}", sheet.path);
+        for course in ["algebra", "combinatorics", "stochastic"] {
+            let (_d, root) = sample(course);
+            let sheets = project::documents(&root, &project::list_dir(&root, ""));
+            assert_eq!(sheets.len(), 6, "{course}");
+            for engine in [EngineKind::Tectonic, EngineKind::Texlive] {
+                store_settings(&root, &Settings { engine, ..Default::default() }).unwrap();
+                for sheet in &sheets {
+                    let r = build(&root, Some(sheet.path.clone()), &tools, &AtomicBool::new(false), false).unwrap();
+                    let bad: Vec<_> = r.diagnostics.iter().filter(|d| d.severity != Severity::Info).collect();
+                    assert!(r.pdf.is_some() && bad.is_empty(), "{engine:?} {course}/{}: {bad:?}", sheet.path);
+                }
             }
         }
     }

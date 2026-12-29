@@ -1,0 +1,106 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{3}{Generating functions}
+
+\begin{problem}
+  Let $a_0 = 0$, $a_1 = 1$ and $a_n = 5a_{n-1} - 6a_{n-2}$ for $n \ge 2$. Find a formula for $a_n$.
+\end{problem}
+\begin{solution}
+  Let $A(x) = \sum_{n \ge 0} a_n x^n$. In $(1 - 5x + 6x^2) A(x)$ the coefficient of $x^n$ is $a_n - 5a_{n-1} + 6a_{n-2} = 0$ for $n \ge 2$. For $n = 0$ it is $a_0 = 0$, and for $n = 1$ it is $a_1 - 5a_0 = 1$. So
+  \[
+    A(x) = \frac{x}{1 - 5x + 6x^2} = \frac{x}{(1 - 2x)(1 - 3x)} = \frac{1}{1 - 3x} - \frac{1}{1 - 2x}
+         = \sum_{n \ge 0} (3^n - 2^n) x^n,
+  \]
+  and $a_n = 3^n - 2^n$.
+\end{solution}
+
+\begin{problem}
+  Let $t_n$ be the number of ways to cover a row of $n$ cells with squares (one cell) and dominoes (two cells), with $t_0 = 1$. Find the generating function of $t_n$, and conclude that
+  \[
+    t_n = \sum_{0 \le k \le n/2} \binom{n - k}{k}.
+  \]
+  What does $k$ count?
+\end{problem}
+\begin{solution}
+  A covering with exactly $m$ pieces is a sequence of $m$ choices, each of one cell or of two. So these coverings have the generating function $(x + x^2)^m$, and in total
+  \[
+    T(x) = \sum_{m \ge 0} (x + x^2)^m = \frac{1}{1 - x - x^2}.
+  \]
+  By the binomial theorem, $(x + x^2)^m = x^m (1 + x)^m = \sum_{k=0}^{m} \binom{m}{k} x^{m + k}$. The coefficient of $x^n$ collects the terms with $m = n - k$ and $k \le m$, which gives the formula. Here $k$ is the number of factors from which $x^2$ was taken, so it counts the dominoes.
+
+  \Cref{fig:tiles} shows the case $n = 4$, where $t_4 = \binom{4}{0} + \binom{3}{1} + \binom{2}{2} = 5$.
+\end{solution}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[scale=0.5]
+    \newcommand{\cell}[1]{\draw[fill=teal!15] (#1, 0) rectangle ++(1, 0.8);}
+    \newcommand{\domino}[1]{\draw[fill=orange!30] (#1, 0) rectangle ++(2, 0.8);}
+    \cell{0} \cell{1} \cell{2} \cell{3}
+    \domino{5} \cell{7} \cell{8}
+    \cell{10} \domino{11} \cell{13}
+    \cell{15} \cell{16} \domino{17}
+    \domino{20} \domino{22}
+  \end{tikzpicture}
+  \caption{The five ways to cover four cells}
+  \label{fig:tiles}
+\end{figure}
+
+\begin{problem}
+  A \emph{partition} of $n$ writes it as a sum of positive integers, whose order doesn't matter. Show that $n$ has as many partitions into odd parts as into parts that are all different.
+\end{problem}
+\begin{solution}
+  In a partition into different parts, each $i \ge 1$ is used once or not at all. In one into odd parts, each odd $i$ is used any number of times. So the generating functions are
+  \[
+    D(x) = \prod_{i \ge 1} (1 + x^i)
+    \qquad \text{and} \qquad
+    O(x) = \prod_{i \text{ odd}} (1 + x^i + x^{2i} + \cdots) = \prod_{i \text{ odd}} \frac{1}{1 - x^i}.
+  \]
+  Now $1 + x^i = (1 - x^{2i}) / (1 - x^i)$, so
+  \[
+    D(x) = \frac{\prod_{i \ge 1} (1 - x^{2i})}{\prod_{i \ge 1} (1 - x^i)} = O(x),
+  \]
+  because the numerator cancels exactly the factors with even $i$ below. These infinite products make sense, since only finitely many factors affect the coefficient of any given $x^n$. \Cref{tab:partitions} has the first numbers.
+\end{solution}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Partitions of $n$, listed and counted by \texttt{scripts/count.py}}
+  \label{tab:partitions}
+  \pgfplotstabletypeset[
+    columns/n/.style={column name=$n$},
+    columns/all/.style={column name=All},
+    columns/odd/.style={column name=Odd parts},
+    columns/different/.style={column name=Different parts},
+  ]{data/partitions.csv}
+\end{table}
+
+\begin{problem}
+  Let $B_n$ be the number of ways to divide $[n]$ into nonempty blocks, with $B_0 = 1$. Show:
+  \begin{enumerate}
+    \item $\displaystyle B_{n+1} = \sum_{k = 0}^{n} \binom{n}{k} B_k$ for $n \ge 0$.
+    \item $\displaystyle \sum_{n \ge 0} B_n \frac{x^n}{n!} = e^{e^x - 1}$.
+    \item $\displaystyle B_n = \frac{1}{e} \sum_{k \ge 0} \frac{k^n}{k!}$, where $0^0 = 1$.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+  \begin{enumerate}
+    \item Let $k$ be the number of elements of $[n+1]$ that aren't in the block of $n + 1$. There are $\binom{n}{k}$ ways to choose them, and $B_k$ ways to divide them into blocks.
+    \item Call the series $B(x)$. Differentiating it moves the coefficients by one place, so (a) says
+    \[
+      B'(x) = \sum_{n \ge 0} B_{n+1} \frac{x^n}{n!}
+            = \sum_{n \ge 0} \sum_{k = 0}^{n} \frac{B_k x^k}{k!} \cdot \frac{x^{n-k}}{(n-k)!}
+            = B(x) \, e^x.
+    \]
+    This and $B(0) = 1$ determine all coefficients one after the other. The series $e^{e^x - 1}$ satisfies both, so it is $B(x)$.
+    \item For every real $x$,
+    \[
+      e^{e^x} = \sum_{k \ge 0} \frac{e^{kx}}{k!} = \sum_{k \ge 0} \sum_{n \ge 0} \frac{k^n x^n}{k! \, n!}.
+    \]
+    The double sum converges absolutely, so it can be sorted by powers of $x$. The coefficient of $x^n / n!$ is $\sum_k k^n / k!$, and by (b) it is also $e B_n$. \qedhere
+  \end{enumerate}
+\end{solution}
+
+\end{document}

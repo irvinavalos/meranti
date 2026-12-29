@@ -1,0 +1,40 @@
+% What all sheets share. Each begins with \documentclass and \input{preamble}.
+\usepackage[margin=2.7cm]{geometry}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[tableposition=top]{caption}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise, noabbrev]{cleveref}
+
+\pgfplotsset{compat=1.17}
+\pgfplotstableset{
+  col sep=comma,
+  every head row/.style={before row=\toprule, after row=\midrule},
+  every last row/.style={after row=\bottomrule},
+}
+\setlist[enumerate, 1]{label=(\alph*)}
+
+% Problem 3.2 is the second one of sheet 3.
+\newcounter{sheet}
+\theoremstyle{definition}
+\newtheorem{problem}{Problem}[sheet]
+\theoremstyle{plain}
+\newtheorem{lemma}[problem]{Lemma}
+\newenvironment{solution}{\begin{proof}[Solution]}{\end{proof}}
+
+\newcommand{\sheet}[2]{%
+  \setcounter{sheet}{#1}%
+  \begin{center}
+    \textsc{Combinatorics} \\[4pt]
+    {\Large Sheet #1: #2}
+  \end{center}
+  \medskip
+}
+
+\newcommand{\abs}[1]{\lvert #1 \rvert}
+\newcommand{\floor}[1]{\lfloor #1 \rfloor}

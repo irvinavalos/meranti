@@ -1,0 +1,116 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{4}{Catalan numbers}
+
+A \emph{Dyck path} of length $2n$ starts at height $0$, takes $2n$ steps up or down by one, ends at height $0$ and never goes below it. Let $C_n$ be the number of these paths, so $C_0 = 1$.
+
+\begin{problem} \label{prob:reflection}
+  Show that $\displaystyle C_n = \binom{2n}{n} - \binom{2n}{n - 1} = \frac{1}{n+1} \binom{2n}{n}$ for $n \ge 1$.
+\end{problem}
+\begin{solution}
+  There are $\binom{2n}{n}$ paths from $0$ to $0$ with $2n$ steps, as half of the steps go up. We count the bad ones, which reach height $-1$.
+
+  Take a bad path and reflect everything after its first visit to $-1$ in the line at height $-1$, as in \cref{fig:reflection}. As $0$ is reflected to $-2$, the new path ends at $-2$. Conversely, a path from $0$ to $-2$ must visit $-1$, and reflecting what comes after the first visit undoes the first reflection. So there are as many bad paths as paths from $0$ to $-2$. These have $n - 1$ steps up and $n + 1$ down, so there are $\binom{2n}{n-1}$.
+
+  For the last step, $\binom{2n}{n-1} = \frac{n}{n+1} \binom{2n}{n}$.
+\end{solution}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[scale=0.8]
+    \draw[gray!40] (0, -2) grid (8, 1);
+    \draw (0, 0) -- (8.4, 0) node[right] {$0$};
+    \draw[dashed] (0, -1) -- (8.4, -1) node[right] {$-1$};
+    \draw[orange, very thick, densely dotted] (3, -1) -- (4, 0) -- (5, -1) -- (6, -2) -- (7, -1) -- (8, -2);
+    \draw[teal, very thick] (0, 0) -- (1, 1) -- (2, 0) -- (3, -1) -- (4, -2) -- (5, -1) -- (6, 0) -- (7, -1) -- (8, 0);
+    \fill (3, -1) circle (3pt);
+  \end{tikzpicture}
+  \caption{A bad path (solid), and its reflection from the first visit to $-1$ on (dotted)}
+  \label{fig:reflection}
+\end{figure}
+
+\begin{problem} \label{prob:recurrence}
+  Show that $\displaystyle C_{n+1} = \sum_{i = 0}^{n} C_i C_{n-i}$ for $n \ge 0$, and that $C(x) = \sum_{n \ge 0} C_n x^n$ satisfies
+  \[
+    C(x) = 1 + x \, C(x)^2, \qquad C(x) = \frac{1 - \sqrt{1 - 4x}}{2x}.
+  \]
+\end{problem}
+\begin{solution}
+  A Dyck path of length $2n + 2$ returns to $0$ for the first time after some $2i + 2$ steps, with $0 \le i \le n$. Until then it goes up, follows a path that stays at height $1$ or above, and goes down. That middle part is a Dyck path of length $2i$, moved up by one. What comes after the return is any Dyck path of length $2(n - i)$. This gives the sum.
+
+  The sum is the coefficient of $x^n$ in $C(x)^2$, so $C(x) = C_0 + x \, C(x)^2$. Multiplying by $4x$ and completing the square,
+  \[
+    \bigl( 1 - 2x \, C(x) \bigr)^2 = 1 - 4x \, C(x) + 4x^2 C(x)^2 = 1 - 4x.
+  \]
+  So $1 - 2x \, C(x)$ is one of the two power series whose square is $1 - 4x$. Its constant term is $1$, so it is $\sqrt{1 - 4x}$ and not $-\sqrt{1 - 4x}$.
+\end{solution}
+
+\begin{problem}
+  Show that a convex polygon with $n + 2$ corners can be cut into triangles by diagonals that don't cross in $C_n$ ways, for $n \ge 1$. (\Cref{fig:pentagons} shows $n = 3$.)
+\end{problem}
+\begin{solution}
+  Let $T_n$ be the number of ways, and let $T_0 = 1$ for the ``polygon'' with two corners, where there is nothing to cut. It is enough to show that $T_n$ satisfies the recurrence of \cref{prob:recurrence}.
+
+  Let the polygon have the $n + 3$ corners $0, 1, \dots, n + 2$, in this order. In every triangulation, the side between $0$ and $n + 2$ belongs to exactly one triangle. Its third corner is $i + 1$ for some $0 \le i \le n$. On one side of this triangle remains the polygon with the $i + 2$ corners $0, \dots, i + 1$, and on the other the one with the $n - i + 2$ corners $i + 1, \dots, n + 2$. They can be cut independently, in $T_i$ and $T_{n-i}$ ways. So $T_{n+1} = \sum_{i=0}^{n} T_i T_{n-i}$.
+\end{solution}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[scale=0.85]
+    \foreach \from in {0, ..., 4} {
+      \begin{scope}[xshift=\from*2.6cm]
+        \draw[teal, thick] ({90 + 72*(\from + 2)}:1) -- ({90 + 72*\from}:1) -- ({90 + 72*(\from + 3)}:1);
+        \draw[thick] (90:1) -- (162:1) -- (234:1) -- (306:1) -- (18:1) -- cycle;
+      \end{scope}
+    }
+  \end{tikzpicture}
+  \caption{The $C_3 = 5$ ways to cut a pentagon}
+  \label{fig:pentagons}
+\end{figure}
+
+\begin{problem}
+  Show that $C_n$ is odd exactly if $n = 2^k - 1$ for some $k \ge 0$.
+\end{problem}
+\begin{solution}
+  In the sum $C_{n+1} = \sum_{i=0}^{n} C_i C_{n-i}$, the terms for $i$ and $n - i$ are equal. If $n$ is odd, all terms come in such pairs, so $C_{n+1}$ is even. If $n = 2m$, only the term with $i = m$ is left over, so $C_{2m+1} \equiv C_m^2 \equiv C_m \pmod 2$.
+
+  So for $N \ge 1$, $C_N$ is odd exactly if $N$ is odd and $C_{(N-1)/2}$ is odd. We use strong induction on $N$. For $N = 0 = 2^0 - 1$, $C_0 = 1$ is odd. If $N \ge 1$ is even, then $C_N$ is even, and $N$ is not of the form $2^k - 1$. If $N$ is odd, then by the claim for $(N-1)/2$, $C_N$ is odd exactly if $(N - 1)/2 = 2^k - 1$ for some $k \ge 0$, that is, if $N = 2^{k+1} - 1$.
+\end{solution}
+
+\begin{problem}
+  Show that $C_{n+1} / C_n = 4 - \frac{6}{n + 2}$ for $n \ge 0$, and conclude that $C_n \le 4^n$ and $\sqrt[n]{C_n} \to 4$ as $n \to \infty$.
+\end{problem}
+\begin{solution}
+  The formula $C_n = \frac{1}{n+1} \binom{2n}{n}$ of \cref{prob:reflection} is also right for $n = 0$. So
+  \[
+    \frac{C_{n+1}}{C_n}
+      = \frac{n + 1}{n + 2} \cdot \frac{(2n+2)! \; n!^2}{(n+1)!^2 \, (2n)!}
+      = \frac{n + 1}{n + 2} \cdot \frac{(2n + 2)(2n + 1)}{(n + 1)^2}
+      = \frac{2(2n + 1)}{n + 2} = 4 - \frac{6}{n + 2}.
+  \]
+  As every ratio is less than $4$ and $C_0 = 1$, we get $C_n \le 4^n$. The ratios converge to $4$, and if the ratios of a sequence of positive numbers converge, then its $n$-th roots converge to the same limit. \Cref{fig:growth} shows how slowly the ratios approach $4$.
+\end{solution}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.62\linewidth, height=5.2cm,
+      axis lines=left, enlargelimits=0.06,
+      xlabel={$n$}, ylabel={$C_{n+1} / C_n$}, ymin=1, ymax=4,
+      legend pos=south east, legend style={draw=none, fill=none},
+      domain=0:10, samples=60,
+    ]
+      \addplot[teal, thick] {4 - 6/(x + 2)};
+      \addplot[only marks, orange] table[col sep=comma, x=n, y=growth] {data/catalan.csv};
+      \addplot[gray, dashed, forget plot] {4};
+      \legend{$4 - 6/(n+2)$, counted}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{The formula, and the ratios from \texttt{scripts/count.py}, which walks along every path}
+  \label{fig:growth}
+\end{figure}
+
+\end{document}

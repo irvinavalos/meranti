@@ -1,0 +1,121 @@
+\documentclass[11pt]{article}
+\input{preamble}
+
+\begin{document}
+\sheet{1}{Markov chains}
+
+A chain has countably many states, and its transition matrix $P$ has the entries $P(i, j) = \P(X_{n+1} = j \mid X_n = i)$, the same for all $n$. In sums, terms with a condition of probability $0$ count as $0$.
+
+\begin{problem} \label{prob:two}
+  Let $0 < p, q < 1$. A chain moves between two states as in \cref{fig:two}. Compute $P^n$ and its limit as $n \to \infty$.
+\end{problem}
+\begin{solution}
+  Let $\lambda = 1 - p - q$, so $\abs{\lambda} < 1$, and let
+  \[
+    P = \begin{pmatrix} 1 - p & p \\ q & 1 - q \end{pmatrix}, \quad
+    \Pi = \frac{1}{p + q} \begin{pmatrix} q & p \\ q & p \end{pmatrix}, \quad
+    D = \frac{1}{p + q} \begin{pmatrix} p & -p \\ -q & q \end{pmatrix}.
+  \]
+  Then $\Pi + D = I$, and multiplying out shows $\Pi^2 = \Pi$. So $\Pi D = D \Pi = \Pi - \Pi^2 = 0$ and $D^2 = (I - \Pi) D = D$. Also $P = \Pi + \lambda D$. For example, the first entry is
+  \[
+    \frac{q + (1 - p - q) p}{p + q} = \frac{(p + q) - p (p + q)}{p + q} = 1 - p.
+  \]
+  In $(\Pi + \lambda D)^n$ all mixed products vanish, so $P^n = \Pi + \lambda^n D \to \Pi$. In the long run, the chain is in state $0$ with probability $q / (p + q)$ wherever it started.
+\end{solution}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[chain]
+    \node[state] (a) at (0, 0) {$0$};
+    \node[state] (b) at (3, 0) {$1$};
+    \draw (a) to[bend left] node {$p$} (b);
+    \draw (b) to[bend left] node {$q$} (a);
+    \draw (a) to[loop left] node {$1 - p$} (a);
+    \draw (b) to[loop right] node {$1 - q$} (b);
+  \end{tikzpicture}
+  \caption{A chain with two states}
+  \label{fig:two}
+\end{figure}
+
+\begin{problem}
+  Let $(X_n)_{n \ge 0}$ be a Markov chain with transition matrix $P$. Show that $\P(X_{m+n} = j \mid X_0 = i) = \sum_k P^m(i, k) P^n(k, j)$, where $P^n$ is the $n$-th power of $P$ and $m, n \ge 0$.
+\end{problem}
+\begin{solution}
+  The sum is the entry of $P^m P^n = P^{m+n}$ at $(i, j)$. So it is enough to show that $\P(X_n = j \mid X_0 = i) = P^n(i, j)$. This is clear for $n = 0$. If it holds for $n$, then we get it for $n + 1$ by summing over the state at time $n$ and using the Markov property:
+  \[
+    \begin{split}
+      \P(X_{n+1} = j \mid X_0 = i)
+        &= \sum_k \P(X_n = k \mid X_0 = i) \, \P(X_{n+1} = j \mid X_n = k) \\
+        &= \sum_k P^n(i, k) P(k, j) = P^{n+1}(i, j). \qedhere
+    \end{split}
+  \]
+\end{solution}
+
+\begin{problem}
+  Which of these are Markov chains? Give the transition probabilities if so.
+  \begin{enumerate}
+    \item $M_n$, the largest number in the first $n \ge 1$ rolls of a fair die.
+    \item $Y_n = Z_n + Z_{n+1}$ for $n \ge 0$, where $Z_0, Z_1, \dots$ are independent and each is $0$ or $1$ with probability $\frac{1}{2}$.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+  \begin{enumerate}
+    \item This is one. If the next roll is $W$, then $M_{n+1} = \max(M_n, W)$, and $W$ is independent of all earlier rolls. So only $M_n$ matters, and for $i, j \in \{1, \dots, 6\}$
+    \[
+      P(i, j) = \begin{cases}
+        i/6 & \text{if } j = i, \\
+        1/6 & \text{if } j > i, \\
+        0 & \text{if } j < i.
+      \end{cases}
+    \]
+    \item This is not one. If $Y_0 = 2$ and $Y_1 = 1$, then $Z_0 = Z_1 = 1$ and $Z_2 = 0$, so $Y_2 = 2$ is impossible. If $Y_0 = 0$ and $Y_1 = 1$, then $Z_2 = 1$, and $Y_2 = 2$ has probability $\frac{1}{2}$. So what comes next depends on more than the present. \qedhere
+  \end{enumerate}
+\end{solution}
+
+\begin{problem} \label{prob:patterns}
+  A fair coin is tossed again and again. How many tosses does it take on average until two heads in a row (HH) appear? And until a head is followed by a tail (HT)?
+\end{problem}
+\begin{solution}
+  Both averages are finite: each pair of tosses $1$--$2$, $3$--$4$, \dots\ is the pattern with probability $\frac{1}{4}$, independently of the others, so on average it takes at most $4$ pairs.
+
+  \emph{HH.} Let $a$ be the average number of tosses still needed if the last one was no head, as at the beginning, and $b$ if it was a head (\cref{fig:heads}). Looking at the next toss,
+  \[
+    a = 1 + \tfrac{1}{2} b + \tfrac{1}{2} a, \qquad b = 1 + \tfrac{1}{2} \cdot 0 + \tfrac{1}{2} a.
+  \]
+  The first says $a = 2 + b$. With the second, $a = 3 + \frac{1}{2} a$, so $a = 6$.
+
+  \emph{HT.} Now, after a head, another head changes nothing and a tail ends it:
+  \[
+    a = 1 + \tfrac{1}{2} b + \tfrac{1}{2} a, \qquad b = 1 + \tfrac{1}{2} b + \tfrac{1}{2} \cdot 0.
+  \]
+  So $b = 2$ and $a = 2 + b = 4$. A wrong toss costs less here: after HH the first half of HT is still there, but after HT nothing of HH is. By exchanging heads and tails, TT takes $6$ tosses and TH takes $4$. \Cref{tab:tosses} compares this with an experiment.
+\end{solution}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[chain]
+    \node[state] (s) at (0, 0) {};
+    \node[state] (h) at (3, 0) {H};
+    \node[state, double] (hh) at (6, 0) {HH};
+    \draw (s) to[bend left] node {$1/2$} (h);
+    \draw (h) to[bend left] node {$1/2$} (s);
+    \draw (h) to node {$1/2$} (hh);
+    \draw (s) to[loop left] node {$1/2$} (s);
+    \draw (hh) to[loop right] node {$1$} (hh);
+  \end{tikzpicture}
+  \caption{Waiting for two heads}
+  \label{fig:heads}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Average number of tosses, from \texttt{scripts/simulate.py}}
+  \label{tab:tosses}
+  \pgfplotstabletypeset[
+    columns/pattern/.style={string type, column name=Pattern},
+    columns/expected/.style={column name=Expected},
+    columns/simulated/.style={column name=Simulated, fixed, fixed zerofill, precision=2},
+  ]{data/tosses.csv}
+\end{table}
+
+\end{document}
