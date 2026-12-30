@@ -503,6 +503,8 @@ dialog.wide { width: min(760px, calc(100vw - 40px)); }
 .swatch i { height: 4px; border-radius: 2px; }
 .dialog .actions.end { justify-content: flex-end; padding: 16px 0 0; }
 .dialog .actions { display: flex; gap: 8px; padding: 4px 0 8px; }
+/* In reach however long the form is. The body's padding is below it. */
+.new-project .actions.end { position: sticky; bottom: -20px; padding: 12px 0 20px; margin-bottom: -20px; background: var(--bg); }
 .words { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-height: 120px; overflow: auto; }
 .words li { display: flex; align-items: center; padding-left: 8px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--r-s); -webkit-user-select: text; user-select: text; }
 .words button.tool { width: 20px; height: 20px; }
