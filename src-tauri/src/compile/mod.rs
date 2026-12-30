@@ -59,6 +59,8 @@ pub struct CompileResult {
     pub offer_packages: bool,
     /// False if a quick build changed numbering that this PDF doesn't show yet.
     pub settled: bool,
+    /// Nothing is wrong, but there is no text yet and so no page.
+    pub empty: bool,
 }
 
 /// One build at a time; starting a build cancels the previous one.
@@ -124,6 +126,17 @@ fn beyond_tectonic(stderr: &str) -> Option<&'static str> {
 /// Whether Tectonic had nothing cached and no connection either.
 fn no_bundle(stderr: &str) -> bool {
     stderr.contains("this bundle isn't cached") || stderr.contains("couldn't get it from the internet")
+}
+
+/// Whether there is no PDF only because the document has no text, as when it is new.
+/// Takes out what the engine says about that, which reads like a fault.
+fn no_text_yet(tex_log: &str, diagnostics: &mut Vec<Diagnostic>) -> bool {
+    let of_that = |d: &Diagnostic| d.message.contains(".xdv\"") && (d.message.starts_with("cannot open") || d.message.starts_with("did not produce"));
+    if !tex_log.contains("No pages of output.") || diagnostics.iter().any(|d| d.severity == Severity::Error && !of_that(d)) {
+        return false;
+    }
+    diagnostics.retain(|d| !of_that(d));
+    true
 }
 
 struct Tectonic;
@@ -468,6 +481,7 @@ fn build(root: &Path, main: Option<String>, tools: &Path, cancel: &AtomicBool, q
             hint: None,
             offer_packages: false,
             settled: true,
+            empty: false,
         });
     };
 
@@ -500,13 +514,14 @@ fn build(root: &Path, main: Option<String>, tools: &Path, cancel: &AtomicBool, q
     let pdf_path = out.join(format!("{stem}.pdf"));
     let has_pdf = modified(&pdf_path)
         .is_some_and(|t| success || t + Duration::from_secs(1) >= started_at);
+    let empty = !has_pdf && no_text_yet(&tex_log, &mut diagnostics);
     let mut hint = engine.hint(&output, &tex_log).map(String::from);
     // Tectonic says the same about a package that doesn't exist and one it can't reach.
     let offer_packages = settings.engine == EngineKind::Tectonic && hint.is_some();
     if settings.engine == EngineKind::Tectonic {
         hint = hint.or_else(|| beyond_tectonic(&output).map(String::from));
     }
-    if hint.is_none() && !has_pdf && !diagnostics.iter().any(|d| d.severity == Severity::Error) {
+    if hint.is_none() && !has_pdf && !empty && !diagnostics.iter().any(|d| d.severity == Severity::Error) {
         hint = Some("Compiling failed without naming a line. The full log has the details.".into());
     }
     Ok(CompileResult {
@@ -521,6 +536,7 @@ fn build(root: &Path, main: Option<String>, tools: &Path, cancel: &AtomicBool, q
         hint,
         offer_packages,
         settled,
+        empty,
     })
 }
 
@@ -619,6 +635,26 @@ mod tests {
         store_settings(&root, &Settings { engine, ..Default::default() }).unwrap();
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
         build(&root, None, &tools, &AtomicBool::new(false), false).unwrap()
+    }
+
+    #[test]
+    #[ignore]
+    fn a_document_without_text_is_not_a_fault() {
+        let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        for engine in [EngineKind::Tectonic, EngineKind::Texlive] {
+            store_settings(&root, &Settings { engine, ..Default::default() }).unwrap();
+            let mut result = |text: &str| {
+                fs::write(root.join("main.tex"), text).unwrap();
+                build(&root, None, &tools, &AtomicBool::new(false), false).unwrap()
+            };
+            let r = result(include_str!("../../templates/blank.tex"));
+            assert!(r.empty && r.pdf.is_none() && r.hint.is_none() && r.diagnostics.is_empty(), "{engine:?} {:?} {:?}", r.hint, r.diagnostics);
+            // A mistake counts, also without a page.
+            let r = result("\\documentclass{article}\n\\begin{document}\n\\nosuchthing\n\\end{document}\n");
+            assert!(!r.empty && r.diagnostics.iter().any(|d| d.severity == Severity::Error), "{engine:?} {:?}", r.diagnostics);
+        }
     }
 
     // The engine tests need the real tools (and, the first time, a network):

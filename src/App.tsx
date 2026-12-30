@@ -773,7 +773,7 @@ export default function App() {
     if (!ready && !(await saveAll())) return;
     const r = ready ?? (await compile());
     if (!r || projectRef.current?.root !== root) return;
-    if (!r.pdf) return setMessage("There is no PDF to save, as compiling failed. The problems below say why.");
+    if (!r.pdf) return setMessage(r.empty ? "There is no PDF to save yet, as the document has no text." : "There is no PDF to save, as compiling failed. The problems below say why.");
     const doubt = doubts(r);
     if (doubt && !(await ask(`${doubt} Save it anyway?`, { title: "Save the PDF", kind: "warning", okLabel: "Save anyway", cancelLabel: "Cancel" }))) return toggleProblems(true);
     try {
@@ -1635,7 +1635,7 @@ export default function App() {
   const scriptRuns = !!script && !script.result && !script.error;
   const merging = !!diff && !diff.commit && !!git.status?.files.find((f) => f.path === diff.path)?.conflict;
   /** The PDF doesn't show the text as it is now. */
-  const behind = dirty.size > 0 || unbuilt || (!!result && (!result.pdf || !result.settled));
+  const behind = dirty.size > 0 || unbuilt || (!!result && ((!result.pdf && !result.empty) || !result.settled));
   // Three texts side by side need the room.
   const showPdf = pdfShown && !merging && !!project;
   const room = windowWidth - EDGE;
@@ -1979,6 +1979,7 @@ export default function App() {
           data={pdf?.data ?? null}
           path={pdf?.path ?? null}
           name={documents.length > 1 && main ? main : null}
+          hint={result?.empty ? "The document has no text yet. Write something and compile it to see it here." : "Your PDF appears here after compiling."}
           hidden={!showPdf}
           spot={spot}
           find={findInPdf}
@@ -2032,13 +2033,13 @@ export default function App() {
               result && (
                 <button
                   aria-expanded={showProblems}
-                  aria-label={`${result.pdf ? "" : "No PDF made: "}${count(errors, "error")}, ${count(warnings, "warning")}`}
+                  aria-label={`${result.pdf ? "" : result.empty ? "No text yet: " : "No PDF made: "}${count(errors, "error")}, ${count(warnings, "warning")}`}
                   title="Show or hide the problems"
                   onClick={() => toggleProblems(!showProblems)}
                 >
                   <span className={errors ? "error" : ""}><Icon name="error" size={13} /> {errors}</span>
                   <span className={warnings ? "warning" : ""}><Icon name="warning" size={13} /> {warnings}</span>
-                  {result.pdf ? `${(result.millis / 1000).toFixed(1)} s` : "No PDF made"}
+                  {result.pdf ? `${(result.millis / 1000).toFixed(1)} s` : result.empty ? "No text yet" : "No PDF made"}
                 </button>
               )
             )}

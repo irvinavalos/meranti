@@ -49,7 +49,7 @@ export function ProblemsPanel({ result, onJump, onClose, onSettings, onDownloadP
               {d.severity === "error" && explain(d.message) && <p className="why">{explain(d.message)}</p>}
             </li>
           ))}
-          {!result.hint && result.diagnostics.length === 0 && <li className="hint">No problems found.</li>}
+          {!result.hint && result.diagnostics.length === 0 && <li className="hint">{result.empty ? "No problems. The document has no text yet." : "No problems found."}</li>}
         </ul>
       )}
     </section>

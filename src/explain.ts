@@ -25,7 +25,6 @@ const KNOWN: [RegExp, (...found: string[]) => string | null][] = [
   [/^Double (superscript|subscript)/, (what) => (what === "superscript" ? "There are two ^ in a row. Use braces to say what belongs together, as in x^{a^b}." : "There are two _ in a row. Use braces to say what belongs together, as in x_{a_b}.")],
   [/^(?:LaTeX Error: |Package amsmath Error: )?\\(\S+) allowed only in math mode/, (name) => `\\${name} only works in a formula. Put it between dollar signs.`],
   [/(?:Could not read table file|LaTeX Error: File) [`'](.+?)'/, (file) => (/\.(?:sty|cls)$/.test(file) ? null : `There is no ${file}, seen from the folder of the document. If a script makes it, run that first.`)],
-  [/^cannot open ".*\.xdv"/, () => "No page was made. The document may have no text yet."],
 ];
 
 /** What an error means and what to do, or null if there is nothing useful to add. */

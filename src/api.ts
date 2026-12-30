@@ -49,6 +49,8 @@ export interface CompileResult {
   hint: string | null;
   /** Whether having downloaded common packages might have helped. */
   offerPackages: boolean;
+  /** There is no page only because the document has no text yet. */
+  empty: boolean;
   /** False if a quick build changed numbering that this PDF doesn't show yet. */
   settled: boolean;
 }

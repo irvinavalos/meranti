@@ -18,6 +18,8 @@ interface Props {
   path: string | null;
   /** The document it comes from, if there are several. */
   name: string | null;
+  /** Said while there is no PDF. */
+  hint: string;
   /** Stays mounted while hidden, so zoom and scroll position survive. */
   hidden: boolean;
   /** Scrolled to and briefly highlighted whenever it is replaced. */
@@ -136,7 +138,7 @@ function Page({ doc, index, scale, hits, current, mark, onMarkEnd, onPick }: Pag
 }
 
 /** Memoised so dragging a divider doesn't re-render every page. */
-export const PdfPane = memo(function PdfPane({ data, path, name, hidden, spot, find, onFindCursor, onPick, onSave }: Props) {
+export const PdfPane = memo(function PdfPane({ data, path, name, hint, hidden, spot, find, onFindCursor, onPick, onSave }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   /** null fits the page to the pane. */
   const [fixed, setFixed] = useState<number | null>(null);
@@ -295,7 +297,7 @@ export const PdfPane = memo(function PdfPane({ data, path, name, hidden, spot, f
             />
           ))
         ) : (
-          <p className="empty">Your PDF appears here after compiling.</p>
+          <p className="empty">{hint}</p>
         )}
       </div>
     </section>
