@@ -22,14 +22,18 @@ const placeOf = (view: EditorView, pos: number) => {
   return { line, column: pos - line.from };
 };
 
-export function links(path: () => string | null, onGo: (to: SourceSpot | null) => void): Extension {
-  const go = (view: EditorView, pos: number): boolean => {
-    const file = path();
-    if (!file) return false;
-    const { line, column } = placeOf(view, pos);
-    api.definition(file, docText(view.state), line.number - 1, column).then(onGo, console.error);
-    return true;
-  };
+type OnGo = (to: SourceSpot | null) => void;
+
+/** Looks up what is at `pos`; `onGo` gets null if that points nowhere. */
+export function goFrom(view: EditorView, pos: number, file: string | null, onGo: OnGo): boolean {
+  if (!file) return false;
+  const { line, column } = placeOf(view, pos);
+  api.definition(file, docText(view.state), line.number - 1, column).then(onGo, console.error);
+  return true;
+}
+
+export function links(path: () => string | null, onGo: OnGo): Extension {
+  const go = (view: EditorView, pos: number) => goFrom(view, pos, path(), onGo);
   return [
     EditorView.domEventHandlers({
       mousedown(e, view) {

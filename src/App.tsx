@@ -15,7 +15,7 @@ import { EDITOR_COMMANDS } from "./editor/keys";
 import { keyAt, type Key } from "./editor/keyAt";
 import { insertFigure, takesPictures, typeOf, usable } from "./editor/figure";
 import { setDefinitions } from "./editor/formula";
-import { links } from "./editor/links";
+import { goFrom, links } from "./editor/links";
 import { headingsAt, structureOf, type Heading } from "./editor/structure";
 import { changeMarks, compareWith } from "./editor/changes";
 import { showProblems as markProblems } from "./editor/problems";
@@ -387,6 +387,7 @@ export default function App() {
   /** Open files as they are in the last commit. */
   const committed = useRef(new Map<string, string | null>());
   const showChanges = useRef<(change: Shown) => Promise<void>>(async () => {});
+  const followed = useCallback((to: { file: string | null; line: number | null } | null) => (to ? void goTo.current(to) : setMessage("There is nothing to go to from here.")), []);
   const goTo = useRef<(to: { file: string | null; line: number | null }) => Promise<void>>(async () => {});
   const makeState = useCallback(
     (path: string, text: string, from?: EditorState) => {
@@ -400,7 +401,7 @@ export default function App() {
           }),
           links(
             () => activeRef.current,
-            (to) => (to ? void goTo.current(to) : setMessage("There is nothing to go to from here.")),
+            followed,
           ),
           IS_LATEX.test(path) ? takesPictures((files) => void addPictures.current(files)) : [],
           IS_LATEX.test(path) ? references : [],
@@ -1699,13 +1700,27 @@ export default function App() {
             command("back", () => void travel("back")),
             command("forward", () => void travel("forward")),
             command("format", formatShown),
+            command("definition", () => {
+              const v = view.current;
+              v?.focus();
+              if (v) goFrom(v, v.state.selection.main.head, activeRef.current, followed);
+            }),
             command("renameKey", renameKey),
             command("spelling", () => askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head))),
+            inEditor("nextProblem"),
+            inEditor("previousProblem"),
             inEditor("find"),
+            inEditor("comment"),
             inEditor("bold"),
             inEditor("emphasise"),
             inEditor("wrapCommand"),
             inEditor("wrapEnvironment"),
+            inEditor("selectNext"),
+            inEditor("fold"),
+            inEditor("unfold"),
+            inEditor("foldAll"),
+            inEditor("unfoldAll"),
+            command("closeTab", () => active && void closeTab(active)),
             ...snippets.active.map((s) => ({
               label: `Snippet: ${s.name}  ${preview(s.text)}  (${s.set})`,
               run: () => {
@@ -1713,8 +1728,6 @@ export default function App() {
                 if (view.current) insertSnippet(s)(view.current);
               },
             })),
-            inEditor("foldAll"),
-            inEditor("unfoldAll"),
           ]
         : []),
       ...(project
