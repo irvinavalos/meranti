@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use super::merge;
-use super::run::{Repo, Result};
+use super::run::{GitError, Repo, Result};
 
 /// Null-separated paths for `--pathspec-from-file`, so any number fits.
 fn list(paths: &[String]) -> Vec<u8> {
@@ -35,15 +35,22 @@ fn in_last_commit(repo: &Repo, path: &str) -> Result<bool> {
 }
 
 /// Bring a file back to the last commit, or take it away if it is new. `keep` gets what is there
-/// now, and if that fails nothing changes. `top` is the repository's folder, and `from` the
-/// earlier path of a renamed file.
-pub fn discard(repo: &Repo, top: &Path, path: &str, from: Option<&str>, keep: impl FnOnce(&Path) -> std::result::Result<(), String>) -> Result<()> {
+/// now, and what is staged if that differs from both; if it fails nothing changes. `top` is the
+/// repository's folder, and `from` the earlier path of a renamed file.
+pub fn discard(repo: &Repo, top: &Path, path: &str, from: Option<&str>, keep: impl Fn(&Path) -> std::result::Result<(), String>) -> Result<()> {
     if merge::state(repo, None)?.is_some() {
         return Err("Finish or stop the merge first.".into());
     }
     let there = |path: &str| top.join(path).symlink_metadata().ok();
     if there(path).is_some_and(|m| m.is_dir()) {
         return Err(format!("{path} is a folder now.").into());
+    }
+    // Git would silently remove a file, or a link, that has the name of a folder it needs.
+    for p in [Some(path), from].into_iter().flatten() {
+        let above = Path::new(p).ancestors().skip(1).filter(|a| !a.as_os_str().is_empty());
+        if let Some(way) = above.filter(|a| top.join(a).symlink_metadata().is_ok_and(|m| !m.is_dir())).last() {
+            return Err(format!("{} isn't a folder any more, so {p} can't be there. Rename it first.", way.display()).into());
+        }
     }
     if let Some(from) = from.filter(|f| there(f).is_some()) {
         return Err(format!("There is another {from} by now, which would be replaced. Rename one of them first.").into());
@@ -54,14 +61,38 @@ pub fn discard(repo: &Repo, top: &Path, path: &str, from: Option<&str>, keep: im
             back.push(p.to_string());
         }
     }
+    let blob = |name: String| Ok::<_, GitError>(Some(repo.read(&["cat-file", "blob", &name])?).filter(|o| o.ok).map(|o| o.stdout));
+    let staged = blob(format!(":{path}"))?;
+    let same_on_disk = staged.is_some() && std::fs::read(top.join(path)).ok() == staged;
+    let mut kept = false;
+    if let Some(text) = staged.filter(|_| !same_on_disk)
+        && blob(format!("HEAD:{}", from.unwrap_or(path)))?.as_ref() != Some(&text)
+    {
+        keep_staged(top, path, &text, &keep)?;
+        kept = true;
+    }
     if there(path).is_some() {
         keep(&top.join(path))?;
+        kept = true;
     }
-    unstage(repo, &[Some(path), from].into_iter().flatten().map(String::from).collect::<Vec<_>>())?;
-    if !back.is_empty() {
-        repo.write(&["checkout", "-q", "HEAD", "--pathspec-from-file=-", "--pathspec-file-nul"], Some(&list(&back)))?.check()?;
-    }
-    Ok(())
+    let restore = || -> Result<()> {
+        unstage(repo, &[Some(path), from].into_iter().flatten().map(String::from).collect::<Vec<_>>())?;
+        if !back.is_empty() {
+            repo.write(&["checkout", "-q", "HEAD", "--pathspec-from-file=-", "--pathspec-file-nul"], Some(&list(&back)))?.check()?;
+        }
+        Ok(())
+    };
+    restore().map_err(|e| if kept { GitError { message: format!("{} Your version of {path} is in the trash.", e.message), ..e } } else { e })
+}
+
+/// What was ticked for the commit is nowhere on disk, so it gets a file first.
+fn keep_staged(top: &Path, path: &str, text: &[u8], keep: &impl Fn(&Path) -> std::result::Result<(), String>) -> Result<()> {
+    let fault = |e: std::io::Error| format!("Your ticked changes couldn't be kept, so nothing was discarded. {e}");
+    // On the same disk, as each has its own trash. The name keeps it out of the lists of files.
+    let folder = tempfile::Builder::new().prefix(".meranti-save-").tempdir_in(top).map_err(fault)?;
+    let file = folder.path().join(format!("ticked {}", path.rsplit('/').next().unwrap_or(path)));
+    std::fs::write(&file, text).map_err(fault)?;
+    Ok(keep(&file)?)
 }
 
 /// Stage `content` as the whole text of a file, whatever is on disk. If the
@@ -170,8 +201,34 @@ mod tests {
         // A star in a name isn't a pattern.
         assert_eq!(read("a b.tex").unwrap(), "other\n");
         assert_eq!(t.git(&["status", "--porcelain"]).trim(), "M \"a b.tex\"");
-        assert_eq!(kept.borrow().len(), 4);
-        assert_eq!(kept.borrow()[1], "mine\n");
+        // What was only staged is kept too.
+        assert_eq!(kept.borrow()[1..3], ["staged\n", "mine\n"]);
+        assert_eq!(kept.borrow().len(), 5);
+        t.write("new.tex", "ticked\n");
+        t.git(&["add", "new.tex"]);
+        std::fs::remove_file(t.root.join("new.tex")).unwrap();
+        discard(&t.repo(), &t.root, "new.tex", None, keep).unwrap();
+        assert_eq!(kept.borrow().last().unwrap(), "ticked\n");
+        assert!(std::fs::read_dir(&t.root).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().starts_with(".meranti-save-")));
+
+        // A failure after that says where the text is.
+        t.write(".git/index.lock", "");
+        t.write("a *.tex", "mine\n");
+        let fails = discard(&t.repo(), &t.root, "a *.tex", None, keep).unwrap_err();
+        assert!(fails.message.ends_with("Your version of a *.tex is in the trash."), "{fails:?}");
+        std::fs::remove_file(t.root.join(".git/index.lock")).unwrap();
+        discard(&t.repo(), &t.root, "a *.tex", None, keep).unwrap();
+
+        // Something else took the name of its folder.
+        t.commit("figs/x.tex", "x\n");
+        std::fs::rename(t.root.join("figs"), t.root.join("pics")).unwrap();
+        t.write("figs", "precious\n");
+        assert!(discard(&t.repo(), &t.root, "figs/x.tex", None, keep).is_err());
+        assert_eq!(read("figs").unwrap(), "precious\n");
+        std::fs::remove_file(t.root.join("figs")).unwrap();
+        std::os::unix::fs::symlink("pics", t.root.join("figs")).unwrap();
+        assert!(discard(&t.repo(), &t.root, "figs/x.tex", None, keep).is_err());
+        assert_eq!(read("pics/x.tex").unwrap(), "x\n");
 
         // Something else has the old name by now.
         t.git(&["mv", "old.tex", "new.tex"]);
