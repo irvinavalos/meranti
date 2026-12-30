@@ -5,15 +5,15 @@ pub mod packages;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::project::{self, BUILD_DIR, ProjectState};
 use log::{Diagnostic, Severity};
@@ -378,7 +378,8 @@ pub fn kill_tree(child: &mut Child) {
 }
 
 /// Run to completion, or return `None` if cancelled. Output is stdout+stderr.
-fn run(mut cmd: Command, cancel: &AtomicBool) -> std::io::Result<Option<(bool, String)>> {
+/// `on_line` hears each line of the output while it still runs.
+fn run(mut cmd: Command, cancel: &AtomicBool, on_line: impl Fn(&str) + Send + 'static) -> std::io::Result<Option<(bool, String)>> {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -390,15 +391,22 @@ fn run(mut cmd: Command, cancel: &AtomicBool) -> std::io::Result<Option<(bool, S
         .stderr(Stdio::piped())
         .spawn()?;
     // Drain both pipes on threads so a chatty engine can't block on a full one.
-    fn drain(mut r: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
-        std::thread::spawn(move || {
-            let mut buf = vec![];
-            let _ = r.read_to_end(&mut buf);
-            buf
-        })
-    }
-    let out = drain(child.stdout.take().expect("piped"));
-    let err = drain(child.stderr.take().expect("piped"));
+    let mut errors = child.stderr.take().expect("piped");
+    let err = std::thread::spawn(move || {
+        let mut buf = vec![];
+        let _ = errors.read_to_end(&mut buf);
+        buf
+    });
+    let mut output = BufReader::new(child.stdout.take().expect("piped"));
+    let out = std::thread::spawn(move || {
+        let mut buf = vec![];
+        let mut start = 0;
+        while output.read_until(b'\n', &mut buf).is_ok_and(|n| n > 0) {
+            on_line(&String::from_utf8_lossy(&buf[start..]));
+            start = buf.len();
+        }
+        buf
+    });
     let status = loop {
         if cancel.load(Ordering::SeqCst) {
             kill_tree(&mut child);
@@ -430,6 +438,11 @@ fn project_path(root: &Path, dir: &Path, file: &str) -> Option<String> {
 /// Its numbering can be one step behind; a full build starts from nothing.
 /// Without `main` it is the one from the settings, or else the likeliest.
 fn build(root: &Path, main: Option<String>, tools: &Path, cancel: &AtomicBool, quick: bool) -> Result<CompileResult, String> {
+    build_telling(root, main, tools, cancel, quick, |_| {})
+}
+
+/// The same; `on_download` gets the number of files the engine has begun to download.
+fn build_telling(root: &Path, main: Option<String>, tools: &Path, cancel: &AtomicBool, quick: bool, on_download: impl Fn(usize) + Send + 'static) -> Result<CompileResult, String> {
     let settings = load_settings(root)?;
     let main = match main.or(settings.main) {
         Some(m) => m,
@@ -466,7 +479,13 @@ fn build(root: &Path, main: Option<String>, tools: &Path, cancel: &AtomicBool, q
 
     let started = Instant::now();
     let started_at = SystemTime::now();
-    let result = run(cmd, cancel).map_err(|e| match e.kind() {
+    let downloads = AtomicUsize::new(0);
+    let on_line = move |line: &str| {
+        if line.starts_with("note: downloading ") {
+            on_download(downloads.fetch_add(1, Ordering::Relaxed) + 1);
+        }
+    };
+    let result = run(cmd, cancel, on_line).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => engine.missing().to_string(),
         _ => format!("Couldn't start the LaTeX engine: {e}"),
     })?;
@@ -561,7 +580,8 @@ pub fn compile(
         *current = mine.clone();
     }
     let _turn = state.running.lock().unwrap_or_else(|e| e.into_inner());
-    build(&root, main, &tools, &mine, quick)
+    // The first time takes long, and would look stuck.
+    build_telling(&root, main, &tools, &mine, quick, move |files| _ = app.emit("compile-downloads", files))
 }
 
 /// The PDF of an earlier build, if there is one.
@@ -638,6 +658,16 @@ mod tests {
     }
 
     #[test]
+    fn hears_lines_while_a_program_runs_and_keeps_them_all() {
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", "echo err >&2; echo one; printf two"]);
+        let (tell, heard) = std::sync::mpsc::channel();
+        let (ok, text) = run(cmd, &AtomicBool::new(false), move |l| tell.send(l.to_string()).unwrap()).unwrap().unwrap();
+        assert_eq!((ok, text.as_str()), (true, "one\ntwoerr\n"));
+        assert_eq!(heard.iter().collect::<Vec<_>>(), ["one\n", "two"]);
+    }
+
+    #[test]
     #[ignore]
     fn a_document_without_text_is_not_a_fault() {
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
@@ -645,7 +675,7 @@ mod tests {
         let root = dir.path().canonicalize().unwrap();
         for engine in [EngineKind::Tectonic, EngineKind::Texlive] {
             store_settings(&root, &Settings { engine, ..Default::default() }).unwrap();
-            let mut result = |text: &str| {
+            let result = |text: &str| {
                 fs::write(root.join("main.tex"), text).unwrap();
                 build(&root, None, &tools, &AtomicBool::new(false), false).unwrap()
             };
@@ -775,7 +805,7 @@ mod tests {
         let started = Instant::now();
         let mut cmd = Command::new("sh");
         cmd.args(["-c", "sleep 20; true"]);
-        assert!(run(cmd, &cancel).unwrap().is_none());
+        assert!(run(cmd, &cancel, |_| {}).unwrap().is_none());
         assert!(started.elapsed() < Duration::from_secs(5));
     }
 

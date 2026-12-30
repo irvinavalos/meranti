@@ -122,6 +122,12 @@ export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [compiling, setCompiling] = useState(false);
+  /** Files that the build that runs had to download so far. */
+  const [downloads, setDownloads] = useState(0);
+  useEffect(() => {
+    const listening = api.onDownloads(setDownloads);
+    return () => void listening.then((stop) => stop());
+  }, []);
   /** Files were saved since the last build started. */
   const [unbuilt, setUnbuilt] = useState(false);
   const [result, setResult] = useState<CompileResult | null>(null);
@@ -693,6 +699,7 @@ export default function App() {
     const at = version.current;
     buildStarted.current = Date.now();
     setCompiling(true);
+    setDownloads(0);
     try {
       // What was just saved may have become a document, or stopped being one.
       const documents = await api.documents();
@@ -1979,7 +1986,7 @@ export default function App() {
           data={pdf?.data ?? null}
           path={pdf?.path ?? null}
           name={documents.length > 1 && main ? main : null}
-          hint={result?.empty ? "The document has no text yet. Write something and compile it to see it here." : "Your PDF appears here after compiling."}
+          hint={compiling && downloads ? "Downloading the packages this document needs. That happens once, and later compiles take seconds." : result?.empty ? "The document has no text yet. Write something and compile it to see it here." : "Your PDF appears here after compiling."}
           hidden={!showPdf}
           spot={spot}
           find={findInPdf}
@@ -2028,7 +2035,7 @@ export default function App() {
         ) : (
           <span className="grow">
             {compiling ? (
-              <span className="busy" role="status">Compiling…</span>
+              <span className="busy" role="status">{downloads ? `Downloading packages: ${count(downloads, "file")}` : "Compiling…"}</span>
             ) : (
               result && (
                 <button

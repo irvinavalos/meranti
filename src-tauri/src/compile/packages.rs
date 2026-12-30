@@ -73,7 +73,7 @@ fn download(tools: &Path, cancel: &AtomicBool, mut report: impl FnMut(Progress))
         fs::write(dir.path().join("common.tex"), text).map_err(|e| e.to_string())?;
         let mut cmd = super::tectonic(tools);
         cmd.args(["-X", "compile", "--untrusted", "common.tex"]).current_dir(dir.path());
-        let result = super::run(cmd, cancel).map_err(|e| match e.kind() {
+        let result = super::run(cmd, cancel, |_| {}).map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => super::NO_TECTONIC.to_string(),
             _ => format!("Couldn't start the LaTeX engine: {e}"),
         })?;
