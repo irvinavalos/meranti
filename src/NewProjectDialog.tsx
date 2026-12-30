@@ -1,4 +1,5 @@
-import { ask, open } from "@tauri-apps/plugin-dialog";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { pick } from "./pick";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type Template } from "./api";
 import { Dialog } from "./Dialog";
@@ -95,11 +96,11 @@ export function NewProjectDialog({ snippets, preambles, onOpen, onClose }: Props
     });
   };
   const pickFolder = async () => {
-    const picked = await open({ directory: true, title: "Where the new project goes", defaultPath: folder || undefined });
+    const picked = await pick({ directory: true, title: "Where the new project goes", defaultPath: folder || undefined });
     if (picked) setParent(picked);
   };
   const fromFile = () => run(async () => {
-    const file = await open({ title: "A document whose preamble you want to use", filters: [{ name: "LaTeX", extensions: ["tex", "ltx"] }] });
+    const file = await pick({ title: "A document whose preamble you want to use", filters: [{ name: "LaTeX", extensions: ["tex", "ltx"] }] });
     if (!file) return;
     const id = await api.importTemplate(file);
     await load();

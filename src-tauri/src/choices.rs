@@ -3,17 +3,26 @@
 
 use std::fs;
 
-use tauri::AppHandle;
-use tauri_plugin_dialog::DialogExt;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
 
 use crate::project;
 
 const MAX_SIZE: u64 = 20_000_000;
 
+/// A dialog that starts at home: in an AppImage, the system would start in a folder of the app.
+pub fn from_home(app: &AppHandle, title: &str) -> FileDialogBuilder<tauri::Wry> {
+    let dialog = app.dialog().file().set_title(title);
+    match app.path().home_dir() {
+        Ok(home) => dialog.set_directory(home),
+        Err(_) => dialog,
+    }
+}
+
 /// Returns where it went; `None` if the user didn't choose a place.
 #[tauri::command(async)]
 pub fn save_choices(app: AppHandle, name: String, text: String) -> Result<Option<String>, String> {
-    let dialog = app.dialog().file().set_title("Save as a file").add_filter("Meranti settings", &["json"]).set_file_name(name);
+    let dialog = from_home(&app, "Save as a file").add_filter("Meranti settings", &["json"]).set_file_name(name);
     let Some(to) = dialog.blocking_save_file() else { return Ok(None) };
     let mut to = to.into_path().map_err(|e| e.to_string())?;
     if to.extension().is_none() {
@@ -30,7 +39,7 @@ pub fn save_choices(app: AppHandle, name: String, text: String) -> Result<Option
 /// What is in a file that the user chooses.
 #[tauri::command(async)]
 pub fn open_choices(app: AppHandle) -> Result<Option<String>, String> {
-    let dialog = app.dialog().file().set_title("A file that was saved with Meranti").add_filter("Meranti settings", &["json"]);
+    let dialog = from_home(&app, "A file that was saved with Meranti").add_filter("Meranti settings", &["json"]);
     let Some(from) = dialog.blocking_pick_file() else { return Ok(None) };
     let from = from.into_path().map_err(|e| e.to_string())?;
     let failed = |e| format!("{}: {e}", from.display());

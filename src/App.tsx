@@ -3,7 +3,8 @@ import { isolateHistory } from "@codemirror/commands";
 import { ChangeSet, Text, type EditorState, type StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ask, open } from "@tauri-apps/plugin-dialog";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { pick } from "./pick";
 import { api, type CompileResult, type Diagnostic, type Document, type Entry, type FileChange, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { isChanged, makeBuffer, replaceText, setSaved, type Buffer } from "./buffer";
 import { doiOf, keyFor, keysIn, parseEntry, withKey, type Written } from "./bibtex";
@@ -1274,12 +1275,12 @@ export default function App() {
   openPathRef.current = openPath;
 
   const pickFile = useCallback(async () => {
-    const path = await open({ title: "Open a file", filters: [{ name: "LaTeX", extensions: ["tex", "ltx", "bib", "sty", "cls"] }, { name: "All files", extensions: ["*"] }] });
+    const path = await pick({ title: "Open a file", filters: [{ name: "LaTeX", extensions: ["tex", "ltx", "bib", "sty", "cls"] }, { name: "All files", extensions: ["*"] }] });
     if (path) await openPath(path);
   }, [openPath]);
 
   const pickProject = useCallback(async () => {
-    const path = await open({ directory: true, title: "Open a LaTeX project" });
+    const path = await pick({ directory: true, title: "Open a LaTeX project" });
     if (path) await openProject(path);
   }, [openProject]);
 

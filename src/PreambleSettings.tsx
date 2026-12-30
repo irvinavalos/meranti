@@ -1,4 +1,5 @@
-import { ask, open as pick } from "@tauri-apps/plugin-dialog";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { pick } from "./pick";
 import { Fragment, useEffect, useState } from "react";
 import { api } from "./api";
 import { Twisty } from "./Icon";

@@ -7,7 +7,6 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager, State, Window, WindowEvent};
-use tauri_plugin_dialog::DialogExt;
 
 use crate::project::{self, ProjectState};
 
@@ -44,7 +43,7 @@ pub fn dropped_path(state: State<'_, Dropped>) -> Option<String> {
 /// Asks for files, which then count as dropped, and gives their names.
 #[tauri::command(async)]
 pub fn choose_files(app: AppHandle, state: State<'_, Dropped>) -> Vec<String> {
-    let chosen = app.dialog().file().set_title("Add files to the project").blocking_pick_files().unwrap_or_default();
+    let chosen = crate::choices::from_home(&app, "Add files to the project").blocking_pick_files().unwrap_or_default();
     let paths: Vec<PathBuf> = chosen.into_iter().filter_map(|p| p.into_path().ok()).collect();
     let names = names(&paths);
     *state.0.lock().unwrap() = paths;
