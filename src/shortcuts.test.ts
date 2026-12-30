@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "vitest";
-import { ALL, SHORTCUTS, VIM_KEYS, clashes, comboOf, findShortcuts, keysOf, matches, readChanges, refusal, setShortcuts, tip } from "./shortcuts";
+import app from "./App.tsx?raw";
+import { ALL, PALETTE_ONLY, SHORTCUTS, VIM_KEYS, clashes, comboOf, findShortcuts, keysOf, matches, readChanges, refusal, setShortcuts, tip } from "./shortcuts";
 
 afterEach(() => setShortcuts({}));
 
@@ -43,6 +44,19 @@ test("reads the keys the user chose instead", () => {
   expect(matches(press("s", { ctrlKey: true }), "compile")).toBe(false);
   expect(matches(press("B", { ctrlKey: true, shiftKey: true }), "compile")).toBe(true);
   expect(matches(press("o", { ctrlKey: true }), "open")).toBe(false);
+});
+
+test("every command without keys is on the list of commands", () => {
+  expect(PALETTE_ONLY.filter((id) => !app.includes(`command("${id}", `) && !app.includes(`: "${id}"`))).toEqual([]);
+});
+
+test("gives keys to a command that has none", () => {
+  expect(PALETTE_ONLY).toContain("pull");
+  expect(PALETTE_ONLY).not.toContain("compile");
+  expect(keysOf("pull")).toEqual([]);
+  setShortcuts(readChanges({ pull: ["Ctrl+Alt+U"] }));
+  expect(matches(press("u", { ctrlKey: true, altKey: true }), "pull")).toBe(true);
+  expect(clashes("push", "Ctrl+Alt+U")).toEqual(["pull"]);
 });
 
 test("leaves out what can't be a shortcut", () => {

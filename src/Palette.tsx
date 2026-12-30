@@ -3,11 +3,12 @@ import type { Heading } from "./editor/structure";
 import { rankBy } from "./fuzzy";
 import { FileIcon, Icon } from "./Icon";
 import { Preview } from "./Preview";
+import { keyOf, type ShortcutId } from "./shortcuts";
 
 export interface Command {
   label: string;
-  /** The first of its keys. */
-  keys?: string;
+  /** Its keys are shown with it. */
+  id?: ShortcutId;
   /** Shown with a tick. */
   on?: boolean;
   run: () => void;
@@ -73,7 +74,7 @@ export function Palette({ start, files, commands, headings, file, read, lines, o
     if (mode === ">")
       return rankBy(wanted, commands, (c) => c.label).map(({ item, at }) => ({
         key: item.label, text: item.label, at, run: item.run,
-        aside: <>{item.on && <Icon name="tick" size={14} />}{item.keys && <kbd>{item.keys}</kbd>}</>,
+        aside: <>{item.on && <Icon name="tick" size={14} />}{item.id && keyOf(item.id) && <kbd>{keyOf(item.id)}</kbd>}</>,
       }));
     if (mode === "@") {
       const top = Math.min(...headings.map((h) => h.level));

@@ -12,6 +12,9 @@ interface Shortcut {
   where?: Where;
 }
 
+/** For commands that have no keys until the user chooses some. */
+const NONE: readonly string[] = [];
+
 export const SHORTCUTS = {
   compile: { keys: ["Ctrl+S", "Ctrl+Enter"], what: "Save and compile", group: "Project" },
   runScript: { keys: ["F5"], what: "Run the open script, or the last one again", group: "Project" },
@@ -79,10 +82,46 @@ export const SHORTCUTS = {
   choice2: { keys: ["Alt+2"], what: "In a conflict: use theirs", group: "Git", where: "changes" },
   choice3: { keys: ["Alt+3"], what: "In a conflict: use both", group: "Git", where: "changes" },
   choice4: { keys: ["Alt+4"], what: "In a conflict: keep it as it is", group: "Git", where: "changes" },
+
+  // Found under Ctrl+Shift+P, which also says what they do when their keys are pressed.
+  stopScript: { keys: NONE, what: "Stop the script", group: "Project" },
+  addFiles: { keys: NONE, what: "Add files from elsewhere to the project", group: "Project" },
+  citation: { keys: NONE, what: "Add a citation from a DOI", group: "Project" },
+  saveTemplate: { keys: NONE, what: "Save the project as a template", group: "Project" },
+  preambleParts: { keys: NONE, what: "Choose or import parts of the preamble", group: "Project" },
+  snippetSets: { keys: NONE, what: "Choose the sets of snippets", group: "Project" },
+  countWords: { keys: NONE, what: "Count words", group: "Project" },
+  live: { keys: NONE, what: "Live compile, on or off", group: "Project" },
+  settingsFile: { keys: NONE, what: "Save the settings as a file, or load them", group: "Project" },
+  manual: { keys: NONE, what: "Open the manual", group: "Project" },
+  makeTable: { keys: NONE, what: "Turn the selected text into a table", group: "Editor" },
+  vim: { keys: NONE, what: "Vim mode, on or off", group: "Editor" },
+  viewPdf: { keys: NONE, what: "Show or hide the PDF", group: "View" },
+  viewProblems: { keys: NONE, what: "Show or hide the problems", group: "View" },
+  viewScript: { keys: NONE, what: "Show or hide what the script writes", group: "View" },
+  relativeNumbers: { keys: NONE, what: "Relative line numbers", group: "View" },
+  lineNumbers: { keys: NONE, what: "Line numbers", group: "View" },
+  wrap: { keys: NONE, what: "Wrap long lines", group: "View" },
+  checkSpelling: { keys: NONE, what: "Check spelling", group: "View" },
+  showFormula: { keys: NONE, what: "Show the formula at the cursor", group: "View" },
+  checkReferences: { keys: NONE, what: "Check references", group: "View" },
+  showSpaces: { keys: NONE, what: "Show spaces and tabs", group: "View" },
+  minimap: { keys: NONE, what: "Minimap", group: "View" },
+  indentGuides: { keys: NONE, what: "Indentation guides", group: "View" },
+  branches: { keys: NONE, what: "Switch, create or merge a branch", group: "Git" },
+  discard: { keys: NONE, what: "Discard the changes to this file", group: "Git" },
+  history: { keys: NONE, what: "Show the history", group: "Git" },
+  pull: { keys: NONE, what: "Pull", group: "Git" },
+  push: { keys: NONE, what: "Push", group: "Git" },
+  systemMode: { keys: NONE, what: "Light or dark colours, like the system", group: "View" },
+  lightMode: { keys: NONE, what: "Light colours", group: "View" },
+  darkMode: { keys: NONE, what: "Dark colours", group: "View" },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;
 export const ALL = Object.keys(SHORTCUTS) as ShortcutId[];
+
+export const PALETTE_ONLY = ALL.filter((id) => SHORTCUTS[id].keys === NONE);
 
 const defaults = (id: ShortcutId): readonly string[] => SHORTCUTS[id].keys;
 

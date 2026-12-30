@@ -5,10 +5,9 @@ Only what is open, and what was left out on purpose. What is done is in `git log
 All features planned for v1 are built, and it is released.
 
 ## Next
-1. **What a QA round found missing** (Dec 2026): shortcuts for more commands.
-2. **Other desktops and distributions.** Tried only with sway: on Arch, and the AppImage with the files of Ubuntu 22.04 and Fedora 44. Not yet with GNOME, KDE, X11 or NVIDIA.
-3. **The name.** No register of trademarks has been searched for Meranti.
-4. **`yay -S meranti-bin`.** Waits for the user to make an account on aur.archlinux.org with an SSH key. Then: a `PKGBUILD` that takes the package from the GitHub release, and a step in the release build that updates it.
+1. **Other desktops and distributions.** Tried only with sway: on Arch, and the AppImage with the files of Ubuntu 22.04 and Fedora 44. Not yet with GNOME, KDE, X11 or NVIDIA.
+2. **The name.** No register of trademarks has been searched for Meranti.
+3. **`yay -S meranti-bin`.** Waits for the user to make an account on aur.archlinux.org with an SSH key. Then: a `PKGBUILD` that takes the package from the GitHub release, and a step in the release build that updates it.
 
 ## Later; ask before beginning
 - Faster still: every pass rewrites the whole PDF, most of the time when figures are large (46 of 51 s in one thesis).

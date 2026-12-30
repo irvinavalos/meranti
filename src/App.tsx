@@ -61,7 +61,7 @@ import { SearchPanel, type SearchFor } from "./SearchPanel";
 import { TopBar } from "./TopBar";
 import { CursorButton, VimMode } from "./StatusCursor";
 import { SettingsDialog, type Section } from "./SettingsDialog";
-import { SHORTCUTS, keyOf, matches, readChanges, setShortcuts, tip, type ShortcutId } from "./shortcuts";
+import { PALETTE_ONLY, SHORTCUTS, keyOf, matches, readChanges, setShortcuts, tip, type ShortcutId } from "./shortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { useAppearance } from "./useAppearance";
 import { usePackages } from "./usePackages";
@@ -1729,6 +1729,7 @@ export default function App() {
   }, [setPdfShown]);
 
   const resizeText = useRef<(step: 1 | -1 | 0) => void>(() => {});
+  const commandsRef = useRef<() => Command[]>(() => []);
   const switchTab = useCallback(
     (step: 1 | -1) => {
       const at = activeRef.current ? tabs.indexOf(activeRef.current) : -1;
@@ -1774,7 +1775,13 @@ export default function App() {
       else if (matches(e, "reopenTab") && projectRef.current) void reopenTab().catch(fail);
       else if (matches(e, "closeTab") && covered.current) show(activeRef.current);
       else if (matches(e, "closeTab") && activeRef.current) void closeTab(activeRef.current);
-      else return;
+      else {
+        // The rest are done as the list of commands does them, if they are on it now.
+        const id = PALETTE_ONLY.find((id) => matches(e, id));
+        const found = id && commandsRef.current().find((c) => c.id === id);
+        if (!found) return;
+        found.run();
+      }
       e.preventDefault();
       e.stopPropagation();
     };
@@ -1847,7 +1854,7 @@ export default function App() {
   };
 
   const commands = (): Command[] => {
-    const command = (id: ShortcutId, run: () => void, label: string = SHORTCUTS[id].what): Command => ({ label, keys: keyOf(id), run });
+    const command = (id: ShortcutId, run: () => void, label: string = SHORTCUTS[id].what, on?: boolean): Command => ({ id, label, on, run });
     const inEditor = (id: keyof typeof EDITOR_COMMANDS) => command(id, () => {
       const v = view.current;
       v?.focus();
@@ -1856,7 +1863,7 @@ export default function App() {
     const withFile = active !== null && !diff && !picture;
     return [
       ...(project ? [command("compile", () => void saveAllAndCompile()), command("savePdf", savePdf), command("openPdf", openPdf), command("runScript", () => void runScript())] : []),
-      ...(scriptRuns ? [{ label: "Stop the script", run: () => void api.stopScript() }] : []),
+      ...(scriptRuns ? [command("stopScript", () => void api.stopScript(), "Stop the script")] : []),
       ...(withFile
         ? [
             command("findCursor", () => void showInPdf()),
@@ -1880,7 +1887,7 @@ export default function App() {
             inEditor("emphasise"),
             inEditor("wrapCommand"),
             inEditor("wrapEnvironment"),
-            { label: "Turn the selected text into a table", run: tableFromSelection },
+            command("makeTable", tableFromSelection, "Turn the selected text into a table"),
             inEditor("selectNext"),
             inEditor("fold"),
             inEditor("unfold"),
@@ -1901,50 +1908,51 @@ export default function App() {
             command("goToFile", () => setPalette("")),
             command("search", searchFiles),
             command("replaceAll", replaceFiles),
-            { label: "Add files from elsewhere to the project", run: () => chooseFiles("") },
+            command("addFiles", () => chooseFiles(""), "Add files from elsewhere to the project"),
             command("commitBox", writeCommit, "Git: Write a commit message"),
             ...(git.status
               ? [
-                  { label: "Git: Switch, create or merge a branch", run: () => (openSide("git"), git.setView("branches")) },
-                  ...git.status.files.filter((f) => f.path === (diff?.path ?? active) && !f.conflict && !git.status!.merge).map((f) => ({ label: "Git: Discard the changes to this file", run: () => void git.discard(f) })),
-                  { label: "Git: Show the history", run: () => (openSide("git"), git.setView("history")) },
+                  command("branches", () => (openSide("git"), git.setView("branches")), "Git: Switch, create or merge a branch"),
+                  ...git.status.files.filter((f) => f.path === (diff?.path ?? active) && !f.conflict && !git.status!.merge).map((f) => command("discard", () => void git.discard(f), "Git: Discard the changes to this file")),
+                  command("history", () => (openSide("git"), git.setView("history")), "Git: Show the history"),
                   ...(git.status.remote
                     ? [
-                        { label: "Git: Pull", run: () => (openSide("git"), void git.pull()) },
-                        { label: "Git: Push", run: () => (openSide("git"), void git.push()) },
+                        command("pull", () => (openSide("git"), void git.pull()), "Git: Pull"),
+                        command("push", () => (openSide("git"), void git.push()), "Git: Push"),
                       ]
                     : []),
                 ]
               : []),
             command("reopenTab", () => void reopenTab().catch(fail)),
-            { label: "Add a citation from a DOI", run: () => setPanel("citation") },
-            ...(main ? [{ label: "Save this project as a template", run: () => setPanel("template") }] : []),
-            { label: "Preamble: Choose or import parts", run: () => openSettings("preambles") },
-            ...(settings ? [{ label: "Snippets: Choose the sets of this project", run: () => setShowSets(true) }] : []),
-            { label: "Count words", run: () => setPanel("count") },
+            command("citation", () => setPanel("citation"), "Add a citation from a DOI"),
+            ...(main ? [command("saveTemplate", () => setPanel("template"), "Save this project as a template")] : []),
+            command("preambleParts", () => openSettings("preambles"), "Preamble: Choose or import parts"),
+            ...(settings ? [command("snippetSets", () => setShowSets(true), "Snippets: Choose the sets of this project")] : []),
+            command("countWords", () => setPanel("count"), "Count words"),
             ...(pdf ? [command("findInPdf", searchPdf)] : []),
             command("toggleSide", () => setSideShown(!sideShown), "View: Side panel"),
-            { label: "View: PDF", on: pdfShown, run: () => setPdfShown(!pdfShown) },
-            { label: "View: Problems", on: showProblems, run: () => toggleProblems(!showProblems) },
-            ...(script ? [{ label: "View: Script output", on: showScript, run: () => toggleScript(!showScript) }] : []),
-            { label: "Live compile", on: live, run: toggleLive },
+            command("viewPdf", () => setPdfShown(!pdfShown), "View: PDF", pdfShown),
+            command("viewProblems", () => toggleProblems(!showProblems), "View: Problems", showProblems),
+            ...(script ? [command("viewScript", () => toggleScript(!showScript), "View: Script output", showScript)] : []),
+            command("live", toggleLive, "Live compile", live),
           ]
         : []),
-      { label: "Settings: Save as a file, or load from one", run: () => openSettings("about") },
-      { label: "Vim mode", on: vim, run: () => setVimOn(!vim) },
-      { label: "Editor: Relative line numbers", on: options.numbers === "relative", run: () => setOption({ numbers: options.numbers === "relative" ? "on" : "relative" }) },
-      { label: "Editor: Line numbers", on: options.numbers !== "off", run: () => setOption({ numbers: options.numbers === "off" ? "on" : "off" }) },
-      { label: "Editor: Wrap long lines", on: options.wrap, run: () => setOption({ wrap: !options.wrap }) },
-      { label: "Editor: Check spelling", on: options.spelling, run: () => setOption({ spelling: !options.spelling }) },
-      { label: "Editor: Show the formula at the cursor", on: options.formula, run: () => setOption({ formula: !options.formula }) },
-      { label: "Editor: Check references", on: options.references, run: () => setOption({ references: !options.references }) },
-      { label: "Editor: Show spaces and tabs", on: options.spaces === "all", run: () => setOption({ spaces: options.spaces === "all" ? "none" : "all" }) },
-      { label: "Editor: Minimap", on: options.minimap, run: () => setOption({ minimap: !options.minimap }) },
-      { label: "Editor: Indentation guides", on: options.guides, run: () => setOption({ guides: !options.guides }) },
+      command("settingsFile", () => openSettings("about"), "Settings: Save as a file, or load from one"),
+      command("vim", () => setVimOn(!vim), "Vim mode", vim),
+      command("relativeNumbers", () => setOption({ numbers: options.numbers === "relative" ? "on" : "relative" }), "Editor: Relative line numbers", options.numbers === "relative"),
+      command("lineNumbers", () => setOption({ numbers: options.numbers === "off" ? "on" : "off" }), "Editor: Line numbers", options.numbers !== "off"),
+      command("wrap", () => setOption({ wrap: !options.wrap }), "Editor: Wrap long lines", options.wrap),
+      command("checkSpelling", () => setOption({ spelling: !options.spelling }), "Editor: Check spelling", options.spelling),
+      command("showFormula", () => setOption({ formula: !options.formula }), "Editor: Show the formula at the cursor", options.formula),
+      command("checkReferences", () => setOption({ references: !options.references }), "Editor: Check references", options.references),
+      command("showSpaces", () => setOption({ spaces: options.spaces === "all" ? "none" : "all" }), "Editor: Show spaces and tabs", options.spaces === "all"),
+      command("minimap", () => setOption({ minimap: !options.minimap }), "Editor: Minimap", options.minimap),
+      command("indentGuides", () => setOption({ guides: !options.guides }), "Editor: Indentation guides", options.guides),
       command("biggerText", () => resizeText.current(1)),
       command("smallerText", () => resizeText.current(-1)),
       command("usualText", () => resizeText.current(0)),
       ...(["system", "light", "dark"] as const).map((mode) => ({
+        id: ({ system: "systemMode", light: "lightMode", dark: "darkMode" } as const)[mode],
         label: `Appearance: ${{ system: "Like the system", light: "Light", dark: "Dark" }[mode]}`,
         on: appearance.mode === mode,
         run: () => appearance.setMode(mode),
@@ -1962,10 +1970,11 @@ export default function App() {
         run: () => void openProject(r.root),
       })),
       command("settings", () => setPanel("settings")),
-      { label: "Open the manual", run: () => void api.openManual().catch(fail) },
+      command("manual", () => void api.openManual().catch(fail), "Open the manual"),
       command("shortcuts", () => setPanel("shortcuts")),
     ];
   };
+  commandsRef.current = commands;
   /** Those with a tab first, but not the one in front of the user. */
   const filesToOpen = () => {
     const recent = [...tabs].reverse().filter((p) => p !== active);

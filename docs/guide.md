@@ -29,7 +29,8 @@ put the entry in your bibliography and cite it.
 
 ## Shortcuts
 
-F1 lists them all, and lets you change their keys. These are the ones to know first:
+F1 lists them all, and lets you change their keys or give some to a command that has none, such as pulling or
+counting words. These are the ones to know first:
 
 | Keys | What they do |
 |---|---|

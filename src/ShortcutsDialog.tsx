@@ -83,7 +83,7 @@ export function ShortcutsDialog({ changes, vim, onChange, onClose }: Props) {
         <div className="shortcut">
           <span className="grow">{what}</span>
           {changes[id] && (
-            <button className="tool" aria-label={`Usual keys for: ${what}`} title={`Back to ${SHORTCUTS[id].keys.map(shown).join(" or ")}`} onClick={() => (setRecording(null), put([[id, null]]))}>
+            <button className="tool" aria-label={`Usual keys for: ${what}`} title={`Back to ${SHORTCUTS[id].keys.map(shown).join(" or ") || "no keys"}`} onClick={() => (setRecording(null), put([[id, null]]))}>
               <Icon name="undo" size={13} />
             </button>
           )}
@@ -141,7 +141,7 @@ export function ShortcutsDialog({ changes, vim, onChange, onClose }: Props) {
       ))}
       {found.length === 0 && <p className="note">No shortcut matches.</p>}
       <div className="actions shortcut-foot">
-        <span className="note grow">Click keys to change them.</span>
+        <span className="note grow">Click keys to change them, or + to add some.</span>
         {Object.keys(changes).length > 0 && (
           <button className="outlined" onClick={() => (setRecording(null), onChange({}))}>Usual keys for everything</button>
         )}

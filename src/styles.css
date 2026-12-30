@@ -536,7 +536,7 @@ dialog.wide { width: min(760px, calc(100vw - 40px)); }
 .shortcut .key { padding: 0; border: 0; }
 .shortcut .key:hover kbd { color: var(--text); background: var(--hover); }
 .shortcut .add { opacity: 0; }
-.shortcut:hover .add, .shortcut .add:focus-visible { opacity: 1; }
+.shortcut:hover .add, .shortcut .add:focus-visible, .shortcut .add:last-child { opacity: 1; }
 kbd.waiting { color: var(--accent); border-color: var(--accent); }
 .recording { display: flex; align-items: center; gap: 8px; padding: 0 0 8px; }
 .recording p.note { flex: 1; margin: 0; }
