@@ -438,6 +438,8 @@ export const api = {
     invoke<boolean>("write_text", { path, content, expected }),
   /** Also makes the folders in between. Fails if it exists. */
   createEntry: (path: string, folder: boolean) => invoke<void>("create_entry", { path, folder }),
+  /** Fails if there is something at `to`. `texts` has the files in it that aren't saved, by their path. */
+  duplicateEntry: (from: string, to: string, texts: Record<string, string>) => invoke<void>("duplicate_entry", { from, to, texts }),
   /** Fails if there is something at `to`. */
   renameEntry: (from: string, to: string) => invoke<void>("rename_entry", { from, to }),
   /** Move a file or folder to the system's trash. */

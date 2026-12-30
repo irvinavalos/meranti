@@ -984,6 +984,19 @@ export default function App() {
     [openFile],
   );
 
+  /** Rejects with the reason if it isn't possible. */
+  const duplicateEntry = useCallback(
+    async (entry: Entry, to: string) => {
+      const from = entry.path;
+      const unsaved = [...buffers.current.keys()].filter((p) => isWithin(p, from) && isDirty(p));
+      await api.duplicateEntry(from, to, Object.fromEntries(unsaved.map((p) => [p, docText(stateOf(p)!)])));
+      setTree(await api.listFiles());
+      keepDocuments(await api.documents());
+      if (!entry.children && OPENABLE.test(to)) await openFile(to);
+    },
+    [isDirty, keepDocuments, openFile, stateOf],
+  );
+
   /** After files moved: the settings may name one of them. `to` is null if they are gone. */
   const followMain = useCallback(async (from: string, to: string | null) => {
     try {
@@ -1875,6 +1888,7 @@ export default function App() {
                 onOpen={openFile}
                 onCreate={createEntry}
                 onRename={renameEntry}
+                onDuplicate={duplicateEntry}
                 onTrash={(e) => void trashEntry(e)}
                 more={fileActions}
               />

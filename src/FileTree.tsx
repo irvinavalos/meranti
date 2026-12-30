@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import type { Entry } from "./api";
 import { FileIcon, Icon, Twisty } from "./Icon";
 import { MenuList } from "./MenuList";
-import { folderOf, joinPath } from "./paths";
+import { copyName, folderOf, joinPath } from "./paths";
 import { keyOf, matches } from "./shortcuts";
 
 interface Props {
@@ -10,16 +10,17 @@ interface Props {
   active: string | null;
   dirty: ReadonlySet<string>;
   onOpen: (path: string) => void;
-  /** These two reject with the reason if it wasn't possible. */
+  /** These reject with the reason if it wasn't possible. */
   onCreate: (path: string, folder: boolean) => Promise<void>;
   onRename: (from: string, to: string) => Promise<void>;
+  onDuplicate: (entry: Entry, to: string) => Promise<void>;
   onTrash: (entry: Entry) => void;
   /** What else the menu of an entry offers. */
   more: (entry: Entry) => { label: string; run: () => void }[];
 }
 
-/** A name being typed: of something new in `folder`, or for `entry`. */
-type Naming = { folder: string; kind: "file" | "folder" } | { folder: string; entry: Entry };
+/** A name being typed: of something new in `folder`, for `entry`, or for a copy of it that starts out as `copy`. */
+type Naming = { folder: string; kind: "file" | "folder" } | { folder: string; entry: Entry; copy?: string };
 interface Menu {
   /** Null for the project itself. */
   entry: Entry | null;
@@ -30,18 +31,20 @@ interface Menu {
 const indent = (depth: number) => ({ paddingLeft: 10 + depth * 14 });
 
 /** `onDone` gets the row that should have the focus next, if any. */
-function NameField({ naming, depth, onDone, onCreate, onRename }: { naming: Naming; depth: number; onDone: (row?: string) => void } & Pick<Props, "onCreate" | "onRename">) {
+function NameField({ naming, depth, onDone, onCreate, onRename, onDuplicate }: { naming: Naming; depth: number; onDone: (row?: string) => void } & Pick<Props, "onCreate" | "onRename" | "onDuplicate">) {
   const old = "entry" in naming ? naming.entry.name : "";
-  const [name, setName] = useState(old);
+  const copy = "entry" in naming ? naming.copy : undefined;
+  const [name, setName] = useState(copy ?? old);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     input.current!.focus();
     // The ending usually stays.
-    const dot = old.lastIndexOf(".");
-    input.current!.setSelectionRange(0, dot > 0 ? dot : old.length);
-  }, [old]);
+    const first = copy ?? old;
+    const dot = first.lastIndexOf(".");
+    input.current!.setSelectionRange(0, dot > 0 ? dot : first.length);
+  }, [copy, old]);
 
   const cancel = () => onDone("entry" in naming ? naming.entry.path : naming.folder);
   const submit = async () => {
@@ -50,17 +53,17 @@ function NameField({ naming, depth, onDone, onCreate, onRename }: { naming: Nami
     setBusy(true);
     try {
       const path = joinPath(naming.folder, wanted);
-      if ("entry" in naming) await onRename(naming.entry.path, path);
+      if ("entry" in naming) await (copy ? onDuplicate(naming.entry, path) : onRename(naming.entry.path, path));
       else await onCreate(path, naming.kind === "folder");
       // A new file is open in the editor now.
-      onDone("entry" in naming || naming.kind === "folder" ? path : undefined);
+      onDone("entry" in naming ? (copy && !naming.entry.children ? undefined : path) : naming.kind === "folder" ? path : undefined);
     } catch (e) {
       setError(String(e));
       setBusy(false);
       input.current?.focus();
     }
   };
-  const label = "entry" in naming ? `New name for ${old}` : naming.kind === "folder" ? "Folder name" : "File name";
+  const label = "entry" in naming ? (copy ? `Name of the copy of ${old}` : `New name for ${old}`) : naming.kind === "folder" ? "Folder name" : "File name";
   return (
     <li>
       <form className="naming" style={indent(depth)} onSubmit={(e) => (e.preventDefault(), busy || void submit())}>
@@ -80,7 +83,7 @@ function NameField({ naming, depth, onDone, onCreate, onRename }: { naming: Nami
   );
 }
 
-export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, onTrash, more }: Props) {
+export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, onDuplicate, onTrash, more }: Props) {
   /** Folders that differ from how they start: open at the top, closed below. */
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const [naming, setNaming] = useState<Naming | null>(null);
@@ -106,6 +109,9 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
   };
   const rename = (entry: Entry) => setNaming({ folder: folderOf(entry.path), entry });
 
+  const duplicate = (entry: Entry, beside: Entry[]) =>
+    setNaming({ folder: folderOf(entry.path), entry, copy: copyName(entry.name, new Set(beside.map((e) => e.name))) });
+
   const openMenu = (e: MouseEvent, entry: Entry | null) => {
     e.preventDefault();
     e.stopPropagation();
@@ -122,16 +128,18 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
   };
 
   const nameField = (depth: number) => (
-    <NameField key="naming" naming={naming!} depth={depth} onDone={(row) => ((next.current = row), setNaming(null))} onCreate={onCreate} onRename={onRename} />
+    <NameField key="naming" naming={naming!} depth={depth} onDone={(row) => ((next.current = row), setNaming(null))} onCreate={onCreate} onRename={onRename} onDuplicate={onDuplicate} />
   );
   const level = (items: Entry[], folder: string, depth: number) => (
     <>
       {naming && "kind" in naming && naming.folder === folder && nameField(depth)}
       {items.map((entry) => {
-        if (naming && "entry" in naming && naming.entry.path === entry.path) return nameField(depth);
+        const named = naming && "entry" in naming && naming.entry.path === entry.path ? naming : null;
+        if (named && !named.copy) return nameField(depth);
         const open = entry.children !== null && isOpen(entry.path);
         return (
-          <li key={entry.path}>
+          <Fragment key={entry.path}>
+          <li>
             <button
               className={"row" + (entry.path === active ? " active" : "")}
               data-path={entry.path}
@@ -147,11 +155,14 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
             </button>
             {open && <ul className="nested" style={{ "--guide": `${17 + depth * 14}px` } as CSSProperties}>{level(entry.children!, entry.path, depth + 1)}</ul>}
           </li>
+          {named && nameField(depth)}
+          </Fragment>
         );
       })}
     </>
   );
 
+  const siblings = (entry: Entry) => folderOf(entry.path).split("/").filter(Boolean).reduce((level, name) => level.find((e) => e.name === name)?.children ?? [], entries);
   const target = menu?.entry ?? null;
   const folder = target ? (target.children ? target.path : folderOf(target.path)) : "";
   return (
@@ -174,6 +185,7 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
             { label: "New folder", run: () => add(folder, "folder") },
             ...(target
               ? [
+                  { label: "Duplicate", run: () => duplicate(target, siblings(target)) },
                   { label: "Rename", key: keyOf("rename"), run: () => rename(target) },
                   { label: "Move to trash", key: keyOf("trash"), run: () => onTrash(target) },
                 ]

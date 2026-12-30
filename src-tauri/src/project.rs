@@ -509,6 +509,51 @@ fn rename(root: &Path, from: &str, to: &str) -> Result<(), String> {
     fs::rename(&source, vacant(root, to)?).map_err(|e| format!("{from}: {e}"))
 }
 
+/// `texts` has what the editor holds of files that aren't saved, by their path. Links stay links.
+fn duplicate(root: &Path, from: &str, to: &str, texts: &BTreeMap<String, String>) -> Result<(), String> {
+    fn copy(from: &Path, to: &Path, rel: &str, texts: &BTreeMap<String, String>) -> std::io::Result<()> {
+        let kind = from.symlink_metadata()?.file_type();
+        if kind.is_symlink() {
+            #[cfg(unix)]
+            return std::os::unix::fs::symlink(fs::read_link(from)?, to);
+            #[cfg(not(unix))]
+            return fs::copy(from, to).map(|_| ());
+        }
+        if kind.is_dir() {
+            fs::create_dir(to)?;
+            for e in fs::read_dir(from)? {
+                let name = e?.file_name();
+                if !HIDDEN.iter().any(|h| name == *h) {
+                    copy(&from.join(&name), &to.join(&name), &format!("{rel}/{}", name.to_string_lossy()), texts)?;
+                }
+            }
+            return Ok(());
+        }
+        if !kind.is_file() {
+            return Ok(()); // Reading a pipe would wait forever.
+        }
+        // Also for its permissions.
+        fs::copy(from, to)?;
+        texts.get(rel).map_or(Ok(()), |text| fs::write(to, text))
+    }
+    let source = resolve_entry(root, from)?;
+    if Path::new(to).starts_with(from) {
+        return Err(format!("{to} is inside {from}, or the same"));
+    }
+    let target = vacant(root, to)?;
+    copy(&source, &target, from, texts).map_err(|e| {
+        // Ours, and only half there.
+        let _ = if target.is_dir() { fs::remove_dir_all(&target) } else { fs::remove_file(&target) };
+        format!("{from}: {e}")
+    })
+}
+
+/// Copy a file or folder. Never replaces another one.
+#[tauri::command(async)]
+pub fn duplicate_entry(state: State<'_, ProjectState>, from: String, to: String, texts: BTreeMap<String, String>) -> Result<(), String> {
+    duplicate(&state.root()?, &from, &to, &texts)
+}
+
 /// Make an empty file or a folder, with any folders in between.
 #[tauri::command(async)]
 pub fn create_entry(state: State<'_, ProjectState>, path: String, folder: bool) -> Result<(), String> {
@@ -536,6 +581,28 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
         (dir, root)
+    }
+
+    #[test]
+    fn duplicates_have_the_latest_text_and_replace_nothing() {
+        let (_d, root) = project();
+        fs::create_dir_all(root.join("hw1/figures")).unwrap();
+        fs::create_dir_all(root.join("hw1/.meranti")).unwrap();
+        fs::write(root.join("hw1/main.tex"), "saved").unwrap();
+        fs::write(root.join("hw1/figures/a.png"), "png").unwrap();
+        std::os::unix::fs::symlink("/etc", root.join("hw1/link")).unwrap();
+        let texts = BTreeMap::from([("hw1/main.tex".to_string(), "typed".to_string())]);
+        duplicate(&root, "hw1", "hw2", &texts).unwrap();
+        assert_eq!(fs::read_to_string(root.join("hw2/main.tex")).unwrap(), "typed");
+        assert_eq!(fs::read_to_string(root.join("hw1/main.tex")).unwrap(), "saved");
+        assert!(root.join("hw2/figures/a.png").is_file() && !root.join("hw2/.meranti").exists());
+        assert!(root.join("hw2/link").symlink_metadata().unwrap().is_symlink());
+        duplicate(&root, "hw1/main.tex", "week/3.tex", &BTreeMap::new()).unwrap();
+        assert_eq!(fs::read_to_string(root.join("week/3.tex")).unwrap(), "saved");
+        for (from, to) in [("hw1", "hw2"), ("hw1", "hw1/x"), ("hw1/main.tex", "../x.tex"), ("none.tex", "x.tex"), ("hw1/main.tex", ".git/x")] {
+            assert!(duplicate(&root, from, to, &BTreeMap::new()).is_err(), "{from} {to}");
+        }
+        assert_eq!(fs::read_to_string(root.join("hw2/main.tex")).unwrap(), "typed");
     }
 
     #[test]

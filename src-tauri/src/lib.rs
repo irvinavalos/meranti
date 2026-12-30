@@ -86,6 +86,7 @@ pub fn run() {
             project::read_binary,
             project::write_text,
             project::create_entry,
+            project::duplicate_entry,
             project::rename_entry,
             project::trash_entry,
             appearance::list_themes,
