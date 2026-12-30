@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { insertionOf, pathFrom, tableSnippet } from "./insertFile";
+import { pathFrom } from "../paths";
+import { insertionOf, tableSnippet } from "./insertFile";
 
 it("finds the way from the main file's folder", () => {
   expect(pathFrom("", "a/b.png")).toBe("a/b.png");

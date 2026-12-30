@@ -1,4 +1,5 @@
 // Putting a file of the project into the text, from the list of files.
+import { pathFrom } from "../paths";
 import { figureSnippet } from "./figure";
 
 const TABLE = /\.(?:csv|tsv)$/i;
@@ -7,14 +8,6 @@ const MOST_ROWS = 45;
 
 export const canInsert = (path: string) => /\.(?:tex|png|jpe?g|pdf|csv|tsv)$/i.test(path);
 export const isTable = (path: string) => TABLE.test(path);
-
-/** The way from a folder to a file, as LaTeX wants it. */
-export function pathFrom(folder: string, path: string): string {
-  const from = folder ? folder.split("/") : [];
-  const to = path.split("/");
-  while (from.length > 0 && to.length > 1 && from[0] === to[0]) (from.shift(), to.shift());
-  return [...from.map(() => ".."), ...to].join("/");
-}
 
 /** A snippet for a table that is read from a file each time. Throws what is in the way, as a sentence. */
 export function tableSnippet(rel: string, text: string): string {

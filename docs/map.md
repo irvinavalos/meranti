@@ -13,6 +13,8 @@ Not for reading through: `grep -i <topic> docs/map.md`. A path that no longer ex
 | `src/editor/problems.ts` | Compile problems as marks on editor lines |
 | `src/pdf/PdfPane.tsx`, `src/pdf/zoom.ts` | PDF.js viewer: lazy pages, fit width, zoom; the sizes and what the wheel does |
 | `src/pdf/text.ts`, `src/pdf/links.ts`, `src/pdf/places.ts` | Its text to select, its links, and where the user was in each PDF |
+| `src/editor/pasted.ts` | Pasted tables and BibTeX, which a notice offers to turn into LaTeX |
+| `src/moves.ts` | What names a file has to change when it is renamed or moved: `\input`, `\includegraphics`, … |
 | `src/pdf/find.ts`, `src/pdf/FindBar.tsx` | Searching in the PDF: the text of a page and where matches are; the field above the pages |
 | `src/ProblemsPanel.tsx`, `src/Outline.tsx` | Presentational |
 | `src/FileTree.tsx` | The file list, its menu and typing names; `App.tsx` does the work |

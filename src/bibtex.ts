@@ -54,6 +54,36 @@ export function parseEntry(text: string): Entry | null {
   return { type: start[1].toLowerCase(), fields };
 }
 
+export interface Written {
+  key: string;
+  /** From the @ to the last brace. */
+  text: string;
+}
+
+/** The entries of a text that has nothing else in it; null for any other text. */
+export function entriesIn(text: string): Written[] | null {
+  const START = /\s*@([A-Za-z]+)\s*\{\s*([^\s,{}()]+)\s*,/y;
+  const found: Written[] = [];
+  let at = 0;
+  while (text.slice(at).trim()) {
+    START.lastIndex = at;
+    const start = START.exec(text);
+    if (!start) return null;
+    let end = text.indexOf("{", start.index);
+    for (let depth = 0; end < text.length; end++) {
+      if (text[end] === "\\") end++;
+      else if (text[end] === "{") depth++;
+      else if (text[end] === "}" && --depth === 0) break;
+    }
+    if (end >= text.length) return null;
+    at = end + 1;
+    found.push({ key: start[2], text: text.slice(start.index, at).trim() });
+  }
+  return found.length > 0 ? found : null;
+}
+
+export const withKey = ({ text }: Written, key: string) => text.replace(/^(@[A-Za-z]+\s*\{\s*)[^\s,{}()]+/, (_, start: string) => start + key);
+
 const SIGNS: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
 /** Publishers register HTML, and signs that LaTeX would trip over. */
@@ -97,14 +127,15 @@ export function keyFor({ fields }: Entry, taken: ReadonlySet<string>): string {
   }
 }
 
+export const doiOf = (entry: string): string | null => /\bdoi\s*=\s*[{"]\s*(?:https?:\/\/(?:dx\.)?doi\.org\/)?([^{}"\s]+)/i.exec(entry)?.[1].toLowerCase() ?? null;
+
 /** The keys of a bibliography in small letters, each with its DOI if it has one. */
 export function keysIn(bib: string): Map<string, { key: string; doi: string | null }> {
   const found = new Map<string, { key: string; doi: string | null }>();
   const starts = [...bib.matchAll(/^[ \t]*@([A-Za-z]+)\s*[{(]\s*([^\s,{}()]+)\s*,/gm)];
   starts.forEach((m, i) => {
     const entry = bib.slice(m.index, starts[i + 1]?.index);
-    const doi = /\bdoi\s*=\s*[{"]\s*(?:https?:\/\/(?:dx\.)?doi\.org\/)?([^{}"\s]+)/i.exec(entry)?.[1].toLowerCase() ?? null;
-    found.set(m[2].toLowerCase(), { key: m[2], doi });
+    found.set(m[2].toLowerCase(), { key: m[2], doi: doiOf(entry) });
   });
   return found;
 }

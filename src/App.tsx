@@ -6,6 +6,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, type CompileResult, type Diagnostic, type Document, type Entry, type FileChange, type OutlineItem, type PdfSpot, type ProjectInfo, type Settings } from "./api";
 import { isChanged, makeBuffer, replaceText, setSaved, type Buffer } from "./buffer";
+import { doiOf, keyFor, keysIn, parseEntry, withKey, type Written } from "./bibtex";
 import { CitationDialog } from "./CitationDialog";
 import { CountDialog } from "./CountDialog";
 import { Crumbs } from "./Crumbs";
@@ -27,6 +28,7 @@ import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
 import { canInsert, insertionOf, isTable } from "./editor/insertFile";
 import { documentLanguage } from "./spokenLanguage";
+import { noticesPasted, rowsIn, tableOf, type Pasted, type Rows } from "./editor/pasted";
 import { insertSnippet, preview, whenInserted, type Snippet } from "./editor/snippets";
 import { chooseMain, passedOver } from "./documents";
 import { doubts, pdfName } from "./handIn";
@@ -41,7 +43,8 @@ import { MenuList } from "./MenuList";
 import { NewProjectDialog } from "./NewProjectDialog";
 import { Outline } from "./Outline";
 import { Palette, type Command } from "./Palette";
-import { isWithin, movedPath, folderOf } from "./paths";
+import { canName, changesFor } from "./moves";
+import { folderOf, isWithin, joinPath, movedPath } from "./paths";
 import { DEFAULT_EDITOR_SIZE, EDITOR_SIZES, isBoolean, isRecord, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
 import { IS_PICTURE, Picture } from "./Picture";
 import { insertions, live as withoutComments, missing, needsOf, readPreamble } from "./preamble";
@@ -70,6 +73,9 @@ import { useSpelling } from "./useSpelling";
 const PdfPane = lazy(() => import("./pdf/PdfPane").then((m) => ({ default: m.PdfPane })));
 const DiffView = lazy(() => import("./git/DiffView").then((m) => ({ default: m.DiffView })));
 const MergeView = lazy(() => import("./merge/MergeView").then((m) => ({ default: m.MergeView })));
+
+/** What messages call a table that was made from pasted text. */
+const TABLE = "the table";
 
 const IS_LATEX = /\.(tex|ltx)$/i;
 
@@ -410,6 +416,7 @@ export default function App() {
   const showChanges = useRef<(change: Shown) => Promise<void>>(async () => {});
   const followed = useCallback((to: { file: string | null; line: number | null } | null) => (to ? void goTo.current(to) : setMessage("There is nothing to go to from here.")), []);
   const goTo = useRef<(to: { file: string | null; line: number | null }) => Promise<void>>(async () => {});
+  const offerPasted = useRef<(pasted: Pasted) => void>(() => {});
   const makeState = useCallback(
     (path: string, text: string, from?: EditorState) => {
       const state = createEditorState(
@@ -425,6 +432,7 @@ export default function App() {
             followed,
           ),
           IS_LATEX.test(path) ? takesPictures((files) => void addPictures.current(files)) : [],
+          IS_LATEX.test(path) ? noticesPasted((p) => offerPasted.current(p)) : [],
           IS_LATEX.test(path) ? references : [],
           IS_LATEX.test(path) ? spelling((word) => askSpelling.current(word)) : [],
           changeMarks(() => activeRef.current && void showChanges.current({ path: activeRef.current })),
@@ -1033,11 +1041,19 @@ export default function App() {
   }, [fail, keepDocuments, keepSettings]);
 
   const renameEntry = useCallback(
-    async (from: string, to: string) => {
+    async (from: string, to: string, telling: "changes" | "always" | "never" = "changes") => {
       const inside = () => [...buffers.current.keys()].filter((p) => isWithin(p, from));
       for (const path of inside()) if (!(await save(path))) throw `${path} wasn't saved, so nothing was renamed.`;
       if (diffRef.current && isWithin(diffRef.current.path, from)) setDiff(null);
       if (pictureRef.current && isWithin(pictureRef.current, from)) setPicture(null);
+      const there = pathsIn(await api.listFiles());
+      const texts = new Map<string, string>();
+      for (const path of there) {
+        const state = stateOf(path);
+        const text = !canName(path) ? null : state ? docText(state) : await api.readText(path).catch(() => null);
+        if (text !== null) texts.set(path, text);
+      }
+      const changes = changesFor({ from, to }, texts, documentsRef.current, there);
       // Queued, so no save can bring back a file under its old name.
       await queued(async () => {
         await api.renameEntry(from, to);
@@ -1073,12 +1089,25 @@ export default function App() {
         setConflict((c) => c && moved(c));
         setPdf((p) => p && { ...p, path: moved(p.path) });
       });
+      const back = async () => {
+        setDone(null);
+        await renameEntry(to, from, "never").catch(fail);
+      };
+      const what = folderOf(from) === folderOf(to) ? `Renamed ${from.split("/").pop()} to ${to.split("/").pop()}` : `Moved ${from} to ${folderOf(to) || "the project's folder"}`;
+      // Files that were saved stay so, as what they name is on the disk.
+      const saved = changes.map((c) => c.path).filter((p) => buffers.current.has(p) && !isDirty(p));
+      await changeFiles(changes, `${what}, and updated ${changes.map((c) => c.path).join(", ")}.`, back);
+      for (const path of saved) await save(path);
+      if (telling === "never") setDone(null);
+      else if (telling === "always" && changes.length === 0) setDone({ text: `${what}.`, undo: back });
       await followMain(from, to);
       refreshDirty();
       refreshOutline();
     },
-    [followMain, keepDocuments, makeState, queued, refreshDirty, refreshOutline, save, stateOf],
+    [changeFiles, fail, isDirty, followMain, keepDocuments, makeState, queued, refreshDirty, refreshOutline, save, stateOf],
   );
+
+  const moveEntry = (path: string, folder: string) => void renameEntry(path, joinPath(folder, path.split("/").pop()!), "always").catch(fail);
 
   const trashEntry = useCallback(
     async (entry: Entry) => {
@@ -1450,7 +1479,9 @@ export default function App() {
       const insert = !inside ? `\\cite{${key}}` : /[^,\s]\s*$/.test(inside[1]) ? `, ${key}` : key;
       v.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input", scrollIntoView: true });
     }
-    if (!entry) return;
+    if (entry) await addToBibliography(file, entry, key);
+  };
+  const addToBibliography = async (file: string, entry: string, what: string) => {
     try {
       const isNew = !pathsIn(tree).has(file);
       if (isNew) {
@@ -1461,7 +1492,7 @@ export default function App() {
       const insert = (old.trim() ? (/\n\s*$/.test(old) ? "\n" : "\n\n") : "") + entry + "\n";
       const at = old.replace(/\r\n/g, "\n").length;
       const change = { path: file, old, new: old + (old.includes("\r\n") ? insert.replace(/\n/g, "\r\n") : insert), edits: [{ from: at, to: at, insert }] };
-      await changeFiles([change], `Added ${key} to ${file}.${isNew ? ` The document needs to name it, as in \\bibliography{${file.replace(/\.bib$/, "")}}.` : ""}`);
+      await changeFiles([change], `Added ${what} to ${file}.${isNew ? ` The document needs to name it, as in \\bibliography{${file.replace(/\.bib$/, "")}}.` : ""}`);
     } catch (e) {
       fail(e);
     }
@@ -1553,8 +1584,8 @@ export default function App() {
   /** Sees to it that the preamble has what a snippet needs, and says so. */
   const provideFor = async ({ name, text }: Snippet) => {
     const needs = needsOf(text);
-    // A file that was put into the text comes this way too.
-    const forWhat = pathsIn(tree).has(name) ? name : `the snippet ${name}`;
+    // A file or table that was put into the text comes this way too.
+    const forWhat = name === TABLE || pathsIn(tree).has(name) ? name : `the snippet ${name}`;
     const capital = (t: string) => t.replace(/^the /, "The ");
     const root = project?.root;
     const own = activeRef.current;
@@ -1599,6 +1630,63 @@ export default function App() {
     add.forEach((n) => tell(n.line));
     if (add.length > 0) setDone({ text: [`${capital(forWhat)} needs ${what}, which ${main} doesn't have.`, ...problems].join(" "), act: { label: "Add it", run: addAll } });
     else if (problems.length > 0) setDone({ text: `${capital(forWhat)}: ${problems.join(" ")}` });
+  };
+  const makeTable = (rows: Rows, at: { from: number; to: number }) => {
+    const v = view.current;
+    if (!v) return;
+    insertSnippet({ name: TABLE, text: tableOf(rows, v.state.doc.sliceString(0, at.from, "\n")) }, at)(v);
+    v.focus();
+  };
+  const tableFromSelection = () => {
+    const v = view.current;
+    if (!v) return;
+    const { from, to } = v.state.selection.main;
+    const rows = rowsIn(v.state.doc.sliceString(from, to, "\n"), true);
+    if (rows) makeTable(rows, { from, to });
+    else setMessage("Select the lines of the table first. Their cells need tabs, commas, semicolons or | between them.");
+  };
+  /** Puts entries in the bibliography, but not again if they are there, and cites them. */
+  const citeEntries = async (entries: Written[], at: { from: number; to: number }) => {
+    const files = [...pathsIn(tree)].filter((p) => /\.bib$/i.test(p));
+    const taken = new Set<string>();
+    const dois = new Map<string, string>();
+    for (const f of files) for (const [small, { key, doi }] of keysIn(await textOf(f))) (taken.add(small), doi && dois.set(doi, key));
+    const added: string[] = [];
+    const keys = entries.map((e) => {
+      const doi = doiOf(e.text);
+      const there = doi && dois.get(doi);
+      if (there) return there;
+      const parsed = parseEntry(e.text);
+      const key = taken.has(e.key.toLowerCase()) && parsed ? keyFor(parsed, taken) : e.key;
+      taken.add(key.toLowerCase());
+      added.push(withKey(e, key));
+      return key;
+    });
+    const v = view.current;
+    if (!v) return;
+    v.dispatch({ selection: { anchor: at.from, head: at.to } });
+    const file = files[0] ?? "references.bib";
+    await addCitation(file, keys.join(", "), added.length > 0 ? added.join("\n\n") : null, true);
+    v.focus();
+    if (added.length === 0) setDone({ text: `${keys.join(", ")} ${keys.length > 1 ? "were" : "was"} in the bibliography already.` });
+  };
+  offerPasted.current = ({ from, to, what }) => {
+    const v = view.current;
+    const place = activeRef.current;
+    if (!v || !place) return;
+    const text = v.state.sliceDoc(from, to);
+    // The user may have written on meanwhile.
+    const act = (run: () => unknown) => async () => {
+      setDone(null);
+      if (activeRef.current === place && !covered.current && v.state.sliceDoc(from, to) === text) await run();
+      else setMessage("The pasted text has changed since, so it was left alone.");
+    };
+    if ("rows" in what) setDone({ text: "You pasted a table.", act: { label: "Make it a LaTeX table", run: act(() => makeTable(what.rows, { from, to })) } });
+    else
+      setDone({
+        text: what.entries.length > 1 ? `You pasted ${what.entries.length} BibTeX entries.` : "You pasted a BibTeX entry.",
+        act: { label: "Put in the bibliography and cite", run: act(() => citeEntries(what.entries, { from, to }).catch(fail)) },
+      });
   };
   whenInserted((which) => {
     providing.current = providing.current.then(() => provideFor(which)).catch(fail);
@@ -1792,6 +1880,7 @@ export default function App() {
             inEditor("emphasise"),
             inEditor("wrapCommand"),
             inEditor("wrapEnvironment"),
+            { label: "Turn the selected text into a table", run: tableFromSelection },
             inEditor("selectNext"),
             inEditor("fold"),
             inEditor("unfold"),
@@ -1927,6 +2016,7 @@ export default function App() {
                 onOpen={openFile}
                 onCreate={createEntry}
                 onRename={renameEntry}
+                onMove={moveEntry}
                 onDuplicate={duplicateEntry}
                 onAdd={chooseFiles}
                 onTrash={(e) => void trashEntry(e)}

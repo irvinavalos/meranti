@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import type { Entry } from "./api";
 import { FileIcon, Icon, Twisty } from "./Icon";
 import { MenuList } from "./MenuList";
-import { copyName, folderOf, joinPath } from "./paths";
+import { cleanPath, copyName, folderOf, isWithin, joinPath } from "./paths";
 import { keyOf, matches } from "./shortcuts";
 
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
   /** These reject with the reason if it wasn't possible. */
   onCreate: (path: string, folder: boolean) => Promise<void>;
   onRename: (from: string, to: string) => Promise<void>;
+  onMove: (path: string, folder: string) => void;
   onDuplicate: (entry: Entry, to: string) => Promise<void>;
   /** Asks for files from elsewhere to put in a folder. */
   onAdd: (folder: string) => void;
@@ -54,7 +55,8 @@ function NameField({ naming, depth, onDone, onCreate, onRename, onDuplicate }: {
     if (!wanted || wanted === old) return cancel();
     setBusy(true);
     try {
-      const path = joinPath(naming.folder, wanted);
+      const path = cleanPath(joinPath(naming.folder, wanted));
+      if (!path) throw "That is outside the project.";
       if ("entry" in naming) await (copy ? onDuplicate(naming.entry, path) : onRename(naming.entry.path, path));
       else await onCreate(path, naming.kind === "folder");
       // A new file is open in the editor now.
@@ -85,11 +87,76 @@ function NameField({ naming, depth, onDone, onCreate, onRename, onDuplicate }: {
   );
 }
 
-export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, onDuplicate, onAdd, onTrash, more }: Props) {
+/** How far the pointer goes before a click becomes a drag. */
+const SLIP = 6;
+/** How long it rests on a closed folder before that opens. */
+const OPENS = 600;
+
+/** Dragging an entry to another folder. The page's own way is taken by files from other programs. */
+function useDrag(onMove: Props["onMove"], onRest: (folder: string) => void) {
+  const [at, setAt] = useState<{ name: string; x: number; y: number } | null>(null);
+  /** The folder it would go to; null if it can't go there. */
+  const [over, setOver] = useState<string | null>(null);
+  const wasDragged = useRef(false);
+  const latest = useRef({ onMove, onRest });
+  latest.current = { onMove, onRest };
+  const stop = useRef(() => {});
+  useEffect(() => () => stop.current(), []);
+
+  const start = (down: PointerEvent, { path, name }: Entry) => {
+    wasDragged.current = false;
+    if (down.button !== 0) return;
+    let dragging = false;
+    let folder: string | null = null;
+    let rest = 0;
+    const move = (e: globalThis.PointerEvent) => {
+      if (!dragging && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < SLIP) return;
+      dragging = wasDragged.current = true;
+      setAt({ name, x: e.clientX, y: e.clientY });
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const to = under?.closest(".tree") ? (under.closest<HTMLElement>("[data-folder]")?.dataset.folder ?? "") : null;
+      const next = to === null || to === folderOf(path) || isWithin(to, path) ? null : to;
+      if (next === folder) return;
+      clearTimeout(rest);
+      folder = next;
+      setOver(next);
+      if (next) rest = window.setTimeout(() => latest.current.onRest(next), OPENS);
+    };
+    const end = (e?: Event) => {
+      clearTimeout(rest);
+      removeEventListener("pointermove", move);
+      for (const kind of ["pointerup", "pointercancel", "blur"]) removeEventListener(kind, end);
+      removeEventListener("keydown", key, true);
+      setAt(null);
+      setOver(null);
+      // After the click that this may be the end of.
+      setTimeout(() => (wasDragged.current = false));
+      if (dragging && e?.type === "pointerup" && folder !== null) latest.current.onMove(path, folder);
+    };
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || !dragging) return;
+      e.preventDefault();
+      e.stopPropagation();
+      end();
+    };
+    stop.current = end;
+    addEventListener("pointermove", move);
+    for (const kind of ["pointerup", "pointercancel", "blur"]) addEventListener(kind, end);
+    addEventListener("keydown", key, true);
+  };
+  /** Whether the click that comes now is only the end of a drag. */
+  const ended = () => wasDragged.current;
+  return { at, over, start, ended };
+}
+
+export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, onDuplicate, onMove, onAdd, onTrash, more }: Props) {
   /** Folders that differ from how they start: open at the top, closed below. */
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const [naming, setNaming] = useState<Naming | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
+  /** The entry that is to go to another folder, chosen from a list. */
+  const [moving, setMoving] = useState<(Menu & { entry: Entry }) | null>(null);
+  const drag = useDrag(onMove, (folder) => isOpen(folder) || toggle(folder));
 
   /** Row to focus once the list has been drawn, so that the keyboard stays in it. */
   const next = useRef<string | undefined>(undefined);
@@ -105,6 +172,8 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
     if (!now.delete(path)) now.add(path);
     setToggled(now);
   };
+  const folders = (items: Entry[]): string[] => items.flatMap((e) => (e.children ? [e.path, ...folders(e.children)] : []));
+  const placesFor = ({ path }: Entry) => ["", ...folders(entries)].filter((f) => f !== folderOf(path) && !isWithin(f, path));
   const add = (folder: string, kind: "file" | "folder") => {
     if (folder && !isOpen(folder)) toggle(folder);
     setNaming({ folder, kind });
@@ -143,13 +212,14 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
           <Fragment key={entry.path}>
           <li>
             <button
-              className={"row" + (entry.path === active ? " active" : "")}
+              className={"row" + (entry.path === active ? " active" : "") + (entry.children && drag.over === entry.path ? " drop" : "")}
               data-path={entry.path}
               // Where a file that is dropped here goes.
               data-folder={entry.children ? entry.path : folder}
               style={indent(depth)}
               aria-expanded={entry.children ? open : undefined}
-              onClick={() => (entry.children ? toggle(entry.path) : onOpen(entry.path))}
+              onPointerDown={(e) => drag.start(e, entry)}
+              onClick={() => drag.ended() || (entry.children ? toggle(entry.path) : onOpen(entry.path))}
               onContextMenu={(e) => openMenu(e, entry)}
               onKeyDown={(e) => onKey(e, entry)}
             >
@@ -176,9 +246,18 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
         <button className="tool" aria-label="New file" title="New file" onClick={() => add("", "file")}><Icon name="newFile" /></button>
         <button className="tool" aria-label="New folder" title="New folder" onClick={() => add("", "folder")}><Icon name="newFolder" /></button>
       </div>
-      <ul className="tree" ref={list} onContextMenu={(e) => openMenu(e, null)}>
+      <ul className={"tree" + (drag.over === "" ? " drop" : "")} ref={list} onContextMenu={(e) => openMenu(e, null)}>
         {level(entries, "", 0)}
       </ul>
+      {drag.at && <div className="dragged" style={{ left: drag.at.x + 12, top: drag.at.y + 8 }}>{drag.at.name}</div>}
+      {moving && (
+        <MenuList
+          at={moving}
+          note={`Move ${moving.entry.name} to`}
+          onClose={(back) => ((next.current = back ? moving.entry.path : undefined), setMoving(null))}
+          items={placesFor(moving.entry).map((f) => ({ label: f || "The project's folder", run: () => onMove(moving.entry.path, f) }))}
+        />
+      )}
       {menu && (
         <MenuList
           at={menu}
@@ -192,6 +271,7 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
               ? [
                   { label: "Duplicate", run: () => duplicate(target, siblings(target)) },
                   { label: "Rename", key: keyOf("rename"), run: () => rename(target) },
+                  ...(placesFor(target).length > 0 ? [{ label: "Move to another folder…", run: () => setMoving({ entry: target, x: menu.x, y: menu.y }) }] : []),
                   { label: "Move to trash", key: keyOf("trash"), run: () => onTrash(target) },
                 ]
               : []),

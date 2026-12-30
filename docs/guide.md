@@ -20,8 +20,12 @@ The manual. To install Meranti, see the [front page](../README.md).
 The engine and the PDF's side are in the settings.
 
 Right-click the file list to add, duplicate, rename or remove files; removed files go to the trash. Files dropped
-on the list are copied to the project. A picture dropped on the text also gets its LaTeX. Drag the lines
+on the list are copied to the project. Drag a file to another folder to move it. When a file is renamed or moved,
+`\input`, `\includegraphics` and the like change with it. A picture dropped on the text also gets its LaTeX. Drag the lines
 between panes to resize them; double-click one to reset it.
+
+Paste cells from a spreadsheet or a web page, or BibTeX, and Meranti offers to make a LaTeX table of them, or to
+put the entry in your bibliography and cite it.
 
 ## Shortcuts
 

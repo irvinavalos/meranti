@@ -13,6 +13,25 @@ export const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastInd
 
 export const joinPath = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
 
+/** Without `.` and `..`; null if it leads out of the project. */
+export function cleanPath(path: string): string | null {
+  const parts: string[] = [];
+  for (const p of path.split("/")) {
+    if (p === "..") {
+      if (parts.pop() === undefined) return null;
+    } else if (p && p !== ".") parts.push(p);
+  }
+  return parts.join("/");
+}
+
+/** The way from a folder to a file, as LaTeX wants it. */
+export function pathFrom(folder: string, path: string): string {
+  const from = folder ? folder.split("/") : [];
+  const to = path.split("/");
+  while (from.length > 0 && to.length > 1 && from[0] === to[0]) (from.shift(), to.shift());
+  return [...from.map(() => ".."), ...to].join("/");
+}
+
 /** A name for a copy: the next number if there is one, as in homework1.tex, or else a 2 at the end. */
 export function copyName(name: string, taken: ReadonlySet<string>): string {
   const dot = name.lastIndexOf(".");

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api } from "./api";
-import { doiIn, keyFor, keysIn, parseEntry, writeEntry, type Entry } from "./bibtex";
+import { doiIn, doiOf, entriesIn, keyFor, keysIn, parseEntry, writeEntry, type Entry } from "./bibtex";
 import { Dialog } from "./Dialog";
 
 /** Made if the project has no bibliography. */
@@ -29,8 +29,9 @@ export function CitationDialog({ files, read, canCite, onAdd, onClose }: Props) 
 
   const lookUp = async (e: FormEvent) => {
     e.preventDefault();
-    const doi = doiIn(text);
-    if (!doi) return setError("There is no DOI in this. One looks like 10.1093/comjnl/27.2.97; an arXiv number works too.");
+    const pasted = parseEntry(text);
+    const doi = pasted ? doiOf(text) : doiIn(text);
+    if (!doi && !pasted) return setError("There is no DOI in this. One looks like 10.1093/comjnl/27.2.97; an arXiv number works too.");
     setBusy(true);
     setError(null);
     try {
@@ -38,13 +39,14 @@ export function CitationDialog({ files, read, canCite, onAdd, onClose }: Props) 
       for (const path of files) {
         for (const [small, { key, doi: other }] of keysIn(await read(path))) {
           keys.add(small);
-          if (other === doi.toLowerCase()) return setThere({ file: path, key });
+          if (doi && other === doi.toLowerCase()) return setThere({ file: path, key });
         }
       }
-      const entry = parseEntry(await api.lookUpDoi(doi));
+      const entry = pasted ?? parseEntry(await api.lookUpDoi(doi!));
       if (!entry) throw "The answer of doi.org can't be read as a BibTeX entry.";
       setTaken(keys);
-      setKey(keyFor(entry, keys));
+      const own = pasted && entriesIn(text)?.[0].key;
+      setKey(own && !keys.has(own.toLowerCase()) ? own : keyFor(entry, keys));
       setFound(entry);
     } catch (e) {
       setError(String(e));
@@ -87,7 +89,7 @@ export function CitationDialog({ files, read, canCite, onAdd, onClose }: Props) 
         </form>
       ) : (
         <form className="citation" onSubmit={(e) => void lookUp(e)}>
-          <input data-focus aria-label="DOI or arXiv number" placeholder="DOI or arXiv number, or a link with one" spellCheck={false} value={text} onChange={(e) => (setText(e.target.value), setError(null))} />
+          <input data-focus aria-label="DOI, arXiv number or BibTeX" placeholder="DOI or arXiv number, a link with one, or BibTeX" spellCheck={false} value={text} onChange={(e) => (setText(e.target.value), setError(null))} />
           <p className={"note" + (error ? " error" : "")} role="status">{error ?? "This asks doi.org, so it needs a connection. Nothing but the DOI is sent."}</p>
           {buttons}
         </form>
