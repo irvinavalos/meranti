@@ -5,11 +5,12 @@ import { Twisty } from "./Icon";
 import { SnippetList } from "./SnippetList";
 import { chosen, clashes, prefer, toggled, type SnippetSet } from "./snippetSets";
 import type { Snippets } from "./useSnippets";
+import type { ChoiceFiles } from "./useChoiceFiles";
 
 const count = (n: number) => `${n} snippet${n === 1 ? "" : "s"}`;
 
 /** `project` is null without one, or if its settings can't be changed. */
-export function SnippetSettings({ of, first, project, needs, onNeeds }: { of: Snippets; /** Set to begin with, unfolded. */ first?: string; project: string | null; needs: EditorOptions["needs"]; onNeeds: (needs: EditorOptions["needs"]) => void }) {
+export function SnippetSettings({ of, files, first, project, needs, onNeeds }: { of: Snippets; files: ChoiceFiles; /** Set to begin with, unfolded. */ first?: string; project: string | null; needs: EditorOptions["needs"]; onNeeds: (needs: EditorOptions["needs"]) => void }) {
   const [open, setOpen] = useState<string | null>(first ?? null);
   const table = useRef<HTMLTableElement>(null);
   useEffect(() => {
@@ -55,7 +56,7 @@ export function SnippetSettings({ of, first, project, needs, onNeeds }: { of: Sn
             {isOwn(s.id) ? (
               <>
                 <input aria-label="Name of the set" placeholder="Name of the set" value={s.name} onChange={(e) => of.change(s.id, { name: e.target.value })} />
-                <SnippetList snippets={s.snippets} onChange={(snippets) => of.change(s.id, { snippets })} onDelete={() => void remove(s)} />
+                <SnippetList snippets={s.snippets} onChange={(snippets) => of.change(s.id, { snippets })} onDelete={() => void remove(s)} onSave={() => void files.save({ sets: [s] }, s.name)} />
               </>
             ) : (
               <>
@@ -115,6 +116,7 @@ export function SnippetSettings({ of, first, project, needs, onNeeds }: { of: Sn
       </label>
       <div className="actions">
         <button className="outlined" onClick={() => setOpen(of.add("New set", []))}>New set</button>
+        <button className="outlined" title="Sets that were saved as a file with Meranti" onClick={() => void files.load()}>Add saved sets…</button>
         {project && of.ofProject && <button className="outlined" onClick={() => of.setOfProject(null)}>Use the default sets here</button>}
       </div>
     </>

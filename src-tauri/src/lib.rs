@@ -1,4 +1,5 @@
 mod appearance;
+mod choices;
 mod compile;
 mod doi;
 mod dropped;
@@ -97,6 +98,9 @@ pub fn run() {
             appearance::open_licences,
             updates::check_for_updates,
             updates::open_releases,
+            choices::save_choices,
+            choices::open_choices,
+            appearance::add_themes,
             updates::open_manual,
             outside::open_address,
             compile::compile,

@@ -322,6 +322,11 @@ export const api = {
   /** The user's own themes; `name` is the file's, without `.css`. */
   listThemes: () => invoke<{ name: string; css: string }[]>("list_themes"),
   /** Returns the new theme's name. */
+  /** Returns the names they have now. */
+  addThemes: (themes: { name: string; css: string }[]) => invoke<string[]>("add_themes", { themes }),
+  /** Both ask the user for the file; null if none was chosen. */
+  saveChoices: (name: string, text: string) => invoke<string | null>("save_choices", { name, text }),
+  openChoices: () => invoke<string | null>("open_choices"),
   createTheme: (css: string) => invoke<string>("create_theme", { css }),
   openLicences: () => invoke<void>("open_licences"),
   /** Asks GitHub, so only when the user wants to know. */

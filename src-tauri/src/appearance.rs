@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::outside;
@@ -18,7 +18,7 @@ const MAX_SIZE: u64 = 512 * 1024;
 #[derive(Default)]
 pub struct ThemeWatch(Mutex<Option<RecommendedWatcher>>);
 
-#[derive(Serialize, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
 pub struct Theme {
     /// The file's name without `.css`.
     name: String,
@@ -57,9 +57,9 @@ fn read_themes(dir: &Path) -> Vec<Theme> {
 }
 
 /// Under a name that is still free, so that no theme is overwritten.
-fn add_theme(dir: &Path, css: &str) -> std::io::Result<String> {
+fn add_theme(dir: &Path, wanted: &str, css: &str) -> std::io::Result<String> {
     for n in 1.. {
-        let name = if n == 1 { "my-theme".to_string() } else { format!("my-theme-{n}") };
+        let name = if n == 1 { wanted.to_string() } else { format!("{wanted}-{n}") };
         match fs::File::create_new(dir.join(format!("{name}.css"))) {
             Ok(mut file) => {
                 file.write_all(css.as_bytes())?;
@@ -103,7 +103,30 @@ pub fn list_themes(app: AppHandle, state: State<'_, ThemeWatch>) -> Result<Vec<T
 /// Returns its name.
 #[tauri::command(async)]
 pub fn create_theme(app: AppHandle, css: String) -> Result<String, String> {
-    add_theme(&folder(&app)?, &css).map_err(|e| format!("Couldn't create the theme: {e}"))
+    add_theme(&folder(&app)?, "my-theme", &css).map_err(|e| format!("Couldn't create the theme: {e}"))
+}
+
+/// Themes from a file of settings. Returns the name of each here, which is another one if there
+/// is a different theme with its name.
+fn take_themes(dir: &Path, themes: &[Theme]) -> Result<Vec<String>, String> {
+    let there = read_themes(dir);
+    let mut names = vec![];
+    for t in themes {
+        let plain = !t.name.is_empty() && !t.name.starts_with('.') && !t.name.contains(['/', '\\', '\0']) && t.css.len() as u64 <= MAX_SIZE;
+        if !plain {
+            return Err(format!("The theme {} can't be used.", t.name));
+        }
+        names.push(match there.iter().find(|o| o.css == t.css) {
+            Some(same) => same.name.clone(),
+            None => add_theme(dir, &t.name, &t.css).map_err(|e| format!("The theme {}: {e}", t.name))?,
+        });
+    }
+    Ok(names)
+}
+
+#[tauri::command(async)]
+pub fn add_themes(app: AppHandle, themes: Vec<Theme>) -> Result<Vec<String>, String> {
+    take_themes(&folder(&app)?, &themes)
 }
 
 #[tauri::command(async)]
@@ -154,12 +177,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn themes_from_a_file_replace_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let theme = |name: &str, css: &str| Theme { name: name.into(), css: css.into() };
+        assert_eq!(take_themes(dir.path(), &[theme("sea", "a"), theme("sky", "b")]).unwrap(), ["sea", "sky"]);
+        assert_eq!(take_themes(dir.path(), &[theme("sea", "a"), theme("sky", "c")]).unwrap(), ["sea", "sky-2"]);
+        assert_eq!(read_themes(dir.path()).len(), 3);
+        for bad in ["../x", "", ".x", "a\\b"] {
+            assert!(take_themes(dir.path(), &[theme(bad, "z")]).is_err());
+        }
+    }
+
+    #[test]
     fn themes_are_css_files_and_never_overwritten() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("notes.txt"), "x").unwrap();
         fs::create_dir(dir.path().join("folder.css")).unwrap();
-        assert_eq!(add_theme(dir.path(), "a").unwrap(), "my-theme");
-        assert_eq!(add_theme(dir.path(), "b").unwrap(), "my-theme-2");
+        assert_eq!(add_theme(dir.path(), "my-theme", "a").unwrap(), "my-theme");
+        assert_eq!(add_theme(dir.path(), "my-theme", "b").unwrap(), "my-theme-2");
         let theme = |name: &str, css: &str| Theme { name: name.into(), css: css.into() };
         assert_eq!(read_themes(dir.path()), [theme("my-theme", "a"), theme("my-theme-2", "b")]);
     }

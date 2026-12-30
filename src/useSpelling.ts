@@ -17,6 +17,8 @@ export interface Spelling {
   /** Those with a dictionary. */
   languages: string[];
   words: SpellWords;
+  /** After the lists changed in another way. */
+  reread: () => void;
   add: (word: string, ofProject: boolean) => void;
   remove: (word: string, ofProject: boolean) => void;
 }
@@ -56,6 +58,7 @@ export function useSpelling(on: boolean, ofProject: string | null, ofDocument: s
   return useMemo(
     () => ({
       language, setLanguage, system, current, by, languages, words,
+      reread: () => change(api.spellWords()),
       add: (word, ofProject) => change(api.spellAdd(word, ofProject)),
       remove: (word, ofProject) => change(api.spellRemove(word, ofProject)),
     }),

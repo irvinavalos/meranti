@@ -66,6 +66,9 @@ settings, or in those of a project. If you used Meranti before 0.1.3, checking i
 The settings (Ctrl+,) have built-in themes, each for light and dark. You can choose any installed font for the
 interface and for the editor, and set the editor's text size, line spacing and ligatures.
 
+Under **Settings > About** you can save all of it as a file, with your shortcuts, snippets, preambles, themes and
+words, and load it on another computer. A single set of snippets or part of a preamble can be saved and added too.
+
 To make your own theme, choose **New theme from this one**. It creates a CSS file in
 `~/.config/io.github.irvinavalos.meranti/themes/` and shows the folder. Edit the file in any editor; each save
 shows in Meranti at once. The file lists the colours, and any other CSS works too. If your theme is only dark,

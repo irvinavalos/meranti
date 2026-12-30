@@ -14,6 +14,7 @@ import { colourOf } from "./themes";
 import type { Appearance } from "./useAppearance";
 import type { Packages } from "./usePackages";
 import type { Preambles } from "./usePreambles";
+import { useChoiceFiles, type ChoiceFiles } from "./useChoiceFiles";
 import type { Snippets } from "./useSnippets";
 import { languageName, type Spelling } from "./useSpelling";
 
@@ -265,6 +266,19 @@ function Updates({ version }: { version: string }) {
   );
 }
 
+function FileSettings({ files }: { files: ChoiceFiles }) {
+  return (
+    <div className="setting">
+      <span className="grow">
+        Settings as a file
+        <span className="note">For another computer: these settings and shortcuts, with your snippets, preambles, themes and words</span>
+      </span>
+      <button className="outlined" onClick={() => void files.load()}>Load…</button>
+      <button className="outlined" onClick={() => void files.save()}>Save…</button>
+    </div>
+  );
+}
+
 function About() {
   const [version, setVersion] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -316,10 +330,13 @@ function ScriptSettings({ programs, onPrograms, project }: { programs: Programs;
   );
 }
 
+const intoView = (e: HTMLElement | null) => e?.scrollIntoView({ block: "nearest" });
+
 export function SettingsDialog(p: Props) {
   const { settings, packages, appearance: look } = p;
   useEffect(look.loadFonts, [look.loadFonts]);
   const { progress } = packages;
+  const files = useChoiceFiles(p.spell.reread);
   const sections: [Section, string][] = [["look", "Appearance"], ["editor", "Editor"], ["snippets", "Snippets"], ["preambles", "Preambles"], ["pdf", "PDF and compiling"], ["scripts", "Scripts"]];
   if (p.projectName !== null) sections.push(["project", p.projectName]);
   sections.push(["about", "About"]);
@@ -372,7 +389,7 @@ export function SettingsDialog(p: Props) {
       <Toggle label="Outlined status bar" note="A line around each button along the bottom" on={look.pills} onClick={() => look.setPills(!look.pills)} />
       </>}
       {section === "editor" && <EditorSettings options={p.options} onOption={p.onOption} spell={p.spell} look={look} vim={p.vim} onVim={p.onVim} />}
-      {section === "snippets" && <SnippetSettings of={p.snippets} first={p.snippetSet} project={settings && p.projectName} needs={p.options.needs} onNeeds={(needs) => p.onOption({ needs })} />}
+      {section === "snippets" && <SnippetSettings of={p.snippets} files={files} first={p.snippetSet} project={settings && p.projectName} needs={p.options.needs} onNeeds={(needs) => p.onOption({ needs })} />}
       {section === "pdf" && <>
       <Setting label="PDF position">
         <PdfPlace value={p.pdf} onChange={p.onPdf} />
@@ -397,8 +414,9 @@ export function SettingsDialog(p: Props) {
       </div>
       </>}
       {section === "scripts" && <ScriptSettings programs={p.programs} onPrograms={p.onPrograms} project={p.projectName} />}
-      {section === "preambles" && <PreambleSettings of={p.preambles} project={p.projectParts} />}
-      {section === "about" && <About />}
+      {section === "preambles" && <PreambleSettings of={p.preambles} files={files} project={p.projectParts} />}
+      {section === "about" && <><FileSettings files={files} /><About /></>}
+      {files.note && <p ref={intoView} className={files.note.bad ? "note error" : "note"} role={files.note.bad ? "alert" : "status"}>{files.note.text}</p>}
       {section === "project" && (
         <>
           {settings ? (

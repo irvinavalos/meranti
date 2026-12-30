@@ -4,6 +4,7 @@ import { api } from "./api";
 import { Twisty } from "./Icon";
 import { partOf, sameText, type Part } from "./preambleParts";
 import type { Preambles } from "./usePreambles";
+import type { ChoiceFiles } from "./useChoiceFiles";
 
 /** What can be done with the parts of the open project. */
 export interface ProjectParts {
@@ -18,7 +19,7 @@ export interface ProjectParts {
 }
 
 /** `project` is null without one, or if it has no main file. */
-export function PreambleSettings({ of, project }: { of: Preambles; project: ProjectParts | null }) {
+export function PreambleSettings({ of, project, files }: { of: Preambles; project: ProjectParts | null; files: ChoiceFiles }) {
   const [open, setOpen] = useState<string | null>(null);
   const [used, setUsed] = useState<Pick<Part, "id" | "text">[]>([]);
   const [busy, setBusy] = useState(false);
@@ -86,6 +87,7 @@ export function PreambleSettings({ of, project }: { of: Preambles; project: Proj
                 <input aria-label="Name of the part" placeholder="Name of the part" value={p.name} onChange={(e) => of.change(p.id, { name: e.target.value })} onBlur={() => !inProject(p.id) && setOpen(of.settle(p.id))} />
                 <textarea aria-label="LaTeX of the part" className="part" spellCheck={false} rows={Math.min(18, Math.max(5, p.text.split("\n").length))} placeholder={"\\usepackage{…}\n\\newcommand{…}{…}"} value={p.text} onChange={(e) => of.change(p.id, { text: e.target.value })} />
                 <button className="outlined" onClick={() => void remove(p)}>Delete part</button>
+                {p.text.trim() && <button className="outlined" title="To take it to another computer, or give it to someone" onClick={() => void files.save({ parts: [p] }, p.name)}>Save as a file…</button>}
               </>
             ) : (
               <>
@@ -110,6 +112,7 @@ export function PreambleSettings({ of, project }: { of: Preambles; project: Proj
       <div className="actions">
         <button className="outlined" disabled={busy} title="Takes the preamble of a .tex file, or a simple .sty file" onClick={() => void fromFile()}>Import from a file…</button>
         <button className="outlined" onClick={() => setOpen(of.add("New part", ""))}>New part</button>
+        <button className="outlined" title="Parts that were saved as a file with Meranti" onClick={() => void files.load()}>Add saved parts…</button>
       </div>
       {project && changed.map((p) => (
         <div className="setting" key={p.id}>

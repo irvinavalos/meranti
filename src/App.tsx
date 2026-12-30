@@ -1930,6 +1930,7 @@ export default function App() {
             { label: "Live compile", on: live, run: toggleLive },
           ]
         : []),
+      { label: "Settings: Save as a file, or load from one", run: () => openSettings("about") },
       { label: "Vim mode", on: vim, run: () => setVimOn(!vim) },
       { label: "Editor: Relative line numbers", on: options.numbers === "relative", run: () => setOption({ numbers: options.numbers === "relative" ? "on" : "relative" }) },
       { label: "Editor: Line numbers", on: options.numbers !== "off", run: () => setOption({ numbers: options.numbers === "off" ? "on" : "off" }) },

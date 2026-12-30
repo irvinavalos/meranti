@@ -1,5 +1,5 @@
 // Interface choices that belong to this computer, not to a project.
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 function load<T>(key: string, fallback: T, valid: (v: unknown) => v is T): T {
   try {
@@ -9,6 +9,10 @@ function load<T>(key: string, fallback: T, valid: (v: unknown) => v is T): T {
     return fallback;
   }
 }
+
+const CHANGED = "prefs-changed";
+/** After something else than `usePref` wrote them. */
+export const rereadPrefs = () => dispatchEvent(new Event(CHANGED));
 
 /** Like useState, but remembered between sessions. */
 export function usePref<T>(key: string, fallback: T, valid: (v: unknown) => v is T) {
@@ -24,6 +28,11 @@ export function usePref<T>(key: string, fallback: T, valid: (v: unknown) => v is
     },
     [key],
   );
+  useEffect(() => {
+    const reread = () => setValue(load(key, fallback, valid));
+    addEventListener(CHANGED, reread);
+    return () => removeEventListener(CHANGED, reread);
+  }, [key, fallback, valid]);
   return [value, set] as const;
 }
 

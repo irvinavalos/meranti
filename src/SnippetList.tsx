@@ -4,7 +4,7 @@ import { isUsable, type Snippet } from "./editor/snippets";
 import { Icon } from "./Icon";
 
 /** The snippets of one set, to change. */
-export function SnippetList({ snippets, onChange, onDelete }: { snippets: Snippet[]; onChange: (next: Snippet[]) => void; onDelete: () => void }) {
+export function SnippetList({ snippets, onChange, onDelete, onSave }: { snippets: Snippet[]; onChange: (next: Snippet[]) => void; onDelete: () => void; onSave: () => void }) {
   const list = useRef<HTMLUListElement>(null);
   const change = (at: number, part: Partial<Snippet>) => onChange(snippets.map((s, i) => (i === at ? { ...s, ...part } : s)));
   const add = () => {
@@ -37,6 +37,7 @@ export function SnippetList({ snippets, onChange, onDelete }: { snippets: Snippe
       <div className="actions">
         <button className="outlined" onClick={add}>Add a snippet</button>
         <button className="outlined" onClick={onDelete}>Delete this set</button>
+        {snippets.length > 0 && <button className="outlined" title="To take it to another computer, or give it to someone" onClick={onSave}>Save as a file…</button>}
       </div>
     </>
   );
