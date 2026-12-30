@@ -27,6 +27,7 @@ Offline desktop LaTeX IDE (Tauri 2: Rust + React/TS) with a built-in engine and 
 ## Working style
 - Small commits, one logical step each; each builds and passes tests.
 - Test everything a change touches before calling it done, in the real app too, on a copy of a sample. Set up what a test lacks (a server, a key, papers) rather than reporting it as untested.
+- **Before calling a feature done, ask what is missing:** does it have what its siblings have (import, defaults)? What does a new user meet?
 - **Upkeep, with every feature:** update the docs it made wrong, delete what is done or stale from them, and keep them within the limits in `scripts/check-docs.sh`. Shorten instead of raising a limit. History belongs in commit messages.
 - Save tokens: filter output, read ranges, put several screenshots on one sheet.
 - /tmp has a small quota: keep cargo target folders out of it.
