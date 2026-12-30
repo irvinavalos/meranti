@@ -815,6 +815,7 @@ export default function App() {
     }
   };
   const savePdf = useCallback(() => void takePdf.current("save"), []);
+  const visit = useCallback((url: string) => void api.openAddress(url).catch(fail), [fail]);
   const openPdf = useCallback(() => void takePdf.current("open"), []);
 
   const scriptRef = useRef(script);
@@ -1659,6 +1660,7 @@ export default function App() {
       else if (matches(e, "goToFile")) setPalette(projectRef.current ? "" : ">");
       else if (matches(e, "commands")) setPalette(">");
       else if (matches(e, "goToHeading")) setPalette("@");
+      else if (matches(e, "back") && (e.target as Element).closest?.(".pdf")?.querySelector("[data-trail]")) return; // The PDF goes back.
       else if (matches(e, "back")) void travel("back");
       else if (matches(e, "forward")) void travel("forward");
       else if (matches(e, "nextTab")) switchTab(1);
@@ -2083,7 +2085,7 @@ export default function App() {
       <Suspense fallback={<section className="pdf" hidden={!showPdf} />}>
         <PdfPane
           data={pdf?.data ?? null}
-          path={pdf?.path ?? null}
+          path={pdf && project ? `${project.root}/${pdf.path}` : null}
           name={documents.length > 1 && main ? main : null}
           hint={compiling && downloads ? "Downloading the packages this document needs. That happens once, and later compiles take seconds." : result?.empty ? "The document has no text yet. Write something and compile it to see it here." : "Your PDF appears here after compiling."}
           hidden={!showPdf}
@@ -2093,6 +2095,7 @@ export default function App() {
           onPick={showSource}
           onSave={savePdf}
           onOpen={openPdf}
+          onVisit={visit}
         />
       </Suspense>
       {showSide && (

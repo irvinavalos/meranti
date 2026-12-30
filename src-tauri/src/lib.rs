@@ -98,6 +98,7 @@ pub fn run() {
             updates::check_for_updates,
             updates::open_releases,
             updates::open_manual,
+            outside::open_address,
             compile::compile,
             compile::cancel_compile,
             compile::built_pdf,

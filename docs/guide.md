@@ -43,6 +43,7 @@ F1 lists them all, and lets you change their keys. These are the ones to know fi
 | F12 or Ctrl+click | Go to a label, reference or included file; Alt+Left goes back |
 | Ctrl+J | Show the cursor's line in the PDF |
 | Double-click or Ctrl+click the PDF | Go to its source |
+| Click a link in the PDF | Follow it; Alt+Left goes back |
 | F8, Shift+F8 | Next and previous problem |
 | Shift+Alt+F | Format the file: indentation and blank lines, without changing the PDF |
 | Ctrl+. | Correct a misspelled word |
@@ -65,6 +66,8 @@ To make your own theme, choose **New theme from this one**. It creates a CSS fil
 `~/.config/io.github.irvinavalos.meranti/themes/` and shows the folder. Edit the file in any editor; each save
 shows in Meranti at once. The file lists the colours, and any other CSS works too. If your theme is only dark,
 add `color-scheme: dark;`. To share a theme, share the file.
+
+Text in the PDF can be selected and copied, and each PDF opens where you left it.
 
 The moon above the PDF shows its pages dark, in the theme's colours. Pictures keep their own colours, and the
 PDF file itself doesn't change.

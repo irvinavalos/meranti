@@ -61,6 +61,21 @@ pub fn open(target: impl AsRef<OsStr>) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Whether it is only an address of the web or for mail, and nothing that starts a program or names a file.
+fn is_address(text: &str) -> bool {
+    let known = ["http://", "https://", "mailto:"].iter().any(|s| text.len() > s.len() && text.get(..s.len()).is_some_and(|t| t.eq_ignore_ascii_case(s)));
+    known && !text.chars().any(|c| c.is_control() || c.is_whitespace())
+}
+
+/// Shows an address from a PDF, in the browser or mail program.
+#[tauri::command(async)]
+pub fn open_address(address: String) -> Result<(), String> {
+    if !is_address(&address) {
+        return Err(format!("Meranti only opens addresses of the web, and this isn't one: {address}"));
+    }
+    open(&address).map_err(|_| format!("Couldn't open {address}"))
+}
+
 /// The same for a file, and an error if there is no program for it. That is known only once the
 /// starter ends, but some stay for as long as the program is open.
 pub fn open_file(path: &Path) -> Result<(), String> {
@@ -79,6 +94,12 @@ pub fn open_file(path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_addresses_open() {
+        assert!(["https://a.org/b?c=1#d", "HTTP://a.org", "mailto:a@b.org"].iter().all(|a| is_address(a)));
+        assert!(["file:///etc/passwd", "--help", "https://", "/bin/sh", "javascript:1", "https://a b", "https://a\n"].iter().all(|a| !is_address(a)));
+    }
 
     #[test]
     fn only_what_the_appimage_added_goes() {

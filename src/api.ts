@@ -397,6 +397,8 @@ export const api = {
   /** Where new projects go at first. */
   usualFolder: () => invoke<string | null>("usual_folder"),
   /** In the browser. */
+  /** Of the web, or for mail. */
+  openAddress: (address: string) => invoke<void>("open_address", { address }),
   openManual: () => invoke<void>("open_manual"),
   /** A folder or file that the app was started with. */
   startupPath: () => invoke<string | null>("startup_path"),
