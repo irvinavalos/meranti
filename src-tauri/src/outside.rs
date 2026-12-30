@@ -4,6 +4,7 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 /// What the start script of the AppImage sets besides paths into it.
 const SET_BY_APPIMAGE: [&str; 5] = ["APPDIR", "APPIMAGE", "ARGV0", "OWD", "GTK_THEME"];
@@ -56,6 +57,21 @@ pub fn command(program: impl AsRef<OsStr>) -> Command {
 /// Show a folder or an address in the program the user has for it.
 pub fn open(target: impl AsRef<OsStr>) -> std::io::Result<()> {
     let mut child = command("xdg-open").arg(target).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
+/// The same for a file, and an error if there is no program for it. That is known only once the
+/// starter ends, but some stay for as long as the program is open.
+pub fn open_file(path: &Path) -> Result<(), String> {
+    let failed = || format!("No program on this computer opens {}.", path.display());
+    let mut child = command("xdg-open").arg(path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|_| failed())?;
+    for _ in 0..20 {
+        if let Ok(Some(status)) = child.try_wait() {
+            return if status.success() { Ok(()) } else { Err(failed()) };
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
     std::thread::spawn(move || child.wait());
     Ok(())
 }

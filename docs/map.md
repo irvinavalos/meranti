@@ -11,7 +11,7 @@ Not for reading through: `grep -i <topic> docs/map.md`. A path that no longer ex
 | `src/editor/structure.ts` | Headings and environments, read from the text in one pass and kept per document |
 | `src/editor/changes.ts` | Marks for lines changed since the last commit |
 | `src/editor/problems.ts` | Compile problems as marks on editor lines |
-| `src/pdf/PdfPane.tsx` | PDF.js viewer: lazy pages, fit width, zoom |
+| `src/pdf/PdfPane.tsx`, `src/pdf/zoom.ts` | PDF.js viewer: lazy pages, fit width, zoom; the sizes and what the wheel does |
 | `src/pdf/find.ts`, `src/pdf/FindBar.tsx` | Searching in the PDF: the text of a page and where matches are; the field above the pages |
 | `src/ProblemsPanel.tsx`, `src/Outline.tsx` | Presentational |
 | `src/FileTree.tsx` | The file list, its menu and typing names; `App.tsx` does the work |
@@ -57,7 +57,7 @@ Not for reading through: `grep -i <topic> docs/map.md`. A path that no longer ex
 | `src-tauri/src/keys.rs`, `src/editor/keyAt.ts`, `src/RenameKeyDialog.tsx` | Where labels and citation keys are used, and renaming them |
 | `src-tauri/src/lsp.rs` | Runs texlab; typed questions that carry the file's current text |
 | `src-tauri/src/scripts.rs`, `src/scripts.ts`, `src/ScriptPanel.tsx` | Running the project's scripts: one at a time, in the project folder, ended with the app. Output comes as `script-output` events, limited so that a flood can't stall the window. Which projects may do so is in the app's config folder; `runScript` in `App.tsx` asks |
-| `src-tauri/src/save_pdf.rs`, `src/handIn.ts` | Saving the PDF outside the project. Rust shows the dialog, so the UI never names such a place |
+| `src-tauri/src/save_pdf.rs`, `src/handIn.ts` | Opening the PDF in the user's viewer, and saving it outside the project. Rust shows the dialog, so the UI never names such a place |
 | `src/editor/where.ts` | Whether the cursor is in maths, prose, or a name; also in a formula that isn't finished |
 | `src/editor/lists.ts` | Enter in a list |
 | `src/documents.ts`, `documents()` in `project.rs` | Which document is compiled. Rust finds them and what they include, the UI picks; `compile` picks anew each time |

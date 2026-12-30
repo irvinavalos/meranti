@@ -338,6 +338,8 @@ export const api = {
   builtPdf: (main: string) => invoke<string | null>("built_pdf", { main }),
   /** Asks for a place and copies the PDF there. Resolves to that place, or null if there is none. */
   savePdf: (path: string, name: string) => invoke<string | null>("save_pdf", { path, name }),
+  /** In the user's own viewer. */
+  openPdf: (path: string) => invoke<void>("open_pdf", { path }),
   /** How many files the engine has begun to download for the build that runs. */
   onDownloads: (cb: (files: number) => void) => listen<number>("compile-downloads", (e) => cb(e.payload)),
   cancelCompile: () => invoke<void>("cancel_compile"),

@@ -8,6 +8,7 @@ import { Icon } from "../Icon";
 import { isBoolean, usePref } from "../prefs";
 import { imageLayer, outlines } from "./images";
 import { FindBar, useFind, type Hit } from "./FindBar";
+import { isZoom, nextZoom, wheelZoom } from "./zoom";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -30,10 +31,12 @@ interface Props {
   onFindCursor: (() => void) | null;
   /** A place was double-clicked or Ctrl+clicked, in points from the top left. */
   onSave: () => void;
+  onOpen: () => void;
   onPick: (page: number, x: number, y: number) => void;
 }
 
-const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 3];
+/** How long a size must stay before the pages are drawn sharp again; until then the old picture is stretched. */
+const SETTLE = 150;
 
 interface PageProps {
   doc: PDFDocumentProxy;
@@ -50,6 +53,7 @@ interface PageProps {
 function Page({ doc, index, scale, hits, current, mark, onMarkEnd, onPick }: PageProps) {
   const holder = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 612, height: 792 });
+  const drawn = useRef<PDFDocumentProxy | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,6 +61,8 @@ function Page({ doc, index, scale, hits, current, mark, onMarkEnd, onPick }: Pag
     let observer: IntersectionObserver | null = null;
 
     (async () => {
+      if (drawn.current === doc) await new Promise((done) => setTimeout(done, SETTLE));
+      if (cancelled) return;
       const page = await doc.getPage(index + 1);
       const el = holder.current;
       if (cancelled || !el) return;
@@ -75,6 +81,7 @@ function Page({ doc, index, scale, hits, current, mark, onMarkEnd, onPick }: Pag
         if (cancelled) return;
         const images = imageLayer(canvas, outlines(page.imageCoordinates));
         el.replaceChildren(...(images ? [canvas, images] : [canvas]));
+        drawn.current = doc;
       };
 
       // Only draw pages near the viewport; a thesis can have hundreds.
@@ -138,10 +145,10 @@ function Page({ doc, index, scale, hits, current, mark, onMarkEnd, onPick }: Pag
 }
 
 /** Memoised so dragging a divider doesn't re-render every page. */
-export const PdfPane = memo(function PdfPane({ data, path, name, hint, hidden, spot, find, onFindCursor, onPick, onSave }: Props) {
+export const PdfPane = memo(function PdfPane({ data, path, name, hint, hidden, spot, find, onFindCursor, onPick, onSave, onOpen }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   /** null fits the page to the pane. */
-  const [fixed, setFixed] = useState<number | null>(null);
+  const [fixed, setFixed] = usePref("pdf.zoom", null, isZoom);
   const [fit, setFit] = useState(1);
   const [dark, setDark] = usePref("pdf.dark", false, isBoolean);
   const scroller = useRef<HTMLDivElement>(null);
@@ -232,10 +239,51 @@ export const PdfPane = memo(function PdfPane({ data, path, name, hint, hidden, s
     };
   }, [doc]);
 
-  const step = (dir: 1 | -1) => {
-    const next = dir > 0 ? ZOOMS.find((z) => z > zoom) : [...ZOOMS].reverse().find((z) => z < zoom);
-    if (next) setFixed(next);
+  /** A place on a page that stays where it is in the window while the size changes. */
+  const held = useRef<{ page: Element; right: number; down: number; x: number; y: number } | null>(null);
+  const hold = useCallback((x: number, y: number) => {
+    const pages = [...(scroller.current?.children ?? [])];
+    const page = pages.find((p) => p.getBoundingClientRect().bottom >= y) ?? pages.at(-1);
+    if (!page) return;
+    const box = page.getBoundingClientRect();
+    held.current = { page, right: (x - box.left) / box.width, down: (y - box.top) / box.height, x, y };
+  }, []);
+  useLayoutEffect(() => {
+    const [el, at] = [scroller.current, held.current];
+    held.current = null;
+    if (!el || !at?.page.isConnected) return;
+    const box = at.page.getBoundingClientRect();
+    el.scrollBy(box.left + at.right * box.width - at.x, box.top + at.down * box.height - at.y);
+  }, [zoom]);
+  const holdMiddle = () => {
+    const box = scroller.current?.getBoundingClientRect();
+    if (box) hold(box.left + box.width / 2, box.top + box.height / 2);
   };
+  const step = (direction: 1 | -1) => {
+    const next = nextZoom(zoom, direction);
+    if (next === null) return;
+    holdMiddle();
+    setFixed(next);
+  };
+  const fitPage = () => (holdMiddle(), setFixed(null));
+
+  // React's own listener couldn't stop the page from scrolling too.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !doc) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const next = wheelZoom(zoomRef.current, e);
+      if (next === zoomRef.current) return;
+      hold(e.clientX, e.clientY);
+      // Several can come before the next drawing.
+      zoomRef.current = next;
+      setFixed(next);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [doc, hold, setFixed]);
 
   return (
     <section
@@ -243,9 +291,13 @@ export const PdfPane = memo(function PdfPane({ data, path, name, hint, hidden, s
       hidden={hidden}
       aria-label="PDF preview"
       onKeyDown={(e) => {
-        if (!doc || !matches(e, "find")) return;
+        if (!doc) return;
+        if (matches(e, "find")) open();
+        else if (matches(e, "biggerText")) step(1);
+        else if (matches(e, "smallerText")) step(-1);
+        else if (matches(e, "usualText")) fitPage();
+        else return;
         e.preventDefault();
-        open();
       }}
     >
       <div className="bar">
@@ -265,6 +317,11 @@ export const PdfPane = memo(function PdfPane({ data, path, name, hint, hidden, s
             <Icon name="save" />
           </button>
         )}
+        {doc && (
+          <button className="tool" aria-label="Open the PDF in your own viewer" title={tip("Open in your own viewer, for example to print", "openPdf")} onClick={onOpen}>
+            <Icon name="outside" />
+          </button>
+        )}
         <button
           className="tool"
           aria-label="Dark pages"
@@ -274,10 +331,10 @@ export const PdfPane = memo(function PdfPane({ data, path, name, hint, hidden, s
         >
           <Icon name="moon" />
         </button>
-        <button aria-pressed={fixed === null} onClick={() => setFixed(null)}>Fit</button>
-        <button className="tool" onClick={() => step(-1)} aria-label="Zoom out"><Icon name="minus" size={14} /></button>
+        <button aria-pressed={fixed === null} title={tip("Fit the page to the pane", "usualText")} onClick={fitPage}>Fit</button>
+        <button className="tool" title={tip("Zoom out, or Ctrl and the wheel", "smallerText")} onClick={() => step(-1)} aria-label="Zoom out"><Icon name="minus" size={14} /></button>
         <span className="zoom">{Math.round(zoom * 100)}%</span>
-        <button className="tool" onClick={() => step(1)} aria-label="Zoom in"><Icon name="plus" size={14} /></button>
+        <button className="tool" title={tip("Zoom in, or Ctrl and the wheel", "biggerText")} onClick={() => step(1)} aria-label="Zoom in"><Icon name="plus" size={14} /></button>
       </div>
       {doc && search.shown && <FindBar find={search} onClose={() => scroller.current?.focus()} />}
       {error && <p className="notice error">Can't show this PDF: {error}</p>}

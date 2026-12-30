@@ -101,6 +101,7 @@ pub fn run() {
             compile::get_settings,
             compile::set_settings,
             save_pdf::save_pdf,
+            save_pdf::open_pdf,
             scripts::scripts_allowed,
             scripts::allow_scripts,
             scripts::run_script,

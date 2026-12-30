@@ -6,18 +6,14 @@ All features planned for v1 are built, and it is released.
 
 ## Next
 1. **What a QA round found missing** (Dec 2026), best value first:
-   - A blank project opens with an error, as it has no text yet.
-   - Open the PDF in the system's viewer, which also prints.
    - Open a single `.tex` file, also from a file manager.
    - Duplicate a file.
-   - Zoom the PDF with Ctrl+wheel, and with the keys when it has the focus.
-   - Say that a first compile is downloading packages.
    - Drop files other than pictures on the file list.
    - The spelling language from the system.
    - Discard the changes to a file.
    - The palette lacks comment, go to definition and next problem.
 
-   After that: links and selecting text in the PDF; remembering its zoom and place; changing `\input` when a file is renamed, and moving files up; exporting settings and snippets; pasting tables and BibTeX; the manual and more keys within reach.
+   After that: links and selecting text in the PDF; remembering its place; changing `\input` when a file is renamed, and moving files up; exporting settings and snippets; pasting tables and BibTeX; the manual and more keys within reach.
 2. **Other desktops and distributions.** Tried only with sway: on Arch, and the AppImage with the files of Ubuntu 22.04 and Fedora 44. Not yet with GNOME, KDE, X11 or NVIDIA.
 3. **The name.** No register of trademarks has been searched for Meranti.
 

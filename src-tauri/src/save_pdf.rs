@@ -1,5 +1,5 @@
-//! Putting the PDF where the user wants it, which is usually outside the project.
-//! The place comes from the system's own dialog, never from the UI.
+//! The PDF outside the app: in the user's viewer, or saved where the user wants it, which is
+//! usually outside the project. That place comes from the system's own dialog, never from the UI.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -39,9 +39,40 @@ pub fn save_pdf(app: AppHandle, state: State<'_, ProjectState>, builds: State<'_
     Ok(Some(to.to_string_lossy().into_owned()))
 }
 
+/// Shows the PDF in the user's own viewer, which can also print it.
+#[tauri::command(async)]
+pub fn open_pdf(state: State<'_, ProjectState>, builds: State<'_, CompileState>, path: String) -> Result<(), String> {
+    let pdf = project::resolve(&state.root()?, &path)?;
+    // Anything else could be a program.
+    if !is_pdf(&pdf) {
+        return Err(format!("{path} is not a PDF"));
+    }
+    // One that is being written can't be read.
+    builds.between_builds(|| ());
+    crate::outside::open_file(&pdf)
+}
+
+fn is_pdf(path: &Path) -> bool {
+    use std::io::Read;
+    let mut start = [0; 5];
+    path.extension().is_some_and(|x| x.eq_ignore_ascii_case("pdf"))
+        && fs::File::open(path).and_then(|mut f| f.read_exact(&mut start)).is_ok()
+        && &start == b"%PDF-"
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_pdfs_are_opened() {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, text, good) in [("a.pdf", "%PDF-1.5", true), ("b.pdf", "#!/bin/sh", false), ("c.sh", "%PDF-1.5", false)] {
+            fs::write(dir.path().join(name), text).unwrap();
+            assert_eq!(is_pdf(&dir.path().join(name)), good, "{name}");
+        }
+        assert!(!is_pdf(&dir.path().join("none.pdf")));
+    }
 
     #[test]
     fn the_pdf_is_copied_with_its_ending_and_never_over_another_unasked() {

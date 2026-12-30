@@ -29,7 +29,8 @@ F1 lists them all, and lets you change their keys. These are the ones to know fi
 | Ctrl+S | Save and compile |
 | Ctrl+P | Go to a file, with a preview; then `>` for commands, `@` for headings, `:` for a line |
 | Ctrl+Shift+P | Find any command |
-| Ctrl+= / Ctrl+- / Ctrl+0 | Bigger, smaller or usual text |
+| Ctrl+= / Ctrl+- / Ctrl+0 | Bigger, smaller or usual text; the same for the PDF after a click on it, or Ctrl and the wheel |
+| Ctrl+Alt+P | Open the PDF in your own viewer, for example to print it |
 | Ctrl+Shift+T | Open the last closed tab again |
 | Ctrl+Shift+F, Ctrl+Shift+H | Search or replace in all files |
 | Ctrl+Alt+F | Search in the PDF |

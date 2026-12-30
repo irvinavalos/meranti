@@ -770,8 +770,9 @@ export default function App() {
     if (await saveAll()) await compile();
   }, [compile, saveAll]);
 
-  const saveThePdf = useRef<() => Promise<void>>(async () => {});
-  saveThePdf.current = async () => {
+  /** What to do with the PDF outside the app. */
+  const takePdf = useRef<(how: "save" | "open") => Promise<void>>(async () => {});
+  takePdf.current = async (how) => {
     const root = project?.root;
     if (!root || !main) return;
     // Never one that is behind the text.
@@ -780,7 +781,8 @@ export default function App() {
     if (!ready && !(await saveAll())) return;
     const r = ready ?? (await compile());
     if (!r || projectRef.current?.root !== root) return;
-    if (!r.pdf) return setMessage(r.empty ? "There is no PDF to save yet, as the document has no text." : "There is no PDF to save, as compiling failed. The problems below say why.");
+    if (!r.pdf) return setMessage(r.empty ? `There is no PDF to ${how} yet, as the document has no text.` : `There is no PDF to ${how}, as compiling failed. The problems below say why.`);
+    if (how === "open") return api.openPdf(r.pdf).catch(fail);
     const doubt = doubts(r);
     if (doubt && !(await ask(`${doubt} Save it anyway?`, { title: "Save the PDF", kind: "warning", okLabel: "Save anyway", cancelLabel: "Cancel" }))) return toggleProblems(true);
     try {
@@ -790,7 +792,8 @@ export default function App() {
       fail(e);
     }
   };
-  const savePdf = useCallback(() => void saveThePdf.current(), []);
+  const savePdf = useCallback(() => void takePdf.current("save"), []);
+  const openPdf = useCallback(() => void takePdf.current("open"), []);
 
   const scriptRef = useRef(script);
   scriptRef.current = script;
@@ -1588,6 +1591,7 @@ export default function App() {
       else if (matches(e, "toggleSide")) setSideShown(!sideShown);
       else if (matches(e, "compile")) void saveAllAndCompile();
       else if (matches(e, "savePdf") && projectRef.current) savePdf();
+      else if (matches(e, "openPdf") && projectRef.current) openPdf();
       else if (matches(e, "runScript") && projectRef.current) void runScript();
       else if (matches(e, "spelling") && activeRef.current && !covered.current) askSpelling.current(misspelledAt(view.current!, view.current!.state.selection.main.head));
       else if (matches(e, "findInPdf") && pdfPath.current) searchPdf();
@@ -1597,6 +1601,7 @@ export default function App() {
       else if (matches(e, "newProject")) setPanel("new");
       else if (matches(e, "settings")) setPanel("settings");
       else if (matches(e, "shortcuts")) setPanel("shortcuts");
+      else if ((["biggerText", "smallerText", "usualText"] as const).some((id) => matches(e, id)) && pdfPath.current && (e.target as Element).closest?.(".pdf")) return; // For the PDF.
       else if (matches(e, "biggerText")) resizeText.current(1);
       else if (matches(e, "smallerText")) resizeText.current(-1);
       else if (matches(e, "usualText")) resizeText.current(0);
@@ -1684,7 +1689,7 @@ export default function App() {
     });
     const withFile = active !== null && !diff && !picture;
     return [
-      ...(project ? [command("compile", () => void saveAllAndCompile()), command("savePdf", savePdf), command("runScript", () => void runScript())] : []),
+      ...(project ? [command("compile", () => void saveAllAndCompile()), command("savePdf", savePdf), command("openPdf", openPdf), command("runScript", () => void runScript())] : []),
       ...(scriptRuns ? [{ label: "Stop the script", run: () => void api.stopScript() }] : []),
       ...(withFile
         ? [
@@ -1993,6 +1998,7 @@ export default function App() {
           onFindCursor={active ? showInPdf : null}
           onPick={showSource}
           onSave={savePdf}
+          onOpen={openPdf}
         />
       </Suspense>
       {showSide && (
