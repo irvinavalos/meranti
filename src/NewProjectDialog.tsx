@@ -46,11 +46,13 @@ export function NewProjectDialog({ snippets, preambles, onOpen, onClose }: Props
   const [looking, setLooking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const folder = parent || nearby();
+  const [usualFolder, setUsualFolder] = useState("");
+  const folder = parent || nearby() || usualFolder;
 
   const load = () => api.listTemplates().then((all) => (setTemplates(all), all));
   const fail = (e: unknown) => setError(String(e));
   useEffect(() => void load().catch(fail), []);
+  useEffect(() => void api.usualFolder().then((f) => setUsualFolder(f ?? ""), console.error), []);
   const chosen = templates.find((t) => keyOf(t) === last) ?? templates[0];
   const choose = (key: string) => (setLast(key), setChanged(null), setParts(null), setRemember(false), setError(null));
 

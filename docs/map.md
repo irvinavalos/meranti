@@ -23,8 +23,9 @@ Not for reading through: `grep -i <topic> docs/map.md`. A path that no longer ex
 | `src/editor/links.ts` | What references, citations and includes point to |
 | `src/shortcuts.ts` | Every shortcut, with the user's own keys on top; handlers, tooltips and the F1 list read it through `matches` and `keyOf` |
 | `src/editor/keys.ts` | Runs CodeMirror's commands by those keys, in place of its own bindings |
+| `src/spokenLanguage.ts`, `src/useSpelling.ts` | Which dictionary: the project's choice, then what the preamble names, then the settings or the system |
 | `src/session.ts`, `src/Welcome.tsx` | Recent projects and what was open in each, in `localStorage`; the page without a project |
-| `src/prefs.ts` | Layout and appearance choices kept per computer in `localStorage`, not in the project |
+| `src/prefs.ts` | Choices kept per computer in `localStorage`, not in the project; `keepOldChoices` spares old users new defaults |
 | `src-tauri/src/lib.rs` | Command registration and managed state |
 | `src-tauri/src/project.rs` | `resolve`, listing, `atomic_write`, main-file detection, watcher |
 | `src-tauri/src/appearance.rs` | The user's themes (`themes/*.css` in the app's config folder, watched) and the list of fonts. In the UI: `src/useAppearance.ts`, `src/themes.ts` |

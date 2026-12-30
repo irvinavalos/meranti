@@ -20,7 +20,7 @@ import { linkedNames } from "./environment";
 import { formulas } from "./formula";
 import { minimap } from "./minimap";
 
-/** Everything that can be chosen, the usual first. */
+/** Everything that can be chosen, the usual first. Changing that needs a line in `keepOldChoices`. */
 export const CHOICES = {
   numbers: ["on", "relative", "off"],
   activeLine: [true, false],
@@ -39,9 +39,9 @@ export const CHOICES = {
   brackets: [true, false],
   suggest: [true, false],
   /** Typing in the name of a \begin changes its \end too, and the other way round. */
-  linkEnds: [false, true],
+  linkEnds: [true, false],
   /** Marks misspelled words; in which language is chosen elsewhere. */
-  spelling: [false, true],
+  spelling: [true, false],
   /** A look at the formula the cursor is in. */
   formula: [false, true],
   /** Marks references to nothing, and labels that aren't used. */

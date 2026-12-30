@@ -5,7 +5,7 @@ import { usePref } from "./prefs";
 import { BUILT_IN, MINE, active, chosen, isIds, isSets, newId, toggled, type SnippetSet } from "./snippetSets";
 
 const NONE: Snippet[] = [];
-const FIRST = [MINE];
+const FIRST = [MINE, "logic", "maths"];
 
 export interface Snippets {
   /** The user's sets, then those of Meranti. */

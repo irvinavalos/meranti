@@ -394,6 +394,10 @@ export const api = {
     invoke<string | null>("hover", { path, text, line, column }),
   /** Forget edited text passed to `complete` or `outline`; the file on disk counts again. */
   releaseText: (path: string) => invoke<void>("release_text", { path }),
+  /** Where new projects go at first. */
+  usualFolder: () => invoke<string | null>("usual_folder"),
+  /** In the browser. */
+  openManual: () => invoke<void>("open_manual"),
   /** A folder or file that the app was started with. */
   startupPath: () => invoke<string | null>("startup_path"),
   /** The project of a folder or file. `crowded` is one that holds everything, such as the home folder. */

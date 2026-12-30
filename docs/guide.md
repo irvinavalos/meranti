@@ -2,7 +2,7 @@
 
 The manual. To install Meranti, see the [front page](../README.md).
 
-[The window](#the-window) · [Shortcuts](#shortcuts) · [Looks](#looks) · [New projects](#new-projects) ·
+[The window](#the-window) · [Shortcuts](#shortcuts) · [Spelling](#spelling) · [Looks](#looks) · [New projects](#new-projects) ·
 [Preambles](#preambles) · [Snippets](#snippets) · [Vim mode](#vim-mode) · [Git](#git) · [LaTeX engines](#latex-engines)
 
 ## The window
@@ -45,9 +45,16 @@ F1 lists them all, and lets you change their keys. These are the ones to know fi
 | Double-click or Ctrl+click the PDF | Go to its source |
 | F8, Shift+F8 | Next and previous problem |
 | Shift+Alt+F | Format the file: indentation and blank lines, without changing the PDF |
-| Ctrl+. | Correct a misspelled word, once checking spelling is on in the settings |
+| Ctrl+. | Correct a misspelled word |
 | Ctrl+Space | Suggest commands, citations and labels |
 | F1 | All shortcuts, and changing their keys |
+
+## Spelling
+
+Misspelled words are marked: right-click one, or press Ctrl+., to correct it or add it to your words. The language
+is the one your document names with babel or polyglossia, or else your system's. You can choose another in the
+settings, or in those of a project. If you used Meranti before 0.1.3, checking is off until you turn it on under
+**Settings > Editor**.
 
 ## Looks
 

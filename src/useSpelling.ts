@@ -2,13 +2,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type SpellWords } from "./api";
 import { setSpelling } from "./editor/spelling";
 import { isString, usePref } from "./prefs";
+import { systemLanguage } from "./spokenLanguage";
 
 export interface Spelling {
-  /** The language of the app's settings; a project can choose another. */
+  /** The language of the app's settings, empty for the system's; a project can choose another. */
   language: string;
+  /** Empty if there is no dictionary for it. */
+  system: string;
   setLanguage: (language: string) => void;
-  /** The one in use. */
+  /** The one in use; empty if there is no dictionary for it. */
   current: string;
+  /** What chose it, other than the settings. */
+  by: "project" | "document" | null;
   /** Those with a dictionary. */
   languages: string[];
   words: SpellWords;
@@ -27,12 +32,17 @@ export function languageName(code: string): string {
   }
 }
 
-/** `files` is a new object whenever something changed in the project, such as its word list. */
-export function useSpelling(on: boolean, ofProject: string | null, files: unknown, fail: (e: unknown) => void): Spelling {
-  const [language, setLanguage] = usePref("spelling.language", "en-US", isString);
+/**
+ * `ofProject` is what the project's settings say, and `ofDocument` what the preamble does: empty
+ * for a language without a dictionary. `files` is a new object whenever something changed in the project, such as its word list.
+ */
+export function useSpelling(on: boolean, ofProject: string | null, ofDocument: string | null, files: unknown, fail: (e: unknown) => void): Spelling {
+  const [language, setLanguage] = usePref("spelling.language", "", isString);
   const [languages, setLanguages] = useState<string[]>([]);
   const [words, setWords] = useState<SpellWords>({ personal: [], project: [] });
-  const current = ofProject ?? language;
+  const system = useMemo(() => systemLanguage(languages, navigator.languages), [languages]);
+  const current = ofProject ?? ofDocument ?? (language || system);
+  const by = ofProject !== null ? "project" : ofDocument !== null ? "document" : null;
 
   useEffect(() => {
     api.spellLanguages().then(setLanguages, console.error);
@@ -40,15 +50,15 @@ export function useSpelling(on: boolean, ofProject: string | null, files: unknow
   useEffect(() => {
     api.spellWords().then((next) => setWords((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next)), console.error);
   }, [files]);
-  useEffect(() => setSpelling({ language: on ? current : null, words, onError: fail }), [current, fail, on, words]);
+  useEffect(() => setSpelling({ language: on && current ? current : null, words, onError: fail }), [current, fail, on, words]);
 
   const change = useCallback((job: Promise<SpellWords>) => void job.then(setWords, fail), [fail]);
   return useMemo(
     () => ({
-      language, setLanguage, current, languages, words,
+      language, setLanguage, system, current, by, languages, words,
       add: (word, ofProject) => change(api.spellAdd(word, ofProject)),
       remove: (word, ofProject) => change(api.spellRemove(word, ofProject)),
     }),
-    [change, current, language, languages, setLanguage, words],
+    [by, change, current, language, languages, setLanguage, system, words],
   );
 }

@@ -162,9 +162,14 @@ function EditorSettings({ options, onOption, spell, look, vim, onVim }: Pick<Pro
       {toggle("suggest", "Suggest while typing", `${keyOf("suggest")} suggests either way`)}
       <h2>Spelling</h2>
       {toggle("spelling", "Check spelling", `Right-click a marked word to correct it, or press ${keyOf("spelling")}`)}
-      <Setting label="Language" note={spell.current === spell.language ? "A project can have its own" : `This project has its own: ${languageName(spell.current)}`}>
+      <Setting label="Language" note={
+        spell.by === "project" ? `This project has its own: ${languageName(spell.current)}`
+        : spell.by === "document" ? (spell.current ? `The open document is in ${languageName(spell.current)}` : "The open document is in a language without a dictionary")
+        : "A document that names its language with babel is checked in that one"
+      }>
         <select value={spell.language} onChange={(e) => spell.setLanguage(e.target.value)}>
-          <LanguageOptions languages={spell.languages} chosen={spell.language} />
+          <option value="">Same as system ({spell.system ? languageName(spell.system) : "no dictionary"})</option>
+          <LanguageOptions languages={spell.languages} chosen={spell.language || null} />
         </select>
       </Setting>
       <WordList label="My words" words={spell.words.personal} onRemove={(w) => spell.remove(w, false)} />
@@ -268,6 +273,9 @@ function About() {
     <>
       <Setting label={`Meranti ${version}`} note="Free to use, change and pass on, without conditions (0BSD)">{null}</Setting>
       <Updates version={version} />
+      <Setting label="Manual" note="What Meranti can do, in your browser">
+        <button className="outlined" onClick={() => void api.openManual().catch((e) => setError(String(e)))}>Open the manual</button>
+      </Setting>
       <Setting label="Licences" note="Of the programs, fonts, dictionaries and libraries that come with Meranti, and where their source is">
         <button className="outlined" onClick={() => void api.openLicences().catch((e) => setError(String(e)))}>Show the files</button>
       </Setting>
@@ -412,7 +420,7 @@ export function SettingsDialog(p: Props) {
               </Setting>
               <Setting label="Spelling" note="The language this project is written in">
                 <select value={settings.language ?? ""} onChange={(e) => p.onSettings({ ...settings, language: e.target.value || null })}>
-                  <option value="">Same as in the editor settings</option>
+                  <option value="">What the document says, or else the editor settings</option>
                   <LanguageOptions languages={p.spell.languages} chosen={settings.language} />
                 </select>
               </Setting>

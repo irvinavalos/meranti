@@ -57,6 +57,13 @@ pub fn open_releases() -> Result<(), String> {
     outside::open(LATEST).map_err(|_| format!("Couldn't open a browser. The releases are at {LATEST}"))
 }
 
+/// The manual of this version, in the browser.
+#[tauri::command(async)]
+pub fn open_manual(app: AppHandle) -> Result<(), String> {
+    let address = format!("https://github.com/irvinavalos/meranti/blob/v{}/docs/guide.md", app.package_info().version);
+    outside::open(&address).map_err(|_| format!("Couldn't open a browser. The manual is at {address}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

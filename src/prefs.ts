@@ -61,3 +61,29 @@ export const isRowSpacing = (v: unknown): v is RowSpacing => Object.keys(ROW_SPA
 export const CORNERS = { round: null, slight: [3, 4, 6], square: [0, 0, 0] };
 export type Corners = keyof typeof CORNERS;
 export const isCorners = (v: unknown): v is Corners => Object.keys(CORNERS).includes(v as string);
+
+/**
+ * For someone who used the app before some defaults changed: writes down what they had, so that
+ * nothing changes for them. Runs before anything reads its choices.
+ */
+export function keepOldChoices(store: Pick<Storage, "getItem" | "setItem">) {
+  const read = (key: string): unknown => {
+    try {
+      return JSON.parse(store.getItem(key) ?? "null");
+    } catch {
+      return null;
+    }
+  };
+  try {
+    if (read("defaults") !== null) return;
+    if (read("recent") !== null) {
+      const options = read("editor.options");
+      store.setItem("editor.options", JSON.stringify({ spelling: false, linkEnds: false, ...(isRecord(options) ? options : {}) }));
+      if (read("spelling.language") === null) store.setItem("spelling.language", '"en-US"');
+      if (read("snippet.defaults") === null) store.setItem("snippet.defaults", '["mine"]');
+    }
+    store.setItem("defaults", "2");
+  } catch (e) {
+    console.error(e); // Then the new ones apply.
+  }
+}

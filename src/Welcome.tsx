@@ -4,7 +4,7 @@ import { forgetProject, recentProjects } from "./session";
 import { keyOf } from "./shortcuts";
 
 /** Shown while no project is open. */
-export function Welcome({ onNew, onPick, onFile, onOpen }: { onNew: () => void; onPick: () => void; onFile: () => void; onOpen: (root: string) => void }) {
+export function Welcome({ onNew, onPick, onFile, onManual, onOpen }: { onNew: () => void; onPick: () => void; onFile: () => void; onManual: () => void; onOpen: (root: string) => void }) {
   const [recent, setRecent] = useState(recentProjects);
   return (
     <div className="welcome">
@@ -15,6 +15,7 @@ export function Welcome({ onNew, onPick, onFile, onOpen }: { onNew: () => void; 
         <button className="outlined" onClick={onFile}><Icon name="file" /> Open file <kbd>{keyOf("openFile")}</kbd></button>
         <button className="outlined" onClick={onNew}><Icon name="newFolder" /> New project <kbd>{keyOf("newProject")}</kbd></button>
       </div>
+      {recent.length === 0 && <button className="link" onClick={onManual}>New here? Read the manual in your browser</button>}
       {recent.length > 0 && (
         <section aria-label="Recent projects">
           <h2>Recent</h2>

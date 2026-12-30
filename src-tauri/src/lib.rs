@@ -77,6 +77,7 @@ pub fn run() {
         .manage(spell::SpellState::default())
         .invoke_handler(tauri::generate_handler![
             project::startup_path,
+            project::usual_folder,
             project::locate_project,
             project::give_own_folder,
             project::open_project,
@@ -96,6 +97,7 @@ pub fn run() {
             appearance::open_licences,
             updates::check_for_updates,
             updates::open_releases,
+            updates::open_manual,
             compile::compile,
             compile::cancel_compile,
             compile::built_pdf,

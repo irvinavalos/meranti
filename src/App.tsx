@@ -26,6 +26,7 @@ import { misspelledAt, spelling, type Misspelled } from "./editor/spelling";
 import { setVim, vimActions, vimWants } from "./editor/vim";
 import { createEditorState, docText } from "./editor/setup";
 import { canInsert, insertionOf, isTable } from "./editor/insertFile";
+import { documentLanguage } from "./spokenLanguage";
 import { insertSnippet, preview, whenInserted, type Snippet } from "./editor/snippets";
 import { chooseMain, passedOver } from "./documents";
 import { doubts, pdfName } from "./handIn";
@@ -43,7 +44,7 @@ import { Palette, type Command } from "./Palette";
 import { isWithin, movedPath, folderOf } from "./paths";
 import { DEFAULT_EDITOR_SIZE, EDITOR_SIZES, isBoolean, isRecord, isSide, isSideTab, usePref, type Side, type SideTab } from "./prefs";
 import { IS_PICTURE, Picture } from "./Picture";
-import { insertions, missing, needsOf, readPreamble } from "./preamble";
+import { insertions, live as withoutComments, missing, needsOf, readPreamble } from "./preamble";
 import { clashesOf, pathOf, placesFor, rolesOf, sameText, usedIn, withoutPart, type Part } from "./preambleParts";
 import { ProblemsPanel } from "./ProblemsPanel";
 import { LANGUAGES, addOutput, languageOf, programOf, readPrograms } from "./scripts";
@@ -229,7 +230,9 @@ export default function App() {
 
   const fail = useCallback((e: unknown) => setMessage(String(e)), []);
 
-  const spell = useSpelling(options.spelling, settings?.language ?? null, tree, fail);
+  /** The language that the preamble names, if any. */
+  const [documentSpeaks, setDocumentSpeaks] = useState<string | null>(null);
+  const spell = useSpelling(options.spelling, settings?.language ?? null, documentSpeaks, tree, fail);
   const addPictures = useRef<(files: File[]) => Promise<void>>(async () => {});
   addPictures.current = async (files) => {
     const [root, place] = [projectRef.current?.root, activeRef.current];
@@ -291,6 +294,7 @@ export default function App() {
   }, []);
   const askSpelling = useRef<(word: Misspelled | null) => void>(() => {});
   askSpelling.current = (word) => {
+    if (options.spelling && !spell.current) return setMessage("There is no dictionary for the language of this document. The settings have those that there are, under Editor.");
     if (!word) return setMessage(options.spelling ? "The word at the cursor isn't marked as misspelled." : "Checking spelling is off. Turn it on in Settings, under Editor.");
     api.spellSuggest(spell.current, word.text).then((found) => setAsked({ word, found }), fail);
   };
@@ -1419,6 +1423,21 @@ export default function App() {
     });
   }, [project, settings, tree]);
 
+  useEffect(() => {
+    let stale = false;
+    void (async () => {
+      let preamble = "";
+      const read = async (path: string) => {
+        const text = await textOf(path);
+        preamble += withoutComments(text).split("\\begin{document}")[0];
+        return text;
+      };
+      if (main) await readPreamble(main, pathsIn(tree), read).catch(() => null);
+      if (!stale) setDocumentSpeaks(documentLanguage(preamble));
+    })();
+    return () => void (stale = true);
+  }, [main, tree]);
+
   const addCitation = async (file: string, key: string, entry: string | null, cite: boolean) => {
     const v = view.current;
     if (cite && v) {
@@ -1850,6 +1869,7 @@ export default function App() {
         run: () => void openProject(r.root),
       })),
       command("settings", () => setPanel("settings")),
+      { label: "Open the manual", run: () => void api.openManual().catch(fail) },
       command("shortcuts", () => setPanel("shortcuts")),
     ];
   };
@@ -2054,7 +2074,7 @@ export default function App() {
                 </dl>
               </>
             ) : (
-              <Welcome onNew={() => setPanel("new")} onPick={() => void pickProject()} onFile={() => void pickFile()} onOpen={(root) => void openProject(root)} />
+              <Welcome onNew={() => setPanel("new")} onPick={() => void pickProject()} onFile={() => void pickFile()} onManual={() => void api.openManual().catch(fail)} onOpen={(root) => void openProject(root)} />
             )}
           </div>
         )}

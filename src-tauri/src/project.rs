@@ -13,7 +13,7 @@ use std::time::Duration;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use regex::Regex;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Folder for build output inside a project. Never shown in the tree.
 pub const BUILD_DIR: &str = ".meranti";
@@ -332,6 +332,14 @@ pub fn startup_path() -> Option<String> {
     let path = crate::outside::from_start(given.clone().into());
     // One that doesn't exist is worth a message, but not an option meant for other programs.
     (path.exists() || !given.to_string_lossy().starts_with('-')).then(|| path.to_string_lossy().into_owned())
+}
+
+/// Where new projects go at first: Documents, or else the home folder.
+#[tauri::command]
+pub fn usual_folder(app: AppHandle) -> Option<String> {
+    let home = std::env::home_dir()?;
+    let documents = app.path().document_dir().ok().filter(|d| d.is_dir());
+    Some(documents.unwrap_or(home).to_string_lossy().into_owned())
 }
 
 /// What to open for a path from outside the app.

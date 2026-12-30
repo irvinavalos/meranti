@@ -5,10 +5,7 @@ Only what is open, and what was left out on purpose. What is done is in `git log
 All features planned for v1 are built, and it is released.
 
 ## Next
-1. **What a QA round found missing** (Dec 2026), best value first:
-   - The spelling language from the system.
-
-   After that: links and selecting text in the PDF; remembering its place; changing `\input` when a file is renamed, and moving files up; exporting settings and snippets; pasting tables and BibTeX; the manual and more keys within reach.
+1. **What a QA round found missing** (Dec 2026): links and selecting text in the PDF; remembering its place; changing `\input` when a file is renamed, and moving files up; exporting settings and snippets; pasting tables and BibTeX; shortcuts for more commands.
 2. **Other desktops and distributions.** Tried only with sway: on Arch, and the AppImage with the files of Ubuntu 22.04 and Fedora 44. Not yet with GNOME, KDE, X11 or NVIDIA.
 3. **The name.** No register of trademarks has been searched for Meranti.
 
