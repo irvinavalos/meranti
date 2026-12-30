@@ -51,7 +51,7 @@ F1 lists them all, and lets you change their keys. These are the ones to know fi
 
 ## Spelling
 
-Misspelled words are marked: right-click one, or press Ctrl+., to correct it or add it to your words. The language
+Misspelled words are marked: right-click one, or press Ctrl+., to correct it or add it to your words. English knows the usual words of mathematics too. The language
 is the one your document names with babel or polyglossia, or else your system's. You can choose another in the
 settings, or in those of a project. If you used Meranti before 0.1.3, checking is off until you turn it on under
 **Settings > Editor**.

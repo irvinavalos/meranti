@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type SpellWords } from "./api";
 import { setSpelling } from "./editor/spelling";
 import { isString, usePref } from "./prefs";
-import { systemLanguage } from "./spokenLanguage";
+import { dictionaryFor, systemLanguage } from "./spokenLanguage";
 
 export interface Spelling {
   /** The language of the app's settings, empty for the system's; a project can choose another. */
@@ -41,7 +41,7 @@ export function useSpelling(on: boolean, ofProject: string | null, ofDocument: s
   const [languages, setLanguages] = useState<string[]>([]);
   const [words, setWords] = useState<SpellWords>({ personal: [], project: [] });
   const system = useMemo(() => systemLanguage(languages, navigator.languages), [languages]);
-  const current = ofProject ?? ofDocument ?? (language || system);
+  const current = ofProject ?? dictionaryFor(ofDocument, language || system);
   const by = ofProject !== null ? "project" : ofDocument !== null ? "document" : null;
 
   useEffect(() => {

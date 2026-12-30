@@ -20,6 +20,8 @@ const SYSTEM: &[&str] = &["/usr/share/hunspell", "/usr/share/myspell", "/usr/sha
 /// Longer ones are no words, and would take long to look up.
 const LONGEST: usize = 60;
 const SUGGESTIONS: usize = 6;
+/// Words of mathematics that English dictionaries lack, with American spelling. One per line.
+const MATHS: &str = include_str!("maths-words.txt");
 
 #[derive(Default)]
 pub struct SpellState {
@@ -91,9 +93,28 @@ fn dictionary(app: &AppHandle, state: &SpellState, language: &str) -> Result<Arc
     }
     let all = find(&folders(app)?);
     let base = all.get(language).ok_or_else(|| format!("There is no dictionary for {language}. Choose another language in the settings."))?;
-    let new = Arc::new(load(base).map_err(|e| format!("The dictionary for {language} can't be read: {e}"))?);
+    let mut new = load(base).map_err(|e| format!("The dictionary for {language} can't be read: {e}"))?;
+    add_maths(&mut new, language);
+    let new = Arc::new(new);
     *loaded = Some((language.to_string(), new.clone()));
     Ok(new)
+}
+
+fn add_maths(dictionary: &mut Dictionary, language: &str) {
+    if language.split('-').next() != Some("en") {
+        return;
+    }
+    let mut add = |word: &str| {
+        // It could only fail on the marks that a dictionary puts after a word.
+        let _ = dictionary.add(word);
+        let _ = dictionary.add(&format!("{word}'s"));
+    };
+    for word in MATHS.lines() {
+        add(word);
+        if language != "en-US" && word.contains("iz") {
+            add(&word.replace("iz", "is"));
+        }
+    }
 }
 
 fn is_right(dictionary: &Dictionary, word: &str) -> bool {
@@ -266,6 +287,20 @@ mod tests {
             let d = load(&all[language]).unwrap();
             assert!(is_right(&d, right), "{language} {right}");
             assert!(!is_right(&d, wrong), "{language} {wrong}");
+        }
+    }
+
+    #[test]
+    fn english_knows_mathematics() {
+        for language in ["en-US", "en-GB"] {
+            let mut d = load(&bundled()[language]).unwrap();
+            assert!(!is_right(&d, "surjective"));
+            add_maths(&mut d, language);
+            for word in ["surjective", "Surjective", "Sylow", "Sylow’s", "nonabelian", "Hölder", "Cauchy-Schwarz", "homomorphisms"] {
+                assert!(is_right(&d, word), "{language} {word}");
+            }
+            assert!(!is_right(&d, "surjectve") && suggest(&d, "surjectve").contains(&"surjective".to_string()));
+            assert_eq!(is_right(&d, "parametrise"), language == "en-GB");
         }
     }
 

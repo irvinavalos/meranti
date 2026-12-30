@@ -3,7 +3,9 @@
 /** What babel and polyglossia call the languages that have a dictionary. */
 const NAMES: Record<string, string> = Object.fromEntries(
   Object.entries({
-    "en-US": "english american usenglish USenglish",
+    // Many write only this, wherever they are from.
+    en: "english",
+    "en-US": "american usenglish USenglish",
     "en-GB": "british ukenglish UKenglish australian newzealand canadian",
     de: "german ngerman austrian naustrian swissgerman nswissgerman",
     fr: "french francais frenchb acadian canadien",
@@ -16,7 +18,10 @@ const NAMES: Record<string, string> = Object.fromEntries(
 /** Others that babel knows, to tell them from its other options. */
 const OTHERS = /^(?:afrikaans|albanian|arabic|armenian|basque|belarusian|bengali|breton|bulgarian|catalan|croatian|czech|danish|esperanto|estonian|finnish|galician|georgian|n?greek|polutonikogreek|hebrew|hindi|hungarian|magyar|icelandic|indonesian|irish|japanese|korean|latin|latvian|lithuanian|n?norsk|norwegian|nynorsk|persian|polish|romanian|russian|scottish|serbianc?|slovak|slovene|slovenian|swedish|thai|turkish|ukrainian|vietnamese|welsh)$/;
 
-/** `preamble` is without comments. Null if it doesn't say; empty for a language without a dictionary. */
+/** `usual` is the user's own choice, or the system's. It says which English is meant. */
+export const dictionaryFor = (spoken: string | null, usual: string): string => (spoken === null ? usual : spoken !== "en" ? spoken : /^en\b/.test(usual) ? usual : "en-US");
+
+/** `preamble` is without comments. Null if it doesn't say; `en` for any English, and empty for a language without a dictionary. */
 export function documentLanguage(preamble: string): string | null {
   const code = (name: string, variant = "") => NAMES[variant] ?? NAMES[name] ?? "";
   const set = /\\set(?:default|main)language\s*(?:\[([^\]]*)\]\s*)?\{\s*(\w+)\s*\}/.exec(preamble);

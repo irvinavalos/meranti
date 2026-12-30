@@ -57,6 +57,11 @@ it("doesn't judge acronyms, names of programs and numbers", () => {
   expect(["the", "Knuth", "NASA", "arXiv", "PhD", "x", "10th"].filter(isOrdinary)).toEqual(["the", "Knuth"]);
 });
 
+it("takes the name of a file for no word", () => {
+  expect(words("Run scripts/count.py, then see data.csv. The end.py")).toBe("Run then see The");
+  expect(words("It is so.textual and a.b")).toBe("It is so textual and a b");
+});
+
 it("is quick on a long document", () => {
   const text = "\\section{One} Some words $x^2$ and \\cite{key} more \\emph{text}. % note\n".repeat(20_000);
   const start = performance.now();

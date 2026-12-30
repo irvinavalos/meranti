@@ -45,7 +45,8 @@ const ENV_ARGUMENTS: Record<string, number> = {
 /** Commands for accents and hyphens, which belong to the word around them. */
 const IN_WORD = /^\\(?:["'`^~=.]|[bcdHkruv](?=\s*\{)|-|(?:ss|o|O|l|L|ae|AE|oe|OE|aa|AA|i|j)(?![A-Za-z]))/;
 const WORD = /[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}]|['’-](?=[\p{L}]))*/uy;
-const ADDRESS = /(?:https?:\/\/|www\.)[^\s{}]+|[\w.+-]+@[\w-]+\.[\w.]+/y;
+/** On the web, of mail, or of a file. */
+const ADDRESS = /[\w./-]*\w\.(?:tex|bib|sty|cls|pdf|png|jpe?g|svg|csv|tsv|txt|dat|json|toml|py|ipynb|jl|cpp|html|zip)(?![\w-])|(?:https?:\/\/|www\.)[^\s{}]+|[\w.+-]+@[\w-]+\.[\w.]+/y;
 const LETTER = /\p{L}/u;
 
 const endOf = (text: string, what: string, from: number) => {

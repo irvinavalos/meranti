@@ -168,7 +168,7 @@ function EditorSettings({ options, onOption, spell, look, vim, onVim }: Pick<Pro
         : "A document that names its language with babel is checked in that one"
       }>
         <select value={spell.language} onChange={(e) => spell.setLanguage(e.target.value)}>
-          <option value="">Same as system ({spell.system ? languageName(spell.system) : "no dictionary"})</option>
+          <option value="">System: {spell.system ? languageName(spell.system) : "no dictionary"}</option>
           <LanguageOptions languages={spell.languages} chosen={spell.language || null} />
         </select>
       </Setting>

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { documentLanguage, systemLanguage } from "./spokenLanguage";
+import { dictionaryFor, documentLanguage, systemLanguage } from "./spokenLanguage";
 
 test("the document's own language", () => {
   expect(documentLanguage("\\usepackage{amsmath}")).toBeNull();
@@ -11,6 +11,16 @@ test("the document's own language", () => {
   expect(documentLanguage("\\usepackage[english,polish]{babel}")).toBe("");
   expect(documentLanguage("\\setdefaultlanguage[variant=british]{english}")).toBe("en-GB");
   expect(documentLanguage("\\setmainlanguage{russian}\n\\setotherlanguage{english}")).toBe("");
+});
+
+test("plain English is the user's own", () => {
+  const spoken = documentLanguage("\\usepackage[english]{babel}");
+  expect(dictionaryFor(spoken, "en-GB")).toBe("en-GB");
+  expect(dictionaryFor(spoken, "de")).toBe("en-US");
+  expect(dictionaryFor(spoken, "")).toBe("en-US");
+  expect(dictionaryFor(documentLanguage("\\usepackage[american]{babel}"), "en-GB")).toBe("en-US");
+  expect(dictionaryFor(null, "en-GB")).toBe("en-GB");
+  expect(dictionaryFor("", "en-GB")).toBe("");
 });
 
 test("the system's language, or the closest", () => {
