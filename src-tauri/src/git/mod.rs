@@ -9,7 +9,7 @@ mod remote;
 mod run;
 mod status;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -94,6 +94,20 @@ pub fn git_unstage(app: AppHandle, project: State<'_, ProjectState>, state: Stat
     let _writing = state.writing.lock().map_err(|e| e.to_string())?;
     let repo = repo(&app, &project)?;
     commit::unstage(&repo, &in_repo(&repo, &project, &paths)?)
+}
+
+/// Bring a file back to the last commit. What it is now goes to the trash.
+#[tauri::command(async)]
+pub fn git_discard(app: AppHandle, project: State<'_, ProjectState>, state: State<'_, GitState>, path: String, from: Option<String>) -> Result<()> {
+    let _writing = state.writing.lock().map_err(|e| e.to_string())?;
+    let repo = repo(&app, &project)?;
+    let file = project::resolve(&project.root()?, &path)?;
+    let mut paths = in_repo(&repo, &project, &[Some(path.clone()), from].into_iter().flatten().collect::<Vec<_>>())?.into_iter();
+    let path = paths.next().unwrap_or_default();
+    // The project may be a folder inside the repository.
+    let top = file.ancestors().nth(Path::new(&path).components().count()).ok_or("Invalid path")?;
+    let keep = |file: &Path| trash::delete(file).map_err(|e| format!("Couldn't move your version to the trash, so nothing was discarded. {e}"));
+    commit::discard(&repo, top, &path, paths.next().as_deref(), keep)
 }
 
 /// Stage `content` for a file, for including only some of its changes. False,

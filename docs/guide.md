@@ -109,7 +109,8 @@ The result pane of a merge keeps the ordinary keys.
 ## Git
 
 The Git panel uses your own keys and logins. Tick files, or open one and tick single changes, then describe
-them and commit (Ctrl+K, Ctrl+Enter). The branch name opens the list of branches; the arrows pull and push.
+them and commit (Ctrl+K, Ctrl+Enter). The arrow beside a file discards its changes: it goes back to the last
+commit, and your version to the trash. The branch name opens the list of branches; the arrows pull and push.
 
 When a pull or merge conflicts, open each listed file to see your version, the result and their version side
 by side. Changes that don't clash are already combined; choose yours, theirs or both for the rest, or edit the

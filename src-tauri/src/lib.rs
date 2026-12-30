@@ -115,6 +115,7 @@ pub fn run() {
             git::git_stage,
             git::git_unstage,
             git::git_stage_text,
+            git::git_discard,
             git::git_commit,
             git::git_diff,
             git::git_committed,

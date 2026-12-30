@@ -8,7 +8,7 @@ import { FileName, Letter } from "./FileName";
 import { History } from "./History";
 import { MergeBox, MergeFiles } from "./MergeBox";
 import type { Git } from "./useGit";
-import { Twisty } from "../Icon";
+import { Icon, Twisty } from "../Icon";
 
 interface Props {
   git: Git;
@@ -103,6 +103,11 @@ function ChangedFile({ file, git, active, merged, onOpen }: FileProps) {
         <FileName path={file.path} />
         <Letter kind={kind} />
       </button>
+      {!file.conflict && !merged && (
+        <button className="tool discard" aria-label={`Discard the changes to ${file.path}`} title="Discard the changes" disabled={git.busy !== null} onClick={() => void git.discard(file)}>
+          <Icon name="undo" size={14} />
+        </button>
+      )}
     </li>
   );
 }

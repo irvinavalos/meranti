@@ -458,6 +458,8 @@ export const api = {
   /** Stage this text for a file. False, changing nothing, if its staged text is no longer `expected`. */
   gitStageText: (path: string, expected: string, content: string) =>
     invoke<boolean>("git_stage_text", { path, expected, content }),
+  /** Brings a file back to the last commit; what it is now goes to the trash. */
+  gitDiscard: (path: string, from: string | null) => invoke<void>("git_discard", { path, from }),
   gitCommit: (message: string) => invoke<void>("git_commit", { message }),
   gitSetIdentity: (name: string, email: string) => invoke<void>("git_set_identity", { name, email }),
   /** Null if there is no change in the text. `from` is a renamed file's earlier path. */

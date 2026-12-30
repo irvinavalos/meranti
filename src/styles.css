@@ -211,6 +211,9 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .changes, .history, .branches { flex: 1; min-height: 90px; overflow: auto; padding: 4px 0; }
 .changes h3, .branches h3 { margin: 10px 10px 4px; }
 .row-line { display: flex; align-items: center; padding-left: 10px; }
+/* Takes no room from the name until it is wanted, but the keyboard can still reach it. */
+.row-line .discard { flex: none; }
+.row-line:not(:hover, :focus-within) .row:not(.active) + .discard { width: 0; padding: 0; opacity: 0; overflow: hidden; }
 .row-line.all { flex: none; height: 34px; gap: 8px; }
 .row-line input, .no-tick { flex: none; width: 14px; height: 14px; margin: 0; }
 .changes .row, .history .details .row { gap: 0; }

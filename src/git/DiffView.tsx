@@ -149,6 +149,7 @@ export function DiffView({ shown: { path, commit }, git, onEdit }: Props) {
             <button className="tool" aria-label="Next change" title={tip("Next change", "nextChange")} onClick={() => jump(goToNextChunk)}><Icon name="down" size={14} /></button>
           </>
         )}
+        {!commit && file && !file.conflict && !git.status?.merge && <button disabled={git.busy !== null} onClick={() => void git.discard(file)}>Discard changes</button>}
         {!commit && diff?.new != null && <button onClick={onEdit}>Edit file</button>}
       </div>
       {note && <p className="hint">{note}</p>}

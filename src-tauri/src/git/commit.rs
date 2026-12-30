@@ -1,7 +1,9 @@
 //! Choosing what goes into a commit, and making it.
 
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
+use super::merge;
 use super::run::{Repo, Result};
 
 /// Null-separated paths for `--pathspec-from-file`, so any number fits.
@@ -23,6 +25,42 @@ pub fn unstage(repo: &Repo, paths: &[String]) -> Result<()> {
         return Ok(());
     }
     repo.write(&["reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"], Some(&list(paths)))?.check()?;
+    Ok(())
+}
+
+fn in_last_commit(repo: &Repo, path: &str) -> Result<bool> {
+    // It fails if there is no commit at all.
+    let found = repo.read(&["ls-tree", "--name-only", "--full-tree", "HEAD", "--", path])?;
+    Ok(found.ok && !found.stdout.is_empty())
+}
+
+/// Bring a file back to the last commit, or take it away if it is new. `keep` gets what is there
+/// now, and if that fails nothing changes. `top` is the repository's folder, and `from` the
+/// earlier path of a renamed file.
+pub fn discard(repo: &Repo, top: &Path, path: &str, from: Option<&str>, keep: impl FnOnce(&Path) -> std::result::Result<(), String>) -> Result<()> {
+    if merge::state(repo, None)?.is_some() {
+        return Err("Finish or stop the merge first.".into());
+    }
+    let there = |path: &str| top.join(path).symlink_metadata().ok();
+    if there(path).is_some_and(|m| m.is_dir()) {
+        return Err(format!("{path} is a folder now.").into());
+    }
+    if let Some(from) = from.filter(|f| there(f).is_some()) {
+        return Err(format!("There is another {from} by now, which would be replaced. Rename one of them first.").into());
+    }
+    let mut back = vec![];
+    for p in [Some(path), from].into_iter().flatten() {
+        if in_last_commit(repo, p)? {
+            back.push(p.to_string());
+        }
+    }
+    if there(path).is_some() {
+        keep(&top.join(path))?;
+    }
+    unstage(repo, &[Some(path), from].into_iter().flatten().map(String::from).collect::<Vec<_>>())?;
+    if !back.is_empty() {
+        repo.write(&["checkout", "-q", "HEAD", "--pathspec-from-file=-", "--pathspec-file-nul"], Some(&list(&back)))?.check()?;
+    }
     Ok(())
 }
 
@@ -91,6 +129,55 @@ mod tests {
         commit(&t.repo(), "Second", &GO).unwrap();
         assert_eq!(t.git(&["ls-files"]), "c.tex\n");
         assert!(commit(&t.repo(), " \n", &GO).is_err());
+    }
+
+    #[test]
+    fn discarding_keeps_a_copy_and_touches_nothing_else() {
+        use std::cell::RefCell;
+        let t = TestRepo::new();
+        let read = |path: &str| std::fs::read_to_string(t.root.join(path)).ok();
+        let kept = RefCell::new(vec![]);
+        let keep = |file: &Path| {
+            kept.borrow_mut().push(std::fs::read_to_string(file).unwrap());
+            std::fs::remove_file(file).map_err(|e| e.to_string())
+        };
+        // Before the first commit everything is new.
+        t.write("early.tex", "early\n");
+        t.git(&["add", "early.tex"]);
+        discard(&t.repo(), &t.root, "early.tex", None, keep).unwrap();
+        assert_eq!((read("early.tex"), t.git(&["ls-files"])), (None, String::new()));
+
+        for f in ["a *.tex", "a b.tex", "gone.tex", "old.tex"] {
+            t.commit(f, &format!("{f}, line one\nline two\nline three\n"));
+        }
+        t.write("a *.tex", "staged\n");
+        t.git(&["add", "a *.tex"]);
+        t.write("a *.tex", "mine\n");
+        t.write("a b.tex", "other\n");
+        std::fs::remove_file(t.root.join("gone.tex")).unwrap();
+        t.git(&["mv", "old.tex", "new.tex"]);
+        t.write("unknown.tex", "unknown\n");
+
+        let fails = discard(&t.repo(), &t.root, "a *.tex", None, |_| Err("no trash".into())).unwrap_err();
+        assert_eq!((fails.message.as_str(), read("a *.tex").unwrap().as_str()), ("no trash", "mine\n"));
+        discard(&t.repo(), &t.root, "a *.tex", None, keep).unwrap();
+        discard(&t.repo(), &t.root, "gone.tex", None, keep).unwrap();
+        discard(&t.repo(), &t.root, "new.tex", Some("old.tex"), keep).unwrap();
+        discard(&t.repo(), &t.root, "unknown.tex", None, keep).unwrap();
+        assert!(read("a *.tex").unwrap().starts_with("a *.tex, line one"));
+        assert!(read("gone.tex").is_some() && read("old.tex").is_some());
+        assert_eq!((read("new.tex"), read("unknown.tex")), (None, None));
+        // A star in a name isn't a pattern.
+        assert_eq!(read("a b.tex").unwrap(), "other\n");
+        assert_eq!(t.git(&["status", "--porcelain"]).trim(), "M \"a b.tex\"");
+        assert_eq!(kept.borrow().len(), 4);
+        assert_eq!(kept.borrow()[1], "mine\n");
+
+        // Something else has the old name by now.
+        t.git(&["mv", "old.tex", "new.tex"]);
+        t.write("old.tex", "precious\n");
+        assert!(discard(&t.repo(), &t.root, "new.tex", Some("old.tex"), keep).is_err());
+        assert_eq!(read("old.tex").unwrap(), "precious\n");
     }
 
     #[test]

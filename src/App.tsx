@@ -1795,6 +1795,7 @@ export default function App() {
             ...(git.status
               ? [
                   { label: "Git: Switch, create or merge a branch", run: () => (openSide("git"), git.setView("branches")) },
+                  ...git.status.files.filter((f) => f.path === (diff?.path ?? active) && !f.conflict && !git.status!.merge).map((f) => ({ label: "Git: Discard the changes to this file", run: () => void git.discard(f) })),
                   { label: "Git: Show the history", run: () => (openSide("git"), git.setView("history")) },
                   ...(git.status.remote
                     ? [

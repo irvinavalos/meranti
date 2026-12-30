@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type GitError, type GitStatus } from "../api";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { api, type FileStatus, type GitError, type GitStatus } from "../api";
 
 interface Editor {
   /** Folder of the open project. */
@@ -146,7 +147,22 @@ export function useGit({ project, saveAll, queued, reload, showConflict }: Edito
     [run],
   );
 
-  return { view, setView, status, error, setError, note, busy, pull, push, mergeBranch, draft, setDraft, mergeDraft, setMergeDraft, refresh, run };
+  const discard = useCallback(
+    async (file: FileStatus) => {
+      const { path, from } = file;
+      const what =
+        from ? `Undo renaming ${from} to ${path}? Any changes to it go too.`
+        : file.staged === "added" || (!file.staged && file.unstaged === "added") ? `Discard ${path}? It is new, so no commit has it.`
+        : `Discard your changes to ${path}? It goes back to how it was in the last commit.`;
+      const gone = file.unstaged === "deleted" || (file.staged === "deleted" && !file.unstaged);
+      // Bringing a file back loses nothing.
+      if (!gone && !(await ask(`${what} Your version goes to the trash.`, { title: "Discard changes", kind: "warning", okLabel: "Discard", cancelLabel: "Cancel" }))) return;
+      if (await run("Discarding", () => api.gitDiscard(path, from), true)) setNote(gone ? `Brought back ${path}` : `Discarded the changes to ${path}`);
+    },
+    [run],
+  );
+
+  return { discard, view, setView, status, error, setError, note, busy, pull, push, mergeBranch, draft, setDraft, mergeDraft, setMergeDraft, refresh, run };
 }
 
 export type Git = ReturnType<typeof useGit>;
