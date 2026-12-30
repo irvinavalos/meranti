@@ -64,7 +64,7 @@ pub fn open(target: impl AsRef<OsStr>) -> std::io::Result<()> {
 /// The same for a file, and an error if there is no program for it. That is known only once the
 /// starter ends, but some stay for as long as the program is open.
 pub fn open_file(path: &Path) -> Result<(), String> {
-    let failed = || format!("No program on this computer opens {}.", path.display());
+    let failed = || format!("No program on this computer opens {}.", path.file_name().unwrap_or_default().to_string_lossy());
     let mut child = command("xdg-open").arg(path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|_| failed())?;
     for _ in 0..20 {
         if let Ok(Some(status)) = child.try_wait() {

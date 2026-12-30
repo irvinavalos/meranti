@@ -1227,14 +1227,15 @@ export default function App() {
   const openPath = useCallback(async (path: string) => {
     try {
       let { root, file, crowded } = await api.locateProject(path);
+      const here = projectRef.current?.root;
+      if (here && file && isWithin(`${root}/${file}`, here)) return await openFile(`${root}/${file}`.slice(here.length + 1));
       if (file && crowded) {
         const name = file.split("/").pop()!;
         const yes = await ask(`Meranti opens a file together with its folder, and ${root} holds too much else for that. Copy ${name} to a new folder beside it, and open that? Files it uses, such as pictures, aren't copied.`, { title: "Open a file", kind: "info", okLabel: "Copy and open", cancelLabel: "Cancel" });
         if (!yes) return;
         ({ root, file } = await api.locateProject(await api.giveOwnFolder(path)));
       }
-      if (file && root === projectRef.current?.root) await openFile(file);
-      else await openProject(root, file);
+      await openProject(root, file);
     } catch (e) {
       fail(e);
     }

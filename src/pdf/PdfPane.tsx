@@ -265,7 +265,11 @@ export const PdfPane = memo(function PdfPane({ data, path, name, hint, hidden, s
     holdMiddle();
     setFixed(next);
   };
-  const fitPage = () => (holdMiddle(), setFixed(null));
+  const fitPage = () => {
+    // Without a change of size nothing would let go of the place again.
+    if (fixed !== null && fixed !== fit) holdMiddle();
+    setFixed(null);
+  };
 
   // React's own listener couldn't stop the page from scrolling too.
   useEffect(() => {

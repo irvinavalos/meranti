@@ -359,7 +359,7 @@ fn count(dir: &Path, most: usize) -> usize {
     let mut found = 0;
     for e in fs::read_dir(dir).into_iter().flatten().flatten() {
         found += 1;
-        if found < most && e.file_type().is_ok_and(|t| t.is_dir()) && !HIDDEN.iter().any(|h| e.file_name() == *h) {
+        if found < most && e.file_type().is_ok_and(|t| t.is_dir()) && !HIDDEN.iter().any(|h| e.file_name() == *h) && !e.path().join("pyvenv.cfg").is_file() {
             found += count(&e.path(), most - found);
         }
         if found >= most {
@@ -383,9 +383,10 @@ fn locate(path: &Path, home: Option<&Path>) -> Result<Located, String> {
     let document = |p: &Path| p.extension().is_some_and(|x| x == "tex") && fs::read(p).is_ok_and(|t| String::from_utf8_lossy(&t).contains("\\documentclass"));
     let has_document = |dir: &&Path| !general(dir) && fs::read_dir(dir).into_iter().flatten().flatten().any(|e| document(&e.path()));
     let around = || folder.ancestors().take(3).find(has_document).filter(|_| !document(&full));
-    let root = folder.ancestors().find(settled).or_else(around).unwrap_or(folder);
+    let chosen = folder.ancestors().find(settled);
+    let root = chosen.or_else(around).unwrap_or(folder);
     let file = full.strip_prefix(root).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
-    Ok(found(root, Some(file), general(root) || count(root, CROWD) >= CROWD))
+    Ok(found(root, Some(file), general(root) || (chosen.is_none() && count(root, CROWD) >= CROWD)))
 }
 
 /// The project that a file or folder belongs to: the closest folder with Meranti's settings, or else its own.
