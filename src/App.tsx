@@ -236,6 +236,11 @@ export default function App() {
   const savesItself = () => liveRef.current || optionsRef.current.autosave !== "off";
 
   const fail = useCallback((e: unknown) => setMessage(String(e)), []);
+  /** Says what to do first. Unlike a failure, it goes by itself once the user does something: see `dropAdvice`. */
+  const advice = useRef<string | null>(null);
+  const advise = useCallback((text: string) => setMessage((advice.current = text)), []);
+  const dropAdvice = useCallback(() => setMessage((m) => (m === advice.current ? null : m)), []);
+  useEffect(() => void (done && dropAdvice()), [done, dropAdvice]);
 
   /** The language that the preamble names, if any. */
   const [documentSpeaks, setDocumentSpeaks] = useState<string | null>(null);
@@ -301,8 +306,8 @@ export default function App() {
   }, []);
   const askSpelling = useRef<(word: Misspelled | null) => void>(() => {});
   askSpelling.current = (word) => {
-    if (options.spelling && !spell.current) return setMessage("There is no dictionary for the language of this document. The settings have those that there are, under Editor.");
-    if (!word) return setMessage(options.spelling ? "The word at the cursor isn't marked as misspelled." : "Checking spelling is off. Turn it on in Settings, under Editor.");
+    if (options.spelling && !spell.current) return advise("There is no dictionary for the language of this document. The settings have those that there are, under Editor.");
+    if (!word) return advise(options.spelling ? "The word at the cursor isn't marked as misspelled." : "Checking spelling is off. Turn it on in Settings, under Editor.");
     api.spellSuggest(spell.current, word.text).then((found) => setAsked({ word, found }), fail);
   };
   const correct = ({ word }: { word: Misspelled }, right: string) => {
@@ -381,6 +386,7 @@ export default function App() {
   }, [stateOf]);
 
   const onEdit = useCallback(() => {
+    dropAdvice();
     refreshDirty();
     keepSoon();
     refreshOutline(OUTLINE_DELAY);
@@ -391,7 +397,7 @@ export default function App() {
     }
     clearTimeout(liveTimer.current);
     liveTimer.current = window.setTimeout(() => void liveCompile.current(), LIVE_DELAY);
-  }, [keepSoon, refreshDirty, refreshOutline]);
+  }, [dropAdvice, keepSoon, refreshDirty, refreshOutline]);
 
   const trackCursor = useCallback((state: EditorState | null) => {
     cursorPlace.set(state && placeOf(state));
@@ -415,7 +421,7 @@ export default function App() {
   /** Open files as they are in the last commit. */
   const committed = useRef(new Map<string, string | null>());
   const showChanges = useRef<(change: Shown) => Promise<void>>(async () => {});
-  const followed = useCallback((to: { file: string | null; line: number | null } | null) => (to ? void goTo.current(to) : setMessage("There is nothing to go to from here.")), []);
+  const followed = useCallback((to: { file: string | null; line: number | null } | null) => (to ? void goTo.current(to) : advise("There is nothing to go to from here.")), []);
   const goTo = useRef<(to: { file: string | null; line: number | null }) => Promise<void>>(async () => {});
   const offerPasted = useRef<(pasted: Pasted) => void>(() => {});
   const makeState = useCallback(
@@ -571,7 +577,7 @@ export default function App() {
     const path = activeRef.current;
     if (!path || covered.current) return;
     setMessage(null);
-    if (!IS_LATEX.test(path)) return setMessage("Only .tex files can be formatted.");
+    if (!IS_LATEX.test(path)) return advise("Only .tex files can be formatted.");
     format(path).catch(fail);
   }, [fail, format]);
 
@@ -812,7 +818,7 @@ export default function App() {
     if (!ready && !(await saveAll())) return;
     const r = ready ?? (await compile());
     if (!r || projectRef.current?.root !== root) return;
-    if (!r.pdf) return setMessage(r.empty ? `There is no PDF to ${how} yet, as the document has no text.` : `There is no PDF to ${how}, as compiling failed. The problems below say why.`);
+    if (!r.pdf) return advise(r.empty ? `There is no PDF to ${how} yet, as the document has no text.` : `There is no PDF to ${how}, as compiling failed. The problems below say why.`);
     if (how === "open") return api.openPdf(r.pdf).catch(fail);
     const doubt = doubts(r);
     if (doubt && !(await ask(`${doubt} Save it anyway?`, { title: "Save the PDF", kind: "warning", okLabel: "Save anyway", cancelLabel: "Cancel" }))) return toggleProblems(true);
@@ -839,7 +845,7 @@ export default function App() {
       const path = shown ?? last?.path;
       if (!root || startingScript.current) return;
       if (last && !last.result && !last.error) return toggleScript(true);
-      if (!path) return setMessage(`Open a script first, such as a .py file. Meranti can run ${Object.values(LANGUAGES).map((l) => l.name).join(", ")}.`);
+      if (!path) return advise(`Open a script first, such as a .py file. Meranti can run ${Object.values(LANGUAGES).map((l) => l.name).join(", ")}.`);
       const program = programOf(languageOf(path)!, programs);
       startingScript.current = true;
       try {
@@ -942,7 +948,7 @@ export default function App() {
     try {
       const line = v.state.doc.lineAt(v.state.selection.main.head).number;
       const found = await api.sourceToPdf(pdf, file, line);
-      if (!found) return setMessage(`Nothing in this PDF comes from ${file}.`);
+      if (!found) return advise(`Nothing in this PDF comes from ${file}.`);
       setPdfShown(true);
       setSpot(found);
     } catch (e) {
@@ -1644,7 +1650,7 @@ export default function App() {
     const { from, to } = v.state.selection.main;
     const rows = rowsIn(v.state.doc.sliceString(from, to, "\n"), true);
     if (rows) makeTable(rows, { from, to });
-    else setMessage("Select the lines of the table first. Their cells need tabs, commas, semicolons or | between them.");
+    else advise("Select the lines of the table first. Their cells need tabs, commas, semicolons or | between them.");
   };
   /** Puts entries in the bibliography, but not again if they are there, and cites them. */
   const citeEntries = async (entries: Written[], at: { from: number; to: number }) => {
@@ -1680,7 +1686,7 @@ export default function App() {
     const act = (run: () => unknown) => async () => {
       setDone(null);
       if (activeRef.current === place && !covered.current && v.state.sliceDoc(from, to) === text) await run();
-      else setMessage("The pasted text has changed since, so it was left alone.");
+      else advise("The pasted text has changed since, so it was left alone.");
     };
     if ("rows" in what) setDone({ text: "You pasted a table.", act: { label: "Make it a LaTeX table", run: act(() => makeTable(what.rows, { from, to })) } });
     else
@@ -1721,7 +1727,7 @@ export default function App() {
     const line = state.doc.lineAt(state.selection.main.head);
     const key = keyAt(line.text, state.selection.main.head - line.from, /\.bib$/i.test(path));
     if (key) setRenaming(key);
-    else setMessage("There is no label or citation key at the cursor.");
+    else advise("There is no label or citation key at the cursor.");
   }, []);
 
   const searchPdf = useCallback(() => {
@@ -1837,7 +1843,7 @@ export default function App() {
       if (!v || !place || activeRef.current !== place) return;
       setPicture(null);
       const before = v.state.doc.sliceString(0, v.state.selection.main.from, "\n");
-      if (docText(v.state).includes("\\begin{document}") && !before.includes("\\begin{document}")) return setMessage("Put the cursor where it should go first, somewhere after \\begin{document}.");
+      if (docText(v.state).includes("\\begin{document}") && !before.includes("\\begin{document}")) return advise("Put the cursor where it should go first, somewhere after \\begin{document}.");
       insertSnippet({ name: path, text: insertionOf(path, folder, text, before) })(v);
       v.focus();
     } catch (e) {
