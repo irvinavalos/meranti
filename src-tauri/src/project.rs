@@ -554,6 +554,39 @@ pub fn duplicate_entry(state: State<'_, ProjectState>, from: String, to: String,
     duplicate(&state.root()?, &from, &to, &texts)
 }
 
+/// Copies a file from outside to a folder of the project, and gives its new path. Never replaces
+/// another; the same file again needs no copy.
+pub fn add_file(root: &Path, from: &Path, folder: &str) -> Result<String, String> {
+    let name = from.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let fault = |e: std::io::Error| format!("{name}: {e}");
+    let (stem, ending) = name.rsplit_once('.').filter(|(s, _)| !s.is_empty()).map_or((name.as_str(), String::new()), |(s, e)| (s, format!(".{e}")));
+    for n in 1.. {
+        let new = if n == 1 { name.clone() } else { format!("{stem}-{n}{ending}") };
+        let path = if folder.is_empty() { new } else { format!("{folder}/{new}") };
+        let full = resolve_entry(root, &path)?;
+        if full.canonicalize().ok().is_some_and(|f| from.canonicalize().is_ok_and(|g| f == g)) {
+            return Ok(path);
+        }
+        match fs::OpenOptions::new().write(true).create_new(true).open(&full) {
+            Ok(mut file) => {
+                let copied = fs::File::open(from).and_then(|mut source| std::io::copy(&mut source, &mut file));
+                return copied.map(|_| path).map_err(|e| {
+                    let _ = fs::remove_file(&full); // Ours, and only half there.
+                    fault(e)
+                });
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                let size = |p: &Path| fs::metadata(p).ok().filter(|m| m.is_file()).map(|m| m.len());
+                if size(&full).is_some() && size(&full) == size(from) && fs::read(&full).ok() == fs::read(from).ok() {
+                    return Ok(path);
+                }
+            }
+            Err(e) => return Err(fault(e)),
+        }
+    }
+    unreachable!()
+}
+
 /// Make an empty file or a folder, with any folders in between.
 #[tauri::command(async)]
 pub fn create_entry(state: State<'_, ProjectState>, path: String, folder: bool) -> Result<(), String> {
@@ -581,6 +614,28 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
         (dir, root)
+    }
+
+    #[test]
+    fn adds_files_from_outside_without_replacing_any() {
+        let (_d, root) = project();
+        let other = tempfile::tempdir().unwrap();
+        let at = |name: &str, text: &str| {
+            fs::write(other.path().join(name), text).unwrap();
+            other.path().join(name)
+        };
+        fs::create_dir(root.join("data")).unwrap();
+        assert_eq!(add_file(&root, &at("refs.bib", "one"), "").unwrap(), "refs.bib");
+        assert_eq!(add_file(&root, &at("refs.bib", "one"), "").unwrap(), "refs.bib");
+        assert_eq!(add_file(&root, &at("refs.bib", "two"), "").unwrap(), "refs-2.bib");
+        assert_eq!(add_file(&root, &at("refs.bib", "two"), "data").unwrap(), "data/refs.bib");
+        assert_eq!(fs::read_to_string(root.join("refs.bib")).unwrap(), "one");
+        // Its own file, as when dragged from a file manager.
+        assert_eq!(add_file(&root, &root.join("refs-2.bib"), "").unwrap(), "refs-2.bib");
+        assert!(add_file(&root, &at("a.bib", "x"), "../x").is_err());
+        assert!(add_file(&root, &at("a.bib", "x"), ".git").is_err());
+        assert!(add_file(&root, other.path().join("none.bib").as_path(), "").is_err());
+        assert!(!root.join("none.bib").exists());
     }
 
     #[test]

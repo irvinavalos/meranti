@@ -144,6 +144,8 @@ pub fn run() {
             images::add_image,
             dropped::read_dropped,
             dropped::dropped_path,
+            dropped::choose_files,
+            dropped::add_dropped,
             doi::look_up_doi,
             templates::list_templates,
             templates::create_project,

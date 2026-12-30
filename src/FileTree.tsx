@@ -14,6 +14,8 @@ interface Props {
   onCreate: (path: string, folder: boolean) => Promise<void>;
   onRename: (from: string, to: string) => Promise<void>;
   onDuplicate: (entry: Entry, to: string) => Promise<void>;
+  /** Asks for files from elsewhere to put in a folder. */
+  onAdd: (folder: string) => void;
   onTrash: (entry: Entry) => void;
   /** What else the menu of an entry offers. */
   more: (entry: Entry) => { label: string; run: () => void }[];
@@ -83,7 +85,7 @@ function NameField({ naming, depth, onDone, onCreate, onRename, onDuplicate }: {
   );
 }
 
-export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, onDuplicate, onTrash, more }: Props) {
+export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, onDuplicate, onAdd, onTrash, more }: Props) {
   /** Folders that differ from how they start: open at the top, closed below. */
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const [naming, setNaming] = useState<Naming | null>(null);
@@ -143,6 +145,8 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
             <button
               className={"row" + (entry.path === active ? " active" : "")}
               data-path={entry.path}
+              // Where a file that is dropped here goes.
+              data-folder={entry.children ? entry.path : folder}
               style={indent(depth)}
               aria-expanded={entry.children ? open : undefined}
               onClick={() => (entry.children ? toggle(entry.path) : onOpen(entry.path))}
@@ -183,6 +187,7 @@ export function FileTree({ entries, active, dirty, onOpen, onCreate, onRename, o
             ...(target ? more(target) : []),
             { label: "New file", run: () => add(folder, "file") },
             { label: "New folder", run: () => add(folder, "folder") },
+            { label: "Add files from elsewhere…", run: () => onAdd(folder) },
             ...(target
               ? [
                   { label: "Duplicate", run: () => duplicate(target, siblings(target)) },

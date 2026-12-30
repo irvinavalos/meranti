@@ -19,7 +19,8 @@ The manual. To install Meranti, see the [front page](../README.md).
 
 The engine and the PDF's side are in the settings.
 
-Right-click the file list to add, rename or remove files; removed files go to the trash. Drag the lines
+Right-click the file list to add, duplicate, rename or remove files; removed files go to the trash. Files dropped
+on the list are copied to the project. A picture dropped on the text also gets its LaTeX. Drag the lines
 between panes to resize them; double-click one to reset it.
 
 ## Shortcuts

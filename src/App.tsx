@@ -252,6 +252,20 @@ export default function App() {
     const hint = found.length > 0 ? "" : " To show it, the preamble needs \\usepackage{graphicx}.";
     setDone({ text: `Added ${added.join(", ")}.${hint}` });
   };
+  /** Copies files that were dropped or chosen to a folder of the project. */
+  const addFiles = async (names: string[], folder: string) => {
+    const root = projectRef.current?.root;
+    const added: string[] = [];
+    let problem: unknown = null;
+    for (const i of names.keys()) await api.addDropped(i, folder).then((p) => added.push(p), (e) => (problem = e));
+    if (projectRef.current?.root !== root) return;
+    if (problem) fail(problem);
+    if (added.length === 0) return;
+    setTree(await api.listFiles());
+    keepDocuments(await api.documents());
+    setDone({ text: `Added ${added.join(", ")}.` });
+  };
+  const chooseFiles = (folder: string) => void api.chooseFiles().then((names) => addFiles(names, folder)).catch(fail);
   const drop = useRef<(at: { x: number; y: number }, names: string[]) => Promise<void>>(async () => {});
   drop.current = async (at, names) => {
     const v = view.current;
@@ -260,9 +274,9 @@ export default function App() {
       const dropped = await api.droppedPath();
       return dropped ? openPathRef.current(dropped) : undefined;
     }
-    if (!v || !path || covered.current || !IS_LATEX.test(path) || !v.dom.contains(document.elementFromPoint(at.x, at.y))) {
-      return setMessage("Drop pictures on the text of a .tex file, where they should go.");
-    }
+    const under = document.elementFromPoint(at.x, at.y);
+    const intoText = v && path && !covered.current && IS_LATEX.test(path) && v.dom.contains(under) && names.every((n) => /\.(png|jpe?g|pdf|gif|webp|bmp|svg)$/i.test(n));
+    if (!intoText) return addFiles(names, under?.closest<HTMLElement>(".tree [data-folder]")?.dataset.folder ?? "");
     v.dispatch({ selection: { anchor: v.posAtCoords(at) ?? v.state.selection.main.head } });
     try {
       const files = await Promise.all(names.map(async (name, i) => new File([await api.readDropped(i)], name, { type: typeOf(name) })));
@@ -1776,6 +1790,7 @@ export default function App() {
             command("goToFile", () => setPalette("")),
             command("search", searchFiles),
             command("replaceAll", replaceFiles),
+            { label: "Add files from elsewhere to the project", run: () => chooseFiles("") },
             command("commitBox", writeCommit, "Git: Write a commit message"),
             ...(git.status
               ? [
@@ -1889,6 +1904,7 @@ export default function App() {
                 onCreate={createEntry}
                 onRename={renameEntry}
                 onDuplicate={duplicateEntry}
+                onAdd={chooseFiles}
                 onTrash={(e) => void trashEntry(e)}
                 more={fileActions}
               />

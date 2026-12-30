@@ -6,8 +6,6 @@ All features planned for v1 are built, and it is released.
 
 ## Next
 1. **What a QA round found missing** (Dec 2026), best value first:
-   - Duplicate a file.
-   - Drop files other than pictures on the file list.
    - The spelling language from the system.
    - Discard the changes to a file.
 

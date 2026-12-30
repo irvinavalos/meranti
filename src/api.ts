@@ -431,6 +431,10 @@ export const api = {
   onDropped: (run: (at: { x: number; y: number }, names: string[]) => void) =>
     listen<{ x: number; y: number; names: string[] }>("dropped", ({ payload: { x, y, names } }) => run({ x, y }, names)),
   droppedPath: () => invoke<string | null>("dropped_path"),
+  /** Asks the user for files; they then count as dropped. Resolves to their names. */
+  chooseFiles: () => invoke<string[]>("choose_files"),
+  /** Copies a dropped file to a folder of the project, without replacing any, and gives its path. */
+  addDropped: (number: number, folder: string) => invoke<string>("add_dropped", { number, folder }),
   readDropped: (number: number) => invoke<ArrayBuffer>("read_dropped", { number }),
   readBinary: (path: string) => invoke<ArrayBuffer>("read_binary", { path }),
   /** Resolves to false, writing nothing, if the file no longer matches `expected`. */
