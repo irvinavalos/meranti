@@ -7,6 +7,8 @@ The manual. To install Meranti, see the [front page](../README.md).
 
 ## The window
 
+- **To open something**, choose a folder or a single file, drop it on the empty window, or start `meranti thesis.tex`.
+  A file opens with the project it belongs to: the closest folder around it with a `meranti.toml` or, for a chapter, with the document.
 - **Side panel**: its foot switches between **Files**, **Search** and **Git**.
 - **Compile** is at the top right of the editor.
 - **The bar along the top** has buttons at its two ends that hide the side panel (Ctrl+B) and the PDF. In

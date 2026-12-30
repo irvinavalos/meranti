@@ -39,6 +39,9 @@
       "binaries": "binaries",
       "licences": "licences"
     },
+    "fileAssociations": [
+      { "ext": ["tex", "ltx"], "mimeType": "text/x-tex", "name": "LaTeX document", "role": "Editor" }
+    ],
     "license": "0BSD",
     "copyright": "2026 irvinavalos",
     "category": "Productivity",

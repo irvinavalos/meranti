@@ -32,6 +32,12 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     let _ = window.emit("dropped", Drop { x: at.x, y: at.y, names });
 }
 
+/// Where the first of them is, to open it while there is no project.
+#[tauri::command]
+pub fn dropped_path(state: State<'_, Dropped>) -> Option<String> {
+    state.0.lock().unwrap().first().map(|p| p.to_string_lossy().into_owned())
+}
+
 /// What is in one of the files dropped last.
 #[tauri::command(async)]
 pub fn read_dropped(state: State<'_, Dropped>, number: usize) -> Result<tauri::ipc::Response, String> {

@@ -256,7 +256,10 @@ export default function App() {
   drop.current = async (at, names) => {
     const v = view.current;
     const path = activeRef.current;
-    if (!projectRef.current) return;
+    if (!projectRef.current) {
+      const dropped = await api.droppedPath();
+      return dropped ? openPathRef.current(dropped) : undefined;
+    }
     if (!v || !path || covered.current || !IS_LATEX.test(path) || !v.dom.contains(document.elementFromPoint(at.x, at.y))) {
       return setMessage("Drop pictures on the text of a .tex file, where they should go.");
     }
@@ -1097,7 +1100,7 @@ export default function App() {
   }, [isDirty, rememberSession, saveAll]);
 
   const openProject = useCallback(
-    async (path: string) => {
+    async (path: string, file: string | null = null) => {
       try {
         if (!(await confirmDiscardAll())) return;
         // Queued, so no save from the old project can land in the new one.
@@ -1167,7 +1170,7 @@ export default function App() {
         if (back.length > 0) setDone({ text: `Meranti didn't close properly the last time. Your unsaved text is back in ${back.join(", ")}, but not saved yet.` });
         setTabs([...buffers.current.keys()]);
         const shown = last.active && buffers.current.has(last.active) ? last.active : [...buffers.current.keys()][0];
-        const first = back[0] ?? shown ?? main;
+        const first = back[0] ?? file ?? shown ?? main;
         if (first) {
           await loadFile(first);
           const v = view.current;
@@ -1188,6 +1191,30 @@ export default function App() {
     rememberSession();
     return () => clearInterval(timer);
   }, [active, project, rememberSession, tabs]);
+
+  /** A folder, or a file with the project it is in. */
+  const openPath = useCallback(async (path: string) => {
+    try {
+      let { root, file, crowded } = await api.locateProject(path);
+      if (file && crowded) {
+        const name = file.split("/").pop()!;
+        const yes = await ask(`Meranti opens a file together with its folder, and ${root} holds too much else for that. Copy ${name} to a new folder beside it, and open that? Files it uses, such as pictures, aren't copied.`, { title: "Open a file", kind: "info", okLabel: "Copy and open", cancelLabel: "Cancel" });
+        if (!yes) return;
+        ({ root, file } = await api.locateProject(await api.giveOwnFolder(path)));
+      }
+      if (file && root === projectRef.current?.root) await openFile(file);
+      else await openProject(root, file);
+    } catch (e) {
+      fail(e);
+    }
+  }, [fail, openFile, openProject]);
+  const openPathRef = useRef(openPath);
+  openPathRef.current = openPath;
+
+  const pickFile = useCallback(async () => {
+    const path = await open({ title: "Open a file", filters: [{ name: "LaTeX", extensions: ["tex", "ltx", "bib", "sty", "cls"] }, { name: "All files", extensions: ["*"] }] });
+    if (path) await openPath(path);
+  }, [openPath]);
 
   const pickProject = useCallback(async () => {
     const path = await open({ directory: true, title: "Open a LaTeX project" });
@@ -1299,8 +1326,8 @@ export default function App() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    api.startupProject().then((p) => (p ? openProject(p) : undefined), fail);
-  }, [fail, openProject]);
+    api.startupPath().then((p) => (p ? openPath(p) : undefined), fail);
+  }, [fail, openPath]);
 
   useEffect(() => {
     const un = api.onFilesChanged(() => {
@@ -1599,6 +1626,7 @@ export default function App() {
       else if (matches(e, "format")) formatShown();
       else if (matches(e, "findCursor")) void showInPdf();
       else if (matches(e, "open")) void pickProject();
+      else if (matches(e, "openFile")) void pickFile();
       else if (matches(e, "newProject")) setPanel("new");
       else if (matches(e, "settings")) setPanel("settings");
       else if (matches(e, "shortcuts")) setPanel("shortcuts");
@@ -1616,7 +1644,7 @@ export default function App() {
     // Capture phase: the editor binds Ctrl+Enter to "insert blank line".
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [closeTab, formatShown, pickProject, renameKey, reopenTab, replaceFiles, runScript, saveAllAndCompile, searchFiles, searchPdf, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
+  }, [closeTab, formatShown, openPdf, pickFile, pickProject, renameKey, reopenTab, replaceFiles, runScript, saveAllAndCompile, searchFiles, searchPdf, setSideShown, show, showInPdf, sideShown, switchTab, travel, writeCommit]);
 
   /** One size up or down, or 0 for the usual size. */
   resizeText.current = (step) => {
@@ -1786,6 +1814,7 @@ export default function App() {
         run: () => appearance.setThemeId(t.id),
       })),
       command("open", () => void pickProject()),
+      command("openFile", () => void pickFile()),
       command("newProject", () => setPanel("new")),
       ...recentProjects().filter((r) => r.root !== project?.root).map((r) => ({
         label: `Open recent: ${r.name} (${r.root})`,
@@ -1994,7 +2023,7 @@ export default function App() {
                 </dl>
               </>
             ) : (
-              <Welcome onNew={() => setPanel("new")} onPick={() => void pickProject()} onOpen={(root) => void openProject(root)} />
+              <Welcome onNew={() => setPanel("new")} onPick={() => void pickProject()} onFile={() => void pickFile()} onOpen={(root) => void openProject(root)} />
             )}
           </div>
         )}

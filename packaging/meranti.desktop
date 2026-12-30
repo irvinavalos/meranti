@@ -5,6 +5,7 @@ GenericName=LaTeX editor
 Comment=Write LaTeX offline
 Exec=meranti %f
 Icon=meranti
+MimeType=text/x-tex;
 Categories=Office;Publishing;
 Keywords=latex;tex;pdf;maths;git;
 StartupWMClass=meranti

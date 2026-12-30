@@ -325,14 +325,95 @@ pub fn open_project(
     Ok(info)
 }
 
-/// Folder passed on the command line: `meranti ~/papers/thesis`.
+/// Folder or file passed on the command line: `meranti ~/papers/thesis`.
 #[tauri::command]
-pub fn startup_project() -> Option<String> {
-    std::env::args_os()
-        .nth(1)
-        .map(|p| crate::outside::from_start(p.into()))
-        .filter(|p| p.is_dir())
-        .map(|p| p.to_string_lossy().into_owned())
+pub fn startup_path() -> Option<String> {
+    let given = std::env::args_os().nth(1)?;
+    let path = crate::outside::from_start(given.clone().into());
+    // One that doesn't exist is worth a message, but not an option meant for other programs.
+    (path.exists() || !given.to_string_lossy().starts_with('-')).then(|| path.to_string_lossy().into_owned())
+}
+
+/// What to open for a path from outside the app.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Located {
+    root: String,
+    /// In the project; null if the path is a folder.
+    file: Option<String>,
+    /// The folder is one for everything, such as the home folder, and not a project.
+    crowded: bool,
+}
+
+/// A listing of more than this would be slow, and so would watching it.
+const CROWD: usize = 3000;
+
+fn count(dir: &Path, most: usize) -> usize {
+    let mut found = 0;
+    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+        found += 1;
+        if found < most && e.file_type().is_ok_and(|t| t.is_dir()) && !HIDDEN.iter().any(|h| e.file_name() == *h) {
+            found += count(&e.path(), most - found);
+        }
+        if found >= most {
+            break;
+        }
+    }
+    found
+}
+
+fn locate(path: &Path, home: Option<&Path>) -> Result<Located, String> {
+    let full = path.canonicalize().map_err(|_| format!("There is no {}", path.display()))?;
+    let found = |root: &Path, file: Option<String>, crowded| Located { root: root.to_string_lossy().into_owned(), file, crowded };
+    if full.is_dir() {
+        return Ok(found(&full, None, false));
+    }
+    let folder = full.parent().ok_or("Invalid path")?;
+    // Home, or something that home is in.
+    let general = |dir: &Path| dir.parent().is_none() || home.is_some_and(|h| h.starts_with(dir)) || dir == std::env::temp_dir();
+    let settled = |dir: &&Path| !general(dir) && dir.join(crate::compile::CONFIG_FILE).is_file();
+    // Without settings, a chapter still belongs with the document above it.
+    let document = |p: &Path| p.extension().is_some_and(|x| x == "tex") && fs::read(p).is_ok_and(|t| String::from_utf8_lossy(&t).contains("\\documentclass"));
+    let has_document = |dir: &&Path| !general(dir) && fs::read_dir(dir).into_iter().flatten().flatten().any(|e| document(&e.path()));
+    let around = || folder.ancestors().take(3).find(has_document).filter(|_| !document(&full));
+    let root = folder.ancestors().find(settled).or_else(around).unwrap_or(folder);
+    let file = full.strip_prefix(root).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
+    Ok(found(root, Some(file), general(root) || count(root, CROWD) >= CROWD))
+}
+
+/// The project that a file or folder belongs to: the closest folder with Meranti's settings, or else its own.
+#[tauri::command(async)]
+pub fn locate_project(path: String) -> Result<Located, String> {
+    let home = std::env::home_dir().and_then(|h| h.canonicalize().ok());
+    locate(Path::new(&path), home.as_deref())
+}
+
+/// Copies a file to a new folder beside it that has its name, and gives the path of the copy.
+fn own_folder(path: &Path) -> Result<PathBuf, String> {
+    let fault = |e: std::io::Error| format!("{}: {e}", path.display());
+    let (Some(parent), Some(stem), Some(name)) = (path.parent(), path.file_stem(), path.file_name()) else {
+        return Err("Invalid path".into());
+    };
+    let stem = stem.to_string_lossy();
+    for n in 1.. {
+        let folder = parent.join(if n == 1 { stem.to_string() } else { format!("{stem}-{n}") });
+        match fs::create_dir(&folder) {
+            Ok(()) => {
+                let copy = folder.join(name);
+                return fs::copy(path, &copy).map(|_| copy).map_err(|e| {
+                    let _ = fs::remove_dir_all(&folder); // Ours, and of no use.
+                    fault(e)
+                });
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(fault(e)),
+        }
+    }
+    unreachable!()
+}
+
+#[tauri::command(async)]
+pub fn give_own_folder(path: String) -> Result<String, String> {
+    own_folder(Path::new(&path)).map(|p| p.to_string_lossy().into_owned())
 }
 
 #[tauri::command(async)]
@@ -455,6 +536,37 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
         (dir, root)
+    }
+
+    #[test]
+    fn a_file_belongs_to_the_project_around_it() {
+        let (_d, home) = project();
+        for file in ["thesis/meranti.toml", "thesis/parts/one.tex", "notes/a.tex", "loose.tex"] {
+            fs::create_dir_all(home.join(file).parent().unwrap()).unwrap();
+            fs::write(home.join(file), "x").unwrap();
+        }
+        let at = |path: &str| locate(&home.join(path), Some(&home)).map(|l| (l.root.strip_prefix(home.to_str().unwrap()).unwrap().to_string(), l.file, l.crowded));
+        let file = |name: &str| Some(name.to_string());
+        assert_eq!(at("thesis/parts/one.tex").unwrap(), ("/thesis".into(), file("parts/one.tex"), false));
+        assert_eq!(at("notes/a.tex").unwrap(), ("/notes".into(), file("a.tex"), false));
+        assert_eq!(at("notes").unwrap(), ("/notes".into(), None, false));
+        // A chapter goes with its document; a document stands alone.
+        fs::create_dir_all(home.join("book/parts")).unwrap();
+        fs::write(home.join("book/main.tex"), "\\documentclass{book}").unwrap();
+        fs::write(home.join("book/parts/two.tex"), "x").unwrap();
+        assert_eq!(at("book/parts/two.tex").unwrap(), ("/book".into(), file("parts/two.tex"), false));
+        fs::write(home.join("book/parts/two.tex"), "\\documentclass{article}").unwrap();
+        assert_eq!(at("book/parts/two.tex").unwrap().0, "/book/parts");
+        fs::remove_dir_all(home.join("book")).unwrap();
+        // Settings that ended up in the home folder don't make it a project.
+        fs::write(home.join("meranti.toml"), "").unwrap();
+        assert_eq!(at("loose.tex").unwrap(), (String::new(), file("loose.tex"), true));
+        assert_eq!(at("notes/a.tex").unwrap().0, "/notes");
+        assert!(at("none.tex").unwrap_err().contains("There is no"));
+        assert_eq!((count(&home, 100), count(&home, 3)), (8, 3));
+        fs::create_dir(home.join("loose")).unwrap();
+        assert_eq!(own_folder(&home.join("loose.tex")).unwrap(), home.join("loose-2/loose.tex"));
+        assert!(home.join("loose.tex").exists());
     }
 
     #[test]

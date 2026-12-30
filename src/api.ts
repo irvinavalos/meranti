@@ -394,7 +394,12 @@ export const api = {
     invoke<string | null>("hover", { path, text, line, column }),
   /** Forget edited text passed to `complete` or `outline`; the file on disk counts again. */
   releaseText: (path: string) => invoke<void>("release_text", { path }),
-  startupProject: () => invoke<string | null>("startup_project"),
+  /** A folder or file that the app was started with. */
+  startupPath: () => invoke<string | null>("startup_path"),
+  /** The project of a folder or file. `crowded` is one that holds everything, such as the home folder. */
+  locateProject: (path: string) => invoke<{ root: string; file: string | null; crowded: boolean }>("locate_project", { path }),
+  /** Copies a file to a new folder beside it, and resolves to the path of the copy. */
+  giveOwnFolder: (path: string) => invoke<string>("give_own_folder", { path }),
   openProject: (path: string) => invoke<ProjectInfo>("open_project", { path }),
   listFiles: () => invoke<Entry[]>("list_files"),
   readText: (path: string) => invoke<string>("read_text", { path }),
@@ -425,6 +430,7 @@ export const api = {
   /** Files dropped on the window from elsewhere: where, and their names. `readDropped` reads them by their number. */
   onDropped: (run: (at: { x: number; y: number }, names: string[]) => void) =>
     listen<{ x: number; y: number; names: string[] }>("dropped", ({ payload: { x, y, names } }) => run({ x, y }, names)),
+  droppedPath: () => invoke<string | null>("dropped_path"),
   readDropped: (number: number) => invoke<ArrayBuffer>("read_dropped", { number }),
   readBinary: (path: string) => invoke<ArrayBuffer>("read_binary", { path }),
   /** Resolves to false, writing nothing, if the file no longer matches `expected`. */

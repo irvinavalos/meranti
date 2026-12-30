@@ -76,7 +76,9 @@ pub fn run() {
         .manage(git::GitState::default())
         .manage(spell::SpellState::default())
         .invoke_handler(tauri::generate_handler![
-            project::startup_project,
+            project::startup_path,
+            project::locate_project,
+            project::give_own_folder,
             project::open_project,
             project::list_files,
             project::list_documents,
@@ -140,6 +142,7 @@ pub fn run() {
             references::check_references,
             images::add_image,
             dropped::read_dropped,
+            dropped::dropped_path,
             doi::look_up_doi,
             templates::list_templates,
             templates::create_project,

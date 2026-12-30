@@ -26,6 +26,7 @@ export const SHORTCUTS = {
   toggleSide: { keys: ["Ctrl+B"], what: "Show or hide the side panel", group: "Project" },
   newProject: { keys: ["Ctrl+Shift+N"], what: "New project from a template", group: "Project" },
   open: { keys: ["Ctrl+O"], what: "Open a folder", group: "Project" },
+  openFile: { keys: ["Ctrl+Alt+O"], what: "Open a file, with the folder it is in", group: "Project" },
   reopenTab: { keys: ["Ctrl+Shift+T"], what: "Open the last closed tab again", group: "Project" },
   closeTab: { keys: ["Ctrl+W"], what: "Close the tab", group: "Project" },
   settings: { keys: ["Ctrl+,"], what: "Settings", group: "Project" },

@@ -281,8 +281,8 @@ kbd { padding: 1px 7px; font: 500 11px/1.6 var(--sans); color: var(--faint); bac
 .notice button { flex: none; }
 .notice.error { color: var(--error); background: var(--diff-old-line); }
 
-.welcome { width: 420px; max-width: 100%; text-align: left; }
-.welcome .start { display: flex; gap: 8px; }
+.welcome { width: 610px; max-width: 100%; text-align: left; }
+.welcome .start { display: flex; flex-wrap: wrap; gap: 8px; }
 .welcome .start button { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .welcome .start kbd { margin-left: 4px; color: inherit; background: none; border-color: color-mix(in srgb, currentColor 35%, transparent); }
 .welcome h2 { margin: 36px 0 6px; font: inherit; font-size: 12px; font-weight: 550; }

@@ -4,14 +4,15 @@ import { forgetProject, recentProjects } from "./session";
 import { keyOf } from "./shortcuts";
 
 /** Shown while no project is open. */
-export function Welcome({ onNew, onPick, onOpen }: { onNew: () => void; onPick: () => void; onOpen: (root: string) => void }) {
+export function Welcome({ onNew, onPick, onFile, onOpen }: { onNew: () => void; onPick: () => void; onFile: () => void; onOpen: (root: string) => void }) {
   const [recent, setRecent] = useState(recentProjects);
   return (
     <div className="welcome">
       <h1>Meranti</h1>
-      <p>Open a folder with your LaTeX files, or start a new one.</p>
+      <p>Open a folder with your LaTeX files or a single file, or start a new one. You can also drop either here.</p>
       <div className="start">
         <button className="primary" onClick={onPick}><Icon name="folder" /> Open folder <kbd>{keyOf("open")}</kbd></button>
+        <button className="outlined" onClick={onFile}><Icon name="file" /> Open file <kbd>{keyOf("openFile")}</kbd></button>
         <button className="outlined" onClick={onNew}><Icon name="newFolder" /> New project <kbd>{keyOf("newProject")}</kbd></button>
       </div>
       {recent.length > 0 && (
